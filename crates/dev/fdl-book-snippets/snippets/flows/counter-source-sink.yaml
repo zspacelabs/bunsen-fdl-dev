@@ -1,0 +1,26 @@
+# A flow from the empty row to the empty row: a source, then a sink.
+#
+# Shows: an omitted accepts and yields (the empty closed row), a source
+# op with no accepts, and a sink op with no yields whose transaction drops what
+# it consumed.
+label: count_and_print
+description: A source that counts, then a sink that prints the count.
+stages:
+  # Source: takes nothing, yields a count.
+  - label: count
+    write: {count: n}
+    op:
+      process: counter
+      config: {start: 0}
+      yields:
+        columns:
+          n: {type: {sig: u64}}
+  # Sink: consumes the count, yields nothing.
+  - label: print
+    select: {n: count}
+    drop: [count]
+    op:
+      process: print
+      accepts:
+        columns:
+          n: {type: {sig: u64}}

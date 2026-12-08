@@ -10,10 +10,14 @@
 //! - `snippets/schema/fdl.schema.yaml`: the shape of fdl documents, as JSON
 //!   Schema 2020-12 written in YAML, included by the book's Documents › Schema
 //!   chapter (`fdl-book/src/documents/schema.md`).
+//! - `snippets/flows/<name>.yaml`: whole example flows, each a well-formed
+//!   `RowProcessFlowContractTemplateDoc`. The TypeScript implementation's tests
+//!   (`packages/`) fold each one, and read these same files.
 //!
 //! The tests below check that the schema is a valid 2020-12 schema, that every
 //! example validates against the definition the tests' table names for it,
-//! and that documents `parse_template` must refuse are refused.
+//! that every flow validates against the schema's root definition, and that
+//! documents `parse_template` must refuse are refused.
 //!
 //! YAML is read with `serde-saphyr` into `serde_json::Value`, non-finite floats
 //! kept as their YAML spellings (`.inf`, `.nan`): JSON values hold no
@@ -227,6 +231,24 @@ mod tests {
         }
         assert!(problems.is_empty(), "{}", problems.join("\n"));
         assert!(n >= 50, "only {n} documents checked");
+    }
+
+    #[test]
+    fn every_flow_validates_against_the_root_definition() {
+        let dir = snippets().join("flows");
+        let mut files: Vec<PathBuf> = fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.extension().is_some_and(|x| x == "yaml"))
+            .collect();
+        files.sort();
+        assert!(!files.is_empty(), "no flows in {}", dir.display());
+        let mut problems = Vec::new();
+        for file in &files {
+            let name = file.file_name().unwrap().to_string_lossy();
+            check(&read_yaml(file), &Doc(FLOW), &name, &mut problems);
+        }
+        assert!(problems.is_empty(), "{}", problems.join("\n"));
     }
 
     /// An f64 written as a non-finite YAML float is an `InfNumber`.

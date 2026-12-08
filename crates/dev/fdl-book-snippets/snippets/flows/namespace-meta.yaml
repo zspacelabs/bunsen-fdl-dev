@@ -1,0 +1,43 @@
+# A closed flow carrying an open namespace.
+#
+# Shows: an open namespace (a closed flow row may hold one), a declared
+# path read from inside it (allowed: only edits inside an open namespace
+# are refused), the namespace carried through untouched, and a write of a
+# new column beside an update.
+label: advance_with_metadata
+description: Advances the state, and summarizes it with the run's metadata.
+accepts:
+  columns:
+    state: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 2}}}}
+    meta:
+      type:
+        row:
+          undeclared: allow
+          columns:
+            run_id: {type: {sig: string}}
+yields:
+  columns:
+    state: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 2}}}}
+    meta:
+      type:
+        row:
+          undeclared: allow
+          columns:
+            run_id: {type: {sig: string}}
+    summary: {type: {sig: string}}
+stages:
+  # Advance the state, and summarize it with the run's metadata.
+  - label: advance_and_summarize
+    select: {state: state, run_id: meta.run_id}
+    write: {summary: summary}
+    update: {state: state}
+    op:
+      process: advance_with_summary
+      accepts:
+        columns:
+          state: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 2}}}}
+          run_id: {type: {sig: string}}
+      yields:
+        columns:
+          state:   {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 2}}}}
+          summary: {type: {sig: string}}

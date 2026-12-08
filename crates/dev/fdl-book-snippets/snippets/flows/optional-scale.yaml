@@ -1,0 +1,48 @@
+# An optional input filled with a default, then used.
+#
+# Shows: an optional read, an update of an optional column, a stage
+# output that makes a column required, a required read that relies on
+# it, and a scalar kind with a limit (finite).
+label: scale_with_default
+description: Scales x, by scale if given, else by 1.
+accepts:
+  columns:
+    x: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 2}}}}
+    scale:
+      occurs: maybe
+      type:
+        sig: {f64: {finite: true}}
+yields:
+  columns:
+    x: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 2}}}}
+stages:
+  # Reads scale if present, always yields one.
+  - label: default_scale
+    select: {s: scale}
+    update: {scale: s}
+    op:
+      process: default
+      config: {value: 1.0}
+      accepts:
+        columns:
+          s:
+            occurs: maybe
+            type:
+              sig: {f64: {finite: true}}
+      yields:
+        columns:
+          s: {type: {sig: {f64: {finite: true}}}}
+  # Scale x; scale is required here, and consumed.
+  - label: scale_x
+    select: {x: x, s: scale}
+    drop: [scale]
+    update: {x: y}
+    op:
+      process: scale
+      accepts:
+        columns:
+          x: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 2}}}}
+          s: {type: {sig: {f64: {finite: true}}}}
+      yields:
+        columns:
+          y: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 2}}}}

@@ -15,7 +15,8 @@ drafted for eventual inclusion in [bunsen](https://github.com/zspacelabs/bunsen)
 | --- | --- |
 | `fdl-book/` | The fdl book: contracts, semantics, documents, and annotated examples. |
 | `crates/public/` | Library crates fdl is built on, such as `bunsen-dyn-values`. |
-| `crates/dev/` | Development crates, never published: `fdl-book-snippets` holds the book's annotated examples and JSON Schema, and tests every example against the schema. |
+| `crates/dev/` | Development crates, never published: `fdl-book-snippets` holds the book's annotated examples, its example flows and its JSON Schema, and tests every one against the schema. |
+| `packages/` | The TypeScript implementation, a pnpm workspace: `@fdl/model` (contracts, reading and writing, and every judgement), `@fdl/templates` (`template_to_doc`, `template_signature`), `@fdl/schema` (the JSON Schema, validated with Ajv), `@fdl/yaml` (YAML 1.2 as fdl reads it). Tested against the snippets crate's files. |
 | `tools/books/` | The book's checks: build, pages against sources, links, mermaid. |
 | `scratch/` | Working notes: what is in progress and why. |
 
@@ -34,6 +35,22 @@ cargo test --workspace
 cargo clippy --workspace --all-targets --all-features
 cargo +nightly fmt --check
 ```
+
+The TypeScript packages (needs Node 22 or later, and pnpm at the version in
+`package.json`'s `packageManager`, for example through `corepack`):
+
+```sh
+pnpm install
+pnpm check       # biome: format and lint
+pnpm typecheck
+pnpm build
+pnpm test        # vitest
+```
+
+The packages run in browsers as well as Node: library code uses no Node
+APIs, and only the tests read files. `@fdl/schema` has no copy of the
+schema: its build generates one from
+`crates/dev/fdl-book-snippets/snippets/schema/fdl.schema.yaml`.
 
 ## License
 

@@ -1,0 +1,82 @@
+# Image preprocessing: upload host pixels, normalize, and present a fixed
+# output.
+#
+# Shows: write of a new column, select-and-drop (a move into the op), a
+# namespace of statistics selected whole and dropped whole, update, a
+# check written on an op output, an optional column carried through, a
+# closing project that renames and carries the rest, and labels, a
+# description and process bindings with config.
+label: image_normalize
+description: |
+  Uploads a `u8` image and normalizes it per channel:
+  `input = (image - mean) / std`.
+
+  An optional `label` rides along untouched.
+accepts:
+  columns:
+    image: {type: {sig: {tensor_data: {dkind: uint, dtype: u8, rank: 3}}}}
+    stats:
+      type:
+        row:
+          columns:
+            mean: {type: {sig: {tensor_data: {dkind: float, dtype: f32, rank: 1}}}}
+            std:  {type: {sig: {tensor_data: {dkind: float, dtype: f32, rank: 1}}}}
+    label:
+      occurs: maybe
+      type:
+        sig: string
+yields:
+  columns:
+    input:
+      type:
+        sig: {tensor: {dkind: float, dtype: f32, rank: 3}}
+        checks:
+          - {check: finite}
+    label:
+      occurs: maybe
+      type:
+        sig: string
+stages:
+  # The host image moves into the op; a device tensor x is new.
+  - label: upload
+    select: {pixels: image}
+    drop: [image]
+    write: {x: x}
+    op:
+      process: upload_image
+      config: {to: f32, scale: 0.00392156862745098}
+      accepts:
+        columns:
+          pixels: {type: {sig: {tensor_data: {dkind: uint, dtype: u8, rank: 3}}}}
+      yields:
+        columns:
+          x: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+  # Normalize x in place; the statistics namespace is consumed whole.
+  - label: normalize
+    description: Per-channel `(x - mean) / std`, channels last.
+    select: {x: x, stats: stats}
+    drop: [stats]
+    update: {x: x}
+    op:
+      process: normalize
+      config: {channel_axis: -1}
+      accepts:
+        columns:
+          x: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+          stats:
+            type:
+              row:
+                columns:
+                  mean: {type: {sig: {tensor_data: {dkind: float, dtype: f32, rank: 1}}}}
+                  std:  {type: {sig: {tensor_data: {dkind: float, dtype: f32, rank: 1}}}}
+      yields:
+        columns:
+          x:
+            type:
+              sig: {tensor: {dkind: float, dtype: f32, rank: 3}}
+              checks:
+                - {check: finite}
+  # Rename x to input, and carry the rest (label).
+  - label: present
+    project: {input: x}
+    carry: true

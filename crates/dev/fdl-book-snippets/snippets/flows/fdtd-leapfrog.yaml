@@ -1,0 +1,64 @@
+# An FDTD leapfrog tick: update H from E, then E from H.
+#
+# Shows: a namespace of fields reached by path (each field its own value,
+# updated without touching the other), a scalar with limits carried from
+# the flow's input (dt), a parameter (seed) released by the implicit final
+# select, and labels, a description and process bindings.
+label: fdtd_leapfrog_tick
+description: |
+  One Yee leapfrog tick on a 3D grid.
+
+  - **H** advances from the curl of **E**.
+  - **E** advances from the curl of the new **H**.
+
+  `dt` must satisfy the Courant limit, checked on the way in and out.
+accepts:
+  columns:
+    fields:
+      type:
+        row:
+          columns:
+            E: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+            H: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+    dt:   {type: {sig: {f64: {min: 0, max: 0.5, finite: true}}}}
+    seed: {type: {sig: u64}}
+yields:
+  columns:
+    fields:
+      type:
+        row:
+          columns:
+            E: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+            H: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+    dt:   {type: {sig: {f64: {min: 0, max: 0.5, finite: true}}}}
+stages:
+  - label: update_h
+    description: H ← H − dt · curl E
+    select: {e: fields.E, h: fields.H, dt: dt}
+    update: {fields.H: h}
+    op:
+      process: maxwell::yee_update_h
+      accepts:
+        columns:
+          e:  {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+          h:  {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+          dt: {type: {sig: f64}}
+      yields:
+        columns:
+          h:  {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+  - label: update_e
+    description: E ← E + dt · curl H
+    select: {e: fields.E, h: fields.H, dt: dt}
+    update: {fields.E: e}
+    op:
+      process: maxwell::yee_update_e
+      accepts:
+        columns:
+          e:  {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+          h:  {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+          dt: {type: {sig: f64}}
+      yields:
+        columns:
+          e:  {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+# No stage drops seed: it isn't in yields, so the flow's implicit final
+# select releases it.

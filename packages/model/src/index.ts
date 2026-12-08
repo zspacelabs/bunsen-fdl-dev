@@ -1,0 +1,17 @@
+/**
+ * The fdl model: the IR of contracts, reading documents into it and writing
+ * it back, and the judgements of the fdl book: satisfaction to a validation
+ * depth, fit, meet and join, transactions and their application, and flows.
+ *
+ * Every function takes plain data or IR values: no I/O, no Node APIs.
+ */
+export * from "./checks.js";
+export * from "./flow.js";
+export * from "./lattice.js";
+export * from "./paths.js";
+export * from "./read.js";
+export * from "./satisfy.js";
+export * from "./text.js";
+export * from "./transaction.js";
+export type * from "./types.js";
+export * from "./write.js";
