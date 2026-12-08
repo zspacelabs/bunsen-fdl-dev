@@ -1,0 +1,18 @@
+A:
+  columns:
+    x: {type: {sig: {tensor_data: {dkind: float, dtype: f32, rank: 1}}}}
+    y: {type: {sig: unit}}
+B:
+  columns:
+    x: {occurs: maybe, type: {sig: {tensor_data: {dkind: float, dtype: f32, rank: 1}}}}
+    y: {type: {sig: unit}}
+    z: {occurs: maybe, type: {sig: unit}}
+C:
+  undeclared: allow
+  columns:
+    x: {type: {sig: {tensor_data: {dkind: float, dtype: f32, rank: 1}}}}
+D:
+  undeclared: allow
+  columns:
+    x: {type: {sig: {tensor_data: {dkind: float, dtype: f32, rank: 1}}}}
+    z: {occurs: maybe, type: {sig: unit}}

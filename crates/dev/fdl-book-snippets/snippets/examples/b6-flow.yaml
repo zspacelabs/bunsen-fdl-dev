@@ -1,0 +1,28 @@
+accepts:
+  columns:
+    a:    {type: {sig: f64}}
+    seed: {type: {sig: u64}}
+    hint: {occurs: maybe, type: {sig: string}}
+yields:
+  columns:
+    a:    {type: {sig: f64}}
+    hint: {occurs: maybe, type: {sig: string}}
+    b:    {occurs: maybe, type: {sig: f64}}
+stages:
+  - label: spend_seed                        # ①
+    description: Moves seed into its op, and writes b (optional) and tmp.
+    select: {s: seed}
+    drop: [seed]
+    write: {b: out, tmp: scratch}
+    op:
+      accepts: {columns: {s: {type: {sig: u64}}}}
+      yields:
+        columns:
+          out:     {occurs: maybe, type: {sig: f64}}
+          scratch: {type: {sig: unit}}
+  - label: consume_tmp                       # ②
+    description: Moves tmp into an op that yields nothing.
+    select: {t: tmp}
+    drop: [tmp]
+    op:
+      accepts: {columns: {t: {type: {sig: unit}}}}

@@ -1,0 +1,7 @@
+image: {tensor: {dkind: float, dtype: f32, shape: [3, 64, 64]}}
+gain:  {f64: 1.5}
+bias:  {tensor_data: {dkind: float, dtype: f32, shape: [], value: 0.1}}
+meta:
+  row:
+    run_id: string
+    host:   string   # undeclared, admitted: meta is open

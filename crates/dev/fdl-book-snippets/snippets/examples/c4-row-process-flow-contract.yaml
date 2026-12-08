@@ -1,0 +1,30 @@
+label: blur_threshold                                           # ①
+description: Blurs the image, then thresholds it at level into a mask.
+accepts:                                                         # ②
+  columns:
+    image: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+    level: {type: {sig: {f64: {min: 0, max: 1}}}}
+yields:                                                          # ③
+  columns:
+    mask: {type: {sig: {tensor: {dkind: bool, dtype: bool, rank: 3}}}}
+stages:                                                          # ④
+  - label: blur
+    select: {x: image}
+    update: {image: y}
+    op:
+      process: vision::gaussian_blur
+      config: {sigma: 1.5}
+      accepts: {columns: {x: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}}}
+      yields:  {columns: {y: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}}}
+  - label: threshold
+    select: {x: image, t: level}
+    write: {mask: m}
+    op:
+      process: vision::threshold
+      accepts:
+        columns:
+          x: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+          t: {type: {sig: f64}}
+      yields:
+        columns:
+          m: {type: {sig: {tensor: {dkind: bool, dtype: bool, rank: 3}}}}

@@ -40,3 +40,9 @@ ciborium = "0.2.2"
 erased-serde = "0.4.10"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
+
+# The fdl book's YAML and JSON Schema, checked by `fdl-book-snippets`' tests.
+# `serde-saphyr` is the YAML crate (serde_yaml is deprecated). No default
+# features for jsonschema: the schema has no remote references to fetch.
+serde-saphyr = "1.3.0"
+jsonschema = { version = "0.65.0", default-features = false }

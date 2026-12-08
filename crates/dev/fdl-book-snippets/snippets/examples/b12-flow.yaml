@@ -1,0 +1,51 @@
+accepts:
+  columns:
+    bundle:                                                      # ①
+      type:
+        row:
+          columns:
+            image: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+            mask:  {type: {sig: {tensor: {dkind: bool, dtype: bool, rank: 2}}}}
+    meta:                                                        # ②
+      occurs: maybe
+      type: {row: {columns: {host: {occurs: maybe, type: {sig: string}}}}}
+yields:
+  columns:
+    bundle:
+      type:
+        row:
+          columns:
+            image: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+            score: {type: {sig: f64}}
+    meta:
+      occurs: maybe
+      type: {row: {columns: {host: {occurs: maybe, type: {sig: string}}}}}
+stages:
+  - label: normalize_image                                     # ③
+    select: {x: bundle.image, m: bundle.mask}
+    update: {bundle.image: y}
+    op:
+      process: normalize
+      accepts:
+        columns:
+          x: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+          m: {type: {sig: {tensor: {dkind: bool, dtype: bool, rank: 2}}}}
+      yields:
+        columns:
+          y: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+  - label: score_bundle                                         # ④
+    select: {b: bundle}
+    write: {bundle.score: s}
+    op:
+      process: score
+      accepts:
+        columns:
+          b:
+            type:
+              row:
+                columns:
+                  image: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+                  mask:  {type: {sig: {tensor: {dkind: bool, dtype: bool, rank: 2}}}}
+      yields:
+        columns:
+          s: {type: {sig: f64}}

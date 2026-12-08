@@ -1,0 +1,385 @@
+# The shape of fdl documents, as JSON Schema 2020-12, written in YAML and
+# evaluated on YAML. It describes the template form (every document is a
+# template): what parse_template accepts. It checks shape only, as
+# parse_template does: no field rule beyond shape, no name resolution, no
+# contract rule. Checked by `cargo test -p fdl-book-snippets`; included by
+# fdl-book/src/documents/schema.md.
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: urn:fdl:schema:fdl.schema.yaml
+title: fdl document (template form)
+$ref: "#/$defs/RowProcessFlowContractTemplateDoc"
+
+$defs:
+  # ── names ────────────────────────────────────────────────────────────────
+  Name:
+    description: A column or op name. Non-empty, with no `.`.
+    type: string
+    pattern: "^[^.]+$"
+  Path:
+    description: Names joined by `.`.
+    type: string
+    pattern: "^[^.]+(\\.[^.]+)*$"
+  BoundName:
+    description: A process or check name, resolved by a library.
+    type: string
+    pattern: "^[a-z][a-z0-9_]*(::[a-z][a-z0-9_]*)*$"
+  Label:
+    type: string
+    pattern: "^[^\\n]+$"
+
+  # ── templates ────────────────────────────────────────────────────────────
+  Ref:
+    description: "{$ref: name}: a definition in scope."
+    type: object
+    properties:
+      $ref: {$ref: "#/$defs/Name"}
+    required: [$ref]
+    additionalProperties: false
+  Definitions:
+    description: Names defined for a subtree, grouped by kind; one namespace of names.
+    type: object
+    properties:
+      sig:    {type: object, additionalProperties: {$ref: "#/$defs/SigDefinition"}}
+      type:   {type: object, additionalProperties: {$ref: "#/$defs/TypeDefinition"}}
+      column: {type: object, additionalProperties: {$ref: "#/$defs/ColumnDefinition"}}
+      row:    {type: object, additionalProperties: {$ref: "#/$defs/RowDefinition"}}
+      config: {type: object, additionalProperties: {$ref: "#/$defs/ConfigDefinition"}}
+    additionalProperties: false
+  Definition:
+    description: "A definition: {description?, value?, bound?, public?}. One not marked public needs a value."
+    type: object
+    properties:
+      description: {type: string}
+      value: true
+      bound: true
+      public: {type: boolean}
+    additionalProperties: false
+    if: {not: {properties: {public: {const: true}}, required: [public]}}
+    then: {required: [value]}
+  SigDefinition:    {$ref: "#/$defs/Definition", properties: {value: {$ref: "#/$defs/SigSlot"},    bound: {$ref: "#/$defs/SigSlot"}}}
+  TypeDefinition:   {$ref: "#/$defs/Definition", properties: {value: {$ref: "#/$defs/TypeSlot"},   bound: {$ref: "#/$defs/TypeSlot"}}}
+  ColumnDefinition: {$ref: "#/$defs/Definition", properties: {value: {$ref: "#/$defs/ColumnSlot"}, bound: {$ref: "#/$defs/ColumnSlot"}}}
+  RowDefinition:    {$ref: "#/$defs/Definition", properties: {value: {$ref: "#/$defs/RowSlot"},    bound: {$ref: "#/$defs/RowSlot"}}}
+  ConfigDefinition:
+    $ref: "#/$defs/Definition"
+    properties: {value: {$ref: "#/$defs/ConfigSlot"}}
+    not: {required: [bound]}
+
+  # ── numbers ──────────────────────────────────────────────────────────────
+  InfNumber:
+    description: >-
+      An f64: a number, or a non-finite one in its YAML spelling. JSON has no
+      non-finite numbers, so a YAML reader that hands a document to a JSON
+      Schema validator keeps them as the canonical strings `.inf`, `-.inf`
+      and `.nan` (serde-saphyr does).
+    anyOf:
+      - type: number
+      - enum: [".inf", "-.inf", ".nan"]
+
+  # ── values ───────────────────────────────────────────────────────────────
+  ValueNode:
+    description: Free-form data. CBOR's null, booleans, floats, text, arrays and text-keyed maps.
+    anyOf:
+      - type: ["null", boolean, string]
+      - {$ref: "#/$defs/InfNumber"}
+      - {type: array, items: {$ref: "#/$defs/ValueNode"}}
+      - {type: object, additionalProperties: {$ref: "#/$defs/ValueNode"}}
+  ConfigValue:
+    description: A map of ValueNodes. A slot that is exactly {$ref} is a reference.
+    type: object
+    additionalProperties: {$ref: "#/$defs/ValueNode"}
+  ConfigSlot: {$ref: "#/$defs/ConfigValue"}
+
+  # ── sigs ─────────────────────────────────────────────────────────────────
+  SigSlot:
+    anyOf: [{$ref: "#/$defs/Ref"}, {$ref: "#/$defs/Sig"}]
+  Sig:
+    oneOf:
+      - enum: [unit, bool, i64, u64, f64, string, value_node]
+      - {$ref: "#/$defs/TensorSig", title: tensor}
+      - {$ref: "#/$defs/TensorDataSig", title: tensor_data}
+      - {type: object, properties: {i64: {$ref: "#/$defs/IntLimits"}}, required: [i64], additionalProperties: false}
+      - {type: object, properties: {u64: {$ref: "#/$defs/UIntLimits"}}, required: [u64], additionalProperties: false}
+      - {type: object, properties: {f64: {$ref: "#/$defs/FloatLimits"}}, required: [f64], additionalProperties: false}
+      - {type: object, properties: {string: {$ref: "#/$defs/LenLimits"}}, required: [string], additionalProperties: false}
+      - {type: object, properties: {bool: {$ref: "#/$defs/NoFields"}}, required: [bool], additionalProperties: false}
+      - {type: object, properties: {unit: {$ref: "#/$defs/NoFields"}}, required: [unit], additionalProperties: false}
+      - {type: object, properties: {value_node: {$ref: "#/$defs/NoFields"}}, required: [value_node], additionalProperties: false}
+      - type: object
+        properties:
+          ext:
+            type: object
+            properties: {type_name: {type: string, minLength: 1}}
+            required: [type_name]
+            additionalProperties: false
+        required: [ext]
+        additionalProperties: false
+  TensorMeta:
+    type: object
+    properties:
+      dkind: {type: string, pattern: "^[a-z][a-z0-9_]*$"}
+      dtype: {type: string, pattern: "^[a-z][a-z0-9_]*$"}
+      rank: {type: integer, minimum: 0}
+    required: [dkind, dtype, rank]
+    additionalProperties: false
+  TensorSig:
+    type: object
+    properties: {tensor: {$ref: "#/$defs/TensorMeta"}}
+    required: [tensor]
+    additionalProperties: false
+  TensorDataSig:
+    type: object
+    properties: {tensor_data: {$ref: "#/$defs/TensorMeta"}}
+    required: [tensor_data]
+    additionalProperties: false
+  NoFields:
+    anyOf: [{type: "null"}, {type: object, maxProperties: 0}]
+  IntLimits:
+    anyOf:
+      - {type: "null"}
+      - type: object
+        properties: {min: {type: integer}, max: {type: integer}}
+        additionalProperties: false
+  UIntLimits:
+    anyOf:
+      - {type: "null"}
+      - type: object
+        properties: {min: {type: integer, minimum: 0}, max: {type: integer, minimum: 0}}
+        additionalProperties: false
+  FloatLimits:
+    anyOf:
+      - {type: "null"}
+      - type: object
+        properties: {min: {$ref: "#/$defs/InfNumber"}, max: {$ref: "#/$defs/InfNumber"}, finite: {type: boolean}}
+        additionalProperties: false
+  LenLimits:
+    anyOf:
+      - {type: "null"}
+      - type: object
+        properties: {min_len: {type: integer, minimum: 0}, max_len: {type: integer, minimum: 0}}
+        additionalProperties: false
+
+  # ── types, columns, rows ─────────────────────────────────────────────────
+  CheckRef:
+    type: object
+    properties:
+      check: {$ref: "#/$defs/BoundName"}
+      config: {$ref: "#/$defs/ConfigSlot"}
+    required: [check]
+    additionalProperties: false
+  Checks:
+    type: array
+    items: {$ref: "#/$defs/CheckRef"}
+  TypeSlot:
+    anyOf: [{$ref: "#/$defs/Ref"}, {$ref: "#/$defs/ValueType"}]
+  ValueType:
+    description: Exactly one of sig (with checks), row, list.
+    type: object
+    properties:
+      sig: {$ref: "#/$defs/SigSlot"}
+      checks: {$ref: "#/$defs/Checks"}
+      row: {$ref: "#/$defs/RowSlot"}
+      list: {$ref: "#/$defs/List"}
+    additionalProperties: false
+    oneOf:
+      - required: [sig]
+        not: {anyOf: [{required: [row]}, {required: [list]}]}
+      - required: [row]
+        not: {anyOf: [{required: [sig]}, {required: [list]}, {required: [checks]}]}
+      - required: [list]
+        not: {anyOf: [{required: [sig]}, {required: [row]}, {required: [checks]}]}
+  List:
+    type: object
+    properties:
+      of: {$ref: "#/$defs/TypeSlot"}
+      min_len: {type: integer, minimum: 0}
+      max_len: {type: integer, minimum: 0}
+      checks: {$ref: "#/$defs/Checks"}
+    required: [of]
+    additionalProperties: false
+  ColumnSlot:
+    anyOf: [{$ref: "#/$defs/Ref"}, {$ref: "#/$defs/Column"}]
+  Column:
+    type: object
+    properties:
+      occurs: {enum: [always, maybe]}
+      type: {$ref: "#/$defs/TypeSlot"}
+    required: [type]
+    additionalProperties: false
+  RowSlot:
+    anyOf: [{$ref: "#/$defs/Ref"}, {$ref: "#/$defs/RowContract"}]
+  RowContract:
+    type: object
+    properties:
+      $definitions: {$ref: "#/$defs/Definitions"}
+      undeclared: {enum: [allow, deny]}
+      columns:
+        type: object
+        propertyNames: {$ref: "#/$defs/Name"}
+        additionalProperties: {$ref: "#/$defs/ColumnSlot"}
+    additionalProperties: false
+  RowProcessContract:
+    type: object
+    properties:
+      accepts: {$ref: "#/$defs/RowSlot"}
+      yields: {$ref: "#/$defs/RowSlot"}
+    additionalProperties: false
+
+  # ── transactions and flows ───────────────────────────────────────────────
+  Op:
+    type: object
+    properties:
+      process: {$ref: "#/$defs/BoundName"}
+      config: {$ref: "#/$defs/ConfigSlot"}
+      accepts: {$ref: "#/$defs/RowSlot"}
+      yields: {$ref: "#/$defs/RowSlot"}
+    additionalProperties: false
+  OpToOuter:
+    type: object
+    propertyNames: {$ref: "#/$defs/Name"}
+    additionalProperties: {$ref: "#/$defs/Path"}
+  OuterToOp:
+    type: object
+    propertyNames: {$ref: "#/$defs/Path"}
+    additionalProperties: {$ref: "#/$defs/Name"}
+  RowTransactionContractTemplateDoc:
+    type: object
+    properties:
+      label: {$ref: "#/$defs/Label"}
+      description: {type: string}
+      $definitions: {$ref: "#/$defs/Definitions"}
+      select: {$ref: "#/$defs/OpToOuter"}
+      drop: {type: array, items: {$ref: "#/$defs/Path"}, uniqueItems: true}
+      write: {$ref: "#/$defs/OuterToOp"}
+      update: {$ref: "#/$defs/OuterToOp"}
+      op: {$ref: "#/$defs/Op"}
+      project:
+        type: object
+        propertyNames: {$ref: "#/$defs/Path"}
+        additionalProperties: {$ref: "#/$defs/Path"}
+      carry: {type: boolean}
+    additionalProperties: false
+    dependentRequired:
+      carry: [project]
+    if: {required: [project]}
+    then:
+      not: {anyOf: [{required: [select]}, {required: [drop]}, {required: [write]}, {required: [update]}, {required: [op]}]}
+  RowProcessFlowContractTemplateDoc:
+    type: object
+    properties:
+      label: {$ref: "#/$defs/Label"}
+      description: {type: string}
+      $definitions: {$ref: "#/$defs/Definitions"}
+      accepts: {$ref: "#/$defs/RowSlot"}
+      yields: {$ref: "#/$defs/RowSlot"}
+      stages:
+        type: array
+        items: {$ref: "#/$defs/RowTransactionContractTemplateDoc"}
+    additionalProperties: false
+  RowProcessSignatureTemplateDoc:
+    description: A flow without its stages, in template form (RowProcessSignature).
+    type: object
+    properties:
+      label: {$ref: "#/$defs/Label"}
+      description: {type: string}
+      $definitions: {$ref: "#/$defs/Definitions"}
+      accepts: {$ref: "#/$defs/RowSlot"}
+      yields: {$ref: "#/$defs/RowSlot"}
+    additionalProperties: false
+  InputEditPolicy:
+    anyOf:
+      - enum: [deny, allow]
+      - type: object
+        properties: {named: {type: array, items: {$ref: "#/$defs/Name"}, uniqueItems: true}}
+        required: [named]
+        additionalProperties: false
+  AssemblyRules:
+    type: object
+    properties:
+      extend: {$ref: "#/$defs/InputEditPolicy"}
+      strengthen: {$ref: "#/$defs/InputEditPolicy"}
+    additionalProperties: false
+
+  # ── descriptions ─────────────────────────────────────────────────────────
+  RowDescription:
+    type: object
+    propertyNames: {$ref: "#/$defs/Name"}
+    additionalProperties: {$ref: "#/$defs/ValueDescription"}
+  ValueDescription:
+    oneOf:
+      - enum: [unit, bool, i64, u64, f64, string, value_node]
+      - type: object
+        properties:
+          tensor: {$ref: "#/$defs/Shaped"}
+        required: [tensor]
+        additionalProperties: false
+      - type: object
+        properties:
+          tensor_data: {$ref: "#/$defs/Shaped"}
+        required: [tensor_data]
+        additionalProperties: false
+      - type: object
+        properties:
+          ext:
+            type: object
+            properties: {type_name: {type: string, minLength: 1}}
+            required: [type_name]
+            additionalProperties: false
+        required: [ext]
+        additionalProperties: false
+      - type: object
+        properties: {row: {$ref: "#/$defs/RowDescription"}}
+        required: [row]
+        additionalProperties: false
+      - type: object
+        properties: {list: {type: array, items: {$ref: "#/$defs/ValueDescription"}}}
+        required: [list]
+        additionalProperties: false
+  Shaped:
+    type: object
+    properties:
+      dkind: {type: string}
+      dtype: {type: string}
+      shape: {type: array, items: {type: integer, minimum: 0}}
+    required: [dkind, dtype, shape]
+    additionalProperties: false
+
+  # ── refusal records ──────────────────────────────────────────────────────
+  AppendRefusal:
+    description: A refused column of an append, in serde form (Building a flow, Refusal records).
+    type: object
+    properties:
+      stage: {type: integer, minimum: 1}
+      column: {$ref: "#/$defs/Path"}
+      case:
+        enum: [new, gone, weak_input, weak_stage, wrong_type, write_declared, update_undeclared,
+               drop_undeclared, parent_weak, parent_open, op_mismatch, target_conflict, open_row]
+      origin:
+        anyOf:
+          - const: entry
+          - type: object
+            properties: {stage: {type: integer, minimum: 1}}
+            required: [stage]
+            additionalProperties: false
+      rule:
+        type: object
+        properties:
+          edit:
+            oneOf:
+              - {type: object, properties: {extend: {$ref: "#/$defs/Column"}}, required: [extend], additionalProperties: false}
+              - {type: object, properties: {strengthen: {$ref: "#/$defs/Column"}}, required: [strengthen], additionalProperties: false}
+          permitted: {type: boolean}
+          blocked:
+            type: array
+            items:
+              type: object
+              properties:
+                stage: {type: integer, minimum: 1}
+                why: {type: string}
+              required: [stage, why]
+              additionalProperties: false
+        required: [edit, permitted, blocked]
+        additionalProperties: false
+      fix: {type: string}
+    required: [stage, column, case]
+    additionalProperties: false

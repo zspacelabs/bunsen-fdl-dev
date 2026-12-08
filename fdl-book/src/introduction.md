@@ -1,0 +1,68 @@
+# Introduction
+
+fdl describes flows of rows: a row is static data, a map from names to values; a row process turns an input row into an output row; and a row process flow is a row process built from a series of transactions, each acting on the flow's row state. This book specifies the contracts that describe them.
+
+## Rows
+
+A **row** is static data: a map from names to values. Each value is one thing: a tensor, a scalar, a string, a list, or a value of a type defined outside fdl. A row can also hold a **namespace**: a group of named values inside it, reached by path (`meta.run_id`).
+
+A **row contract** is a row's type: the columns it declares, what each holds, and whether a row may hold anything else ([RowContract](contracts/row-contract.md)):
+
+```yaml
+{{#include ../../crates/dev/fdl-book-snippets/snippets/examples/c1-row-contract.yaml}}
+```
+
+- ① The contract is closed: a row of it holds no column it doesn't declare.
+- ② A tensor, by kind, element kind, dtype and rank; never its shape.
+- ③ A scalar with limits, which are part of its type, and a named check, which is run on the value.
+- ④ An optional column: a row may lack `note`. Every other column is required.
+- ⑤ A namespace, with its own columns.
+- ⑥ A list: one value, holding up to 16 elements of one type.
+
+A row of it, written by description, with the values its limits and checks read:
+
+```yaml
+{{#include ../../crates/dev/fdl-book-snippets/snippets/examples/intro-row.yaml}}
+```
+
+It has no `note`, which is optional; everything else is there, of the right kind, within its limits. A row is judged against a contract to a chosen depth: its kinds, its metadata, or also its values. Contracts are compared by **fit**: one fits another when every row of the first is a row of the second.
+
+## Flows
+
+A flow is a **row process**: a function from a row to a row, with a contract. It smooths an image, then thresholds it into a mask.
+
+From outside, a flow is its **signature** ([RowProcessSignature](contracts/row-process-signature.md)): what it is called, what it takes, what it gives, and what may be set when it is used. Nothing of how it works:
+
+```yaml
+{{#include ../../crates/dev/fdl-book-snippets/snippets/examples/b5-signature-template.yaml}}
+```
+
+- **`label`** and **`description`**: the function's name, and prose for whoever calls it. No rule reads either.
+- **`accepts`**: the type of its argument, a row. A float image, a `level` between 0 and 1, and an optional `note`. The row is closed: a caller passes exactly these columns.
+- **`yields`**: the type of its result: the image, a mask, and the `note` if it was given. `level` is not returned.
+- **`$definitions`**: the names the signature is written with. `image` and `note` are private: they only name types the rows use. `smoothing` is `public`: a setting of the function, given when the flow is put to use rather than with each row, with a default if it isn't.
+
+A flow is called like any process: it fills an op when the op's row fits its `accepts`, and its `yields` fits what the op passes on (`P ≤ op`, [RowProcessContract](contracts/row-process-contract.md)). Each call takes one row of `accepts` and gives one row of `yields`. Whoever calls it needs nothing more than this.
+
+Inside, the flow is its stages. Written out in full, as a template ([Templates](documents/templates.md)):
+
+```yaml
+{{#include ../../crates/dev/fdl-book-snippets/snippets/examples/intro-flow-template.yaml}}
+```
+
+- ① The same definitions as the signature's. Every document is a template: it names things once, and refers to them as `{$ref: name}`.
+- ② A **stage**: a transaction that selects `image` into its op as `x`, and updates `image` with the op's output. The op names the process that does the work, `gaussian_blur`, and takes its config from the `smoothing` setting.
+- ③ A second stage, with a definition of its own, in scope only here. It reads `image` and `level`, and writes `mask`. Its op names no process yet: it is unbound. The flow is still checked and well formed; only running it needs the op bound.
+
+Reading the template resolves it into a plain document: every reference replaced by what it names, the settings filled, and the definitions gone. The stages are then checked against the signature: each stage acts on the row the one before it left, so the flow is **folded** from `accepts`, checked at every step, and its last row must fit `yields`, all before anything runs. `level` is released at the exit, since `yields` keeps only what it names. [A Flow](examples/flow.md) goes through it rule by rule.
+
+## Parts
+
+| Part | What it answers |
+| --- | --- |
+| [Annotated Examples](examples/index.md) | Worked examples that exercise every rule, each checked by a test. |
+| [Contracts](contracts/index.md) | What a contract means: row, process, transaction and flow contracts, the judgements over them, and the [notation](contracts/notation.md): every formal symbol, with how to read it aloud. |
+| [Semantics](semantics/index.md) | What can be done with a contract, independent of any language or runtime: building a flow, binding, value ids and liveness, and reports. |
+| [Documents](documents/index.md) | How a contract is written and read: the `{TYPE}Doc` types that YAML renders, templates, the JSON Schema of both, reading and writing, and validation. |
+| [Rust Implementation](rust/index.md) | How Rust carries the contracts and their semantics: the types of each concept, loading, and the error types. |
+| [Unimplemented](unimplemented/index.md) | What the spec leaves out for now, by area, with drafts of decisions already taken. |

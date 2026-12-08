@@ -49,3 +49,18 @@ jobs:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
       - run: cargo doc --no-deps --workspace
+
+  book:
+    name: Book
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/book-tools
+          key: book-tools-${{ runner.os }}-${{ hashFiles('tools/books/tool-versions.env', 'tools/books/install-tools.sh') }}
+      - name: Install the book tools
+        run: |
+          tools/books/install-tools.sh "$HOME/book-tools"
+          echo "$HOME/book-tools/bin" >> "$GITHUB_PATH"
+      - run: tools/books/check-books.sh

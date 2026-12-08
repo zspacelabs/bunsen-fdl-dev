@@ -1,0 +1,5 @@
+columns:
+  image: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+  gain:  {type: {sig: f64}}
+  seed:  {type: {sig: u64}}
+  note:  {occurs: maybe, type: {sig: string}}

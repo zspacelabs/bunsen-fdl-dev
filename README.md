@@ -15,10 +15,19 @@ drafted for eventual inclusion in [bunsen](https://github.com/zspacelabs/bunsen)
 | --- | --- |
 | `fdl-book/` | The fdl book: contracts, semantics, documents, and annotated examples. |
 | `crates/public/` | Library crates fdl is built on, such as `bunsen-dyn-values`. |
-| `crates/dev/` | Development crates, never published. |
+| `crates/dev/` | Development crates, never published: `fdl-book-snippets` holds the book's annotated examples and JSON Schema, and tests every example against the schema. |
+| `tools/books/` | The book's checks: build, pages against sources, links, mermaid. |
 | `scratch/` | Working notes: what is in progress and why. |
 
 ## Building
+
+The book is published to GitHub Pages on every push to `main`. To check it locally (needs `mdbook` and `mdbook-mermaid` at the versions in `tools/books/tool-versions.env`):
+
+```sh
+tools/books/check-books.sh
+```
+
+The Rust workspace:
 
 ```sh
 cargo test --workspace

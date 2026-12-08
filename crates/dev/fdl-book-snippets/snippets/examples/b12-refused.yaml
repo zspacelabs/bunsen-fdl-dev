@@ -1,0 +1,10 @@
+overlapping:                                                     # ⑤
+  select: {b: bundle}
+  update: {bundle: c}
+  drop: [bundle.mask]
+  op:
+    accepts: {columns: {b: {type: {row: {columns: {image: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}, mask: {type: {sig: {tensor: {dkind: bool, dtype: bool, rank: 2}}}}}}}}}}
+    yields:  {columns: {c: {type: {row: {columns: {image: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}}}}}}}
+into_maybe:                                                      # ⑥
+  write: {meta.note: v}
+  op: {yields: {columns: {v: {type: {sig: string}}}}}

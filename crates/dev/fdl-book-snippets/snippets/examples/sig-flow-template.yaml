@@ -1,0 +1,40 @@
+label: normalize_and_score
+description: Normalizes an image, then scores it.
+$definitions:
+  sig:
+    image: {value: {tensor: {dkind: float, dtype: f32, rank: 3}}}     # ①
+    score: {value: {f64: {min: 0, max: 1}}}
+    weights: {value: {ext: {type_name: score_weights}}}               # ②
+  config:
+    norm: {value: {mean: 0.5, std: 0.25}}                             # ②
+    scoring:                                                          # ③
+      public: true
+      description: How the score is computed.
+      value: {$ref: scoring_default}
+    scoring_default: {value: {method: mean}}                          # ④
+accepts:
+  columns:
+    image: {type: {sig: {$ref: image}}}
+yields:
+  columns:
+    score: {type: {sig: {$ref: score}}}
+stages:                                                               # ⑤
+  - label: normalize
+    select: {x: image}
+    update: {image: y}
+    op:
+      process: vision::normalize
+      config: {$ref: norm}
+      accepts: {columns: {x: {type: {sig: {$ref: image}}}}}
+      yields:  {columns: {y: {type: {sig: {$ref: image}}}}}
+  - label: score
+    select: {x: image}
+    write: {score: s}
+    op:
+      process: vision::score
+      config: {$ref: scoring}
+      accepts: {columns: {x: {type: {sig: {$ref: image}}}}}
+      yields:
+        columns:
+          s:   {type: {sig: {$ref: score}}}
+          aux: {type: {sig: {$ref: weights}}}

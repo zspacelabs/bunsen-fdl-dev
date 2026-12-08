@@ -1,0 +1,47 @@
+$definitions:                                                    # ⓐ
+  sig:
+    image: {public: true, value: {tensor: {dkind: float, dtype: f32, rank: 3}}}
+    mask:  {public: true, value: {tensor: {dkind: bool, dtype: bool, rank: 2}}}
+  row:
+    bundle:                                                      # ⓑ
+      value:
+        columns:
+          image: {type: {sig: {$ref: image}}}
+          mask:  {type: {sig: {$ref: mask}}}
+  column:
+    meta: {value: {occurs: maybe, type: {row: {columns: {host: {occurs: maybe, type: {sig: string}}}}}}}
+accepts:
+  columns:
+    bundle: {type: {row: {$ref: bundle}}}                        # ⓒ
+    meta:   {$ref: meta}
+yields:
+  columns:
+    bundle:
+      type:
+        row:
+          columns:
+            image: {type: {sig: {$ref: image}}}
+            score: {type: {sig: f64}}
+    meta: {$ref: meta}
+stages:
+  - label: normalize_image  
+    select: {x: bundle.image, m: bundle.mask}
+    update: {bundle.image: y}
+    op:
+      process: normalize
+      accepts:
+        columns:
+          x: {type: {sig: {$ref: image}}}
+          m: {type: {sig: {$ref: mask}}}
+      yields:
+        columns:
+          y: {type: {sig: {$ref: image}}}
+  - label: score_bundle   
+    select: {b: bundle}
+    write: {bundle.score: s}
+    op:
+      process: score
+      accepts: {columns: {b: {type: {row: {$ref: bundle}}}}}      # ⓓ
+      yields:
+        columns:
+          s: {type: {sig: f64}}

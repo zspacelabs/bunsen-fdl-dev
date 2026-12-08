@@ -1,0 +1,18 @@
+label: normalize_and_score
+description: Normalizes an image, then scores it.
+$definitions:
+  sig:
+    image: {value: {tensor: {dkind: float, dtype: f32, rank: 3}}}
+    score: {value: {f64: {min: 0, max: 1}}}
+  config:
+    scoring:
+      public: true
+      description: How the score is computed.
+      value: {$ref: scoring_default}
+    scoring_default: {value: {method: mean}}
+accepts:
+  columns:
+    image: {type: {sig: {$ref: image}}}
+yields:
+  columns:
+    score: {type: {sig: {$ref: score}}}
