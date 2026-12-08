@@ -5,11 +5,11 @@
 //! the schema:
 //!
 //! - `snippets/examples/<id>.yaml`: one annotated example each, included by a
-//!   chapter of `fdl-book/src/examples/` as
-//!   `{{#include ../../../crates/dev/fdl-book-snippets/snippets/examples/<id>.yaml}}`.
+//!   chapter of `fdl-book/src/examples/` as `{{#include
+//!   ../../../crates/dev/fdl-book-snippets/snippets/examples/<id>.yaml}}`.
 //! - `snippets/schema/fdl.schema.yaml`: the shape of fdl documents, as JSON
-//!   Schema 2020-12 written in YAML, included by the book's Documents ›
-//!   Schema chapter (`fdl-book/src/documents/schema.md`).
+//!   Schema 2020-12 written in YAML, included by the book's Documents › Schema
+//!   chapter (`fdl-book/src/documents/schema.md`).
 //!
 //! The tests below check that the schema is a valid 2020-12 schema, that every
 //! example validates against the definition the tests' table names for it,
@@ -24,14 +24,21 @@
 
 #[cfg(test)]
 mod tests {
-    use std::{collections::BTreeSet, fs, path::PathBuf};
+    use std::{
+        collections::BTreeSet,
+        fs,
+        path::PathBuf,
+    };
 
-    use serde_json::{Value, json};
+    use serde_json::{
+        Value,
+        json,
+    };
 
     /// What each example is. `Doc(d)`: the whole block is a `$defs` entry;
     /// `Map(d)` / `List(d)`: a map or list of them; `Keys`: the block's keys,
-    /// each with its own; `Values`: the examples' value form (rows with values),
-    /// which is not an fdl document and is not checked.
+    /// each with its own; `Values`: the examples' value form (rows with
+    /// values), which is not an fdl document and is not checked.
     enum Shape {
         Doc(&'static str),
         Map(&'static str),
@@ -61,7 +68,10 @@ mod tests {
         ("b5-template", Doc(FLOW)),
         ("intro-flow-template", Doc(FLOW)),
         ("intro-row", Values),
-        ("b5-signature-template", Doc("RowProcessSignatureTemplateDoc")),
+        (
+            "b5-signature-template",
+            Doc("RowProcessSignatureTemplateDoc"),
+        ),
         ("sig-flow-template", Doc(FLOW)),
         (
             "sig-signature-template",
@@ -108,7 +118,8 @@ mod tests {
         let text = fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         let mut options = serde_saphyr::Options::default();
         options.reject_non_finite_typeless_float = false;
-        // YAML 1.2's core schema: only true and false are booleans (`y` is a name).
+        // YAML 1.2's core schema: only true and false are booleans (`y` is a
+        // name).
         options.strict_booleans = true;
         serde_saphyr::from_str_with_options(&text, options)
             .unwrap_or_else(|e| panic!("{}: {e}", path.display()))
