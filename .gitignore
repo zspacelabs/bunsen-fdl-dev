@@ -1,0 +1,20 @@
+# Cargo build output
+target
+debug
+
+# rustfmt backups
+**/*.rs.bk
+
+# mdBook build output
+/fdl-book/target/
+
+# Node: dependencies and build output
+node_modules/
+dist/
+.vite/
+coverage/
+
+# Editors and agents
+.idea/
+.junie/
+.claude/

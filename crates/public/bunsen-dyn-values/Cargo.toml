@@ -1,0 +1,31 @@
+[package]
+name = "bunsen-dyn-values"
+description = "Dyn values: registered, type-erased payloads (`DynValue`, `DynType`), with their codecs, registry, and sizing. Flow-agnostic."
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+repository.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Test support (`testing`); `testing` reads and writes CBOR and JSON.
+testing = ["bunsen/testing", "dep:ciborium", "dep:serde_json"]
+
+[dependencies]
+bunsen = { workspace = true }
+erased-serde = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+
+ciborium = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+
+[dev-dependencies]
+# Turns on `testing` for this crate's own tests, and with it `bunsen/testing`,
+# `ciborium` and `serde_json` (STYLE.md, "The `testing` feature").
+bunsen-dyn-values = { path = ".", features = ["testing"] }
+bincode = { workspace = true }
+serde_json = { workspace = true }
