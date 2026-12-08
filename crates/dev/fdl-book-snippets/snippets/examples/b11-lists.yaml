@@ -1,0 +1,34 @@
+contract:
+  columns:
+    segments:
+      type:
+        list:                                                    # ①
+          of:
+            row:
+              columns:
+                mask:  {type: {sig: {tensor: {dkind: bool, dtype: bool, rank: 2}}}}
+                label: {type: {sig: string}}
+                score: {type: {sig: {f64: {min: 0, max: 1}}}}
+          max_len: 3
+wider:                                                           # ②
+  columns:
+    segments:
+      type:
+        list:
+          of:
+            row:
+              undeclared: allow
+              columns:
+                label: {type: {sig: string}}
+row:
+  segments:
+    list:
+      - row:
+          mask:  {tensor: {dkind: bool, dtype: bool, shape: [64, 64]}}
+          label: {string: cat}
+          score: {f64: 0.9}
+      - row:
+          mask:  {tensor: {dkind: bool, dtype: bool, shape: [64, 64]}}
+          label: {string: dog}
+          score: {f64: 0.4}
+          note:  {string: occluded}                              # ③

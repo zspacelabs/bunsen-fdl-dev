@@ -1,0 +1,22 @@
+[book]
+title = "fdl: Flow Description Language"
+description = "The fdl contract spec: what row, process, transaction and flow contracts mean, how they are written, what can be done with them, and how Rust carries them."
+language = "en"
+src = "src"
+
+[build]
+build-dir = "target"
+create-missing = false
+
+# mdbook-mermaid turns a fenced `mermaid` block into `<pre class="mermaid">`,
+# which `mermaid.min.js` draws in the browser. The build does not check it;
+# `tools/books/check-books.sh` parses every block.
+[preprocessor.mermaid]
+command = "mdbook-mermaid"
+
+[output.html]
+git-repository-url = "https://github.com/zspacelabs/bunsen-fdl-dev"
+edit-url-template = "https://github.com/zspacelabs/bunsen-fdl-dev/edit/main/fdl-book/{path}"
+# The two scripts are written by `mdbook-mermaid install`; `mermaid.min.js` is
+# the mermaid bundle that mdbook-mermaid ships.
+additional-js = ["mermaid.min.js", "mermaid-init.js"]

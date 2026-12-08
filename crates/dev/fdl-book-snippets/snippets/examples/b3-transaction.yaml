@@ -1,0 +1,19 @@
+label: apply_gain                            # ①
+description: |
+  Scales **image** by **gain**, and reports a histogram.
+select: {img: image, g: gain}                # ②
+drop: [gain]                                 # ③
+write: {histogram: hist}                     # ④
+update: {image: img}                         # ⑤
+op:
+  process: scale_image                       # ⑥
+  config: {clamp: true}
+  accepts:
+    columns:
+      img: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+      g:   {type: {sig: f64}}
+  yields:
+    columns:
+      img:  {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+      hist: {type: {sig: {tensor_data: {dkind: uint, dtype: u32, rank: 1}}}}
+      peak: {type: {sig: f64}}  # ⑦

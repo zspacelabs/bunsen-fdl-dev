@@ -1,0 +1,360 @@
+# Type Documents
+
+A `{TYPE}Doc` is the document form of a semantic type: what a template stands for once its names are resolved ([Templates](templates.md)), rendered as YAML ([Reading and Writing](reading-and-writing.md)). Its fields are plain data: names are `Text`, omitted fields are absent (`?`), and no contract rule applies. `doc_to_ir(d)` maps a document `d` to its semantic value, applying defaults and the field rules listed under each type; a field rule that fails is a `doc_to_ir` error, with its path. The semantic value is then validated against the contract spec's rules ([Validation](validation.md)).
+
+- **Form rule**. A closed choice the reader knows is a variant, tagged by key; serialized case names are `snake_case`. A reference to a bound name is a record naming its target, like `CheckRefDoc` and `RowTransactionOpDoc` (whose target is `process`, with the contract it must fit).
+- **`parse_template`** refuses an unknown key, an unknown tag, and a value of the wrong shape. An unknown name is not a `parse_template` error.
+- **Writers** (`ir_to_doc`) emit the canonical form: defaults omitted, keys in the order the types list them, no shorthand; readers accept any order. `doc_to_ir(ir_to_doc(x)) = x` ([Reading and Writing](reading-and-writing.md)).
+
+## RowContractDoc {#rowcontractdoc}
+
+```text
+RowContractDoc = {
+  undeclared: UndeclaredDoc?,
+  columns: {Text → ColumnContractDoc}?,
+}
+
+UndeclaredDoc
+  = Allow
+  | Deny
+
+ColumnContractDoc = {
+  occurs: OccursDoc?,
+  type: ValueTypeDoc,
+}
+
+ValueTypeDoc = {
+  sig: SigDoc?,
+  checks: [CheckRefDoc]?,
+  row: RowContractDoc?,
+  list: ListDoc?,
+}
+
+ListDoc = {
+  of: ValueTypeDoc,
+  min_len: ℕ?,
+  max_len: ℕ?,
+  checks: [CheckRefDoc]?,
+}
+
+OccursDoc
+  = Always
+  | Maybe
+
+SigDoc
+  = Tensor {
+      dkind: Text,
+      dtype: Text,
+      rank: ℕ,
+    }
+  | TensorData {
+      dkind: Text,
+      dtype: Text,
+      rank: ℕ,
+    }
+  | Bool
+  | I64 {
+      min: ℤ?,
+      max: ℤ?,
+    }
+  | U64 {
+      min: ℕ?,
+      max: ℕ?,
+    }
+  | F64 {
+      min: Float?,
+      max: Float?,
+      finite: Bool?,
+    }
+  | String {
+      min_len: ℕ?,
+      max_len: ℕ?,
+    }
+  | ValueNode
+  | Ext {
+      type_name: Text,
+    }
+  | Unit
+
+CheckRefDoc = {
+  check: Text,
+  config: ConfigValue?,
+}
+```
+
+- `RowContractDoc`: A written RowContract.
+  - `undeclared`: Omitted: `deny`.
+  - `columns`: Omitted: none. `{columns: {}}` and `{}` are both the empty closed row.
+- `UndeclaredDoc`: Written `allow` or `deny`.
+  - `Allow`: Becomes `Allow`.
+  - `Deny`: Becomes `Deny`.
+- `ColumnContractDoc`: A written ColumnContract. Its presence and its type stay apart, so later column fields sit beside `occurs` without mixing into the type.
+  - `occurs`: Omitted: `always`.
+  - `type`: What the column holds.
+- `ValueTypeDoc`: A written ValueType: a `Leaf` as `sig` and `checks`, untagged; a `Row(R)` as `row`; a `List` as `list`.
+  - `sig`: A leaf's sig.
+  - `checks`: A leaf's checks. Omitted: none.
+  - `row`: A namespace value's contract.
+  - `list`: A list's contract.
+- `ListDoc`: A written List.
+  - `of`: The element type.
+  - `min_len`: Omitted: no bound.
+  - `max_len`: Omitted: no bound.
+  - `checks`: Omitted: none.
+- `OccursDoc`: Written `always` or `maybe`.
+  - `Always`: Becomes `Always`.
+  - `Maybe`: Becomes `Maybe`.
+- `SigDoc`: A written Sig, tagged by key. A kind with no fields, or none given, may be written as its bare tag: `unit`, `bool`, `i64`, `u64`, `f64`, `string`, `value_node`; `{f64: {}}` and `f64` are one sig.
+  - `Tensor`: `{tensor: {dkind, dtype, rank}}`.
+    - `dkind`: An element kind of the value library.
+    - `dtype`: A dtype of the value library.
+    - `rank`: The number of axes.
+  - `TensorData`: `{tensor_data: {dkind, dtype, rank}}`.
+    - `dkind`: An element kind of the value library.
+    - `dtype`: A dtype of the value library.
+    - `rank`: The number of axes.
+  - `Bool`: `bool`.
+  - `I64`: `{i64: {min?, max?}}`, or `i64`.
+  - `U64`: `{u64: {min?, max?}}`, or `u64`.
+  - `F64`: `{f64: {min?, max?, finite?}}`, or `f64`.
+    - `finite`: Omitted: `false`.
+  - `String`: `{string: {min_len?, max_len?}}`, or `string`.
+  - `ValueNode`: `value_node`.
+  - `Ext`: `{ext: {type_name}}`.
+    - `type_name`: An external type's registered name.
+  - `Unit`: `unit`.
+- `CheckRefDoc`: A written CheckRef.
+  - `check`: The check's name.
+  - `config`: A `ConfigValue`. Omitted: `{}`.
+
+Field rules, checked by `doc_to_ir`:
+
+- A type has exactly one of `sig`, `row` and `list`; `checks` only with `sig` (a list's go inside `list`).
+- A list's `min_len` is not above its `max_len`.
+- Every column name is a `Name`: non-empty, with no `.`. Namespaces are written as nesting, never as dotted keys.
+- `dkind` and `dtype` name a kind and a dtype of the value library.
+- A `check` is a bound name: snake_case segments joined by `::`.
+- A scalar's `min` is not above its `max`, nor its `min_len` above its `max_len`; an `I64`'s limits are integers, a `U64`'s non-negative integers.
+- The writer emits a scalar kind with no limits as its bare tag.
+
+```text
+columns:
+  E:
+    type:
+      sig: {tensor: {dkind: float, dtype: f32, rank: 3}}
+  dt:
+    type:
+      sig: f64
+      checks:
+        - {check: in_range, config: {lo: 0, hi: 0.5}}
+  scale:
+    occurs: maybe
+    type:
+      sig: {tensor_data: {dkind: float, dtype: f32, rank: 0}}
+  meta:
+    type:
+      row:
+        undeclared: allow
+        columns:
+          run_id: {type: {sig: string}}
+```
+
+## RowDescriptionDoc {#rowdescriptiondoc}
+
+```text
+RowDescriptionDoc = {Text → ValueDescriptionDoc}
+
+ValueDescriptionDoc
+  = Tensor { dkind: Text, dtype: Text, shape: [ℕ] }
+  | TensorData { dkind: Text, dtype: Text, shape: [ℕ] }
+  | Bool | I64 | U64 | F64 | String | ValueNode
+  | Ext { type_name: Text }
+  | Unit
+  | Row(RowDescriptionDoc)
+  | List([ValueDescriptionDoc])
+```
+
+- `RowDescriptionDoc`: A written RowDescription: a map of name to description.
+- `ValueDescriptionDoc`: A written ValueDescription, tagged by key like a `SigDoc`; the scalar kinds and `unit` are bare tags.
+  - `Tensor`, `TensorData`: `{tensor: {dkind, dtype, shape}}`, `{tensor_data: {…}}`.
+  - `Row`: `{row: {name: description, …}}`.
+  - `List`: `{list: [description, …]}`.
+
+```text
+image: {tensor: {dkind: float, dtype: f32, shape: [3, 64, 64]}}
+gain:  f64
+meta:  {row: {run_id: string}}
+```
+
+## RowProcessContractDoc {#rowprocesscontractdoc}
+
+```text
+RowProcessContractDoc = {
+  accepts: RowContractDoc?,
+  yields: RowContractDoc?,
+}
+```
+
+- `RowProcessContractDoc`: A written RowProcessContract.
+  - `accepts`: Omitted: the empty closed row.
+  - `yields`: Omitted: the empty closed row.
+
+## RowProcessSignatureDoc {#rowprocesssignaturedoc}
+
+```text
+RowProcessSignatureDoc = {
+  label: Text?,
+  description: Text?,
+  accepts: RowContractDoc?,
+  yields: RowContractDoc?,
+}
+```
+
+- `RowProcessSignatureDoc`: A written RowProcessSignature: a flow document without `stages`.
+  - `label`: Becomes a `Label`.
+  - `description`: Becomes `Markdown`.
+  - `accepts`: Omitted: the empty closed row.
+  - `yields`: Omitted: the empty closed row.
+
+The writer emits `label, description, accepts, yields`. Its template form adds `$definitions`, after `description` ([Templates](templates.md#signatures)).
+
+## RowTransactionContractDoc {#rowtransactioncontractdoc}
+
+```text
+RowTransactionContractDoc = {
+  label: Text?,
+  description: Text?,
+  select: {Text → Text}?,
+  drop: [Text]?,
+  write: {Text → Text}?,
+  update: {Text → Text}?,
+  op: RowTransactionOpDoc?,
+  project: {Text → Text}?,
+  carry: Bool?,
+}
+
+RowTransactionOpDoc = {
+  process: Text?,
+  config: ConfigValue?,
+  accepts: RowContractDoc?,
+  yields: RowContractDoc?,
+}
+```
+
+- `RowTransactionContractDoc`: A written RowTransactionContract, with its action flattened beside `label` and `description`. With `project` it becomes a `Project` action; otherwise to an `Open` one.
+  - `label`: Becomes a `Label`.
+  - `description`: Becomes `Markdown`.
+  - `select`: Op name ← outer path. Omitted: empty.
+  - `drop`: Becomes a set. Omitted: empty.
+  - `write`: Outer path ← op name. Omitted: empty.
+  - `update`: Outer path ← op name. Omitted: empty.
+  - `op`: The op. Omitted: no op, the identity on what `select` builds.
+  - `project`: Out path ← outer path: a `Project` action's `keys`.
+  - `carry`: With `project`: carry the columns it neither reads nor names. Omitted: `false`.
+- `RowTransactionOpDoc`: A written RowTransactionOp.
+  - `process`: The bound process's name. Omitted: unbound.
+  - `config`: The process's parameters, a `ConfigValue`. Omitted: `{}`.
+  - `accepts`: Omitted: the empty closed row.
+  - `yields`: Omitted: the empty closed row.
+
+Field rules, checked by `doc_to_ir`:
+
+- `project` stands alone: beside it only `label`, `description` and `carry`. `carry` only with `project`.
+- A `label` is one non-empty line.
+- `drop` names each path once.
+- Outer paths (`select`'s values, `drop`, the keys of `write` and `update`, both sides of `project`) are `Name`s joined by `.`; op names are single `Name`s.
+- A `config` needs a `process`.
+- A `process` is a bound name: snake_case segments joined by `::`.
+- Every name is non-empty. Then the transaction is well formed (`T wf`, [RowTransactionContract](../contracts/row-transaction-contract.md)).
+
+The writer emits `label, description, select, drop, write, update, op`, or `label, description, project, carry`, and in the op `process, config, accepts, yields`.
+
+```text
+label: leapfrog
+description: |
+  Advances **E** and **H** together.
+select: {e: E, h: H, dt: dt}
+update: {E: e, H: h}
+op:
+  process: yee_leapfrog
+  config: {order: 2}
+  accepts:
+    columns:
+      e:  {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+      h:  {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+      dt: {type: {sig: f64}}
+  yields:
+    columns:
+      e:  {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+      h:  {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+```
+
+## RowProcessFlowContractDoc {#rowprocessflowcontractdoc}
+
+```text
+RowProcessFlowContractDoc = {
+  label: Text?,
+  description: Text?,
+  accepts: RowContractDoc?,
+  yields: RowContractDoc?,
+  stages: [RowTransactionContractDoc]?,
+}
+```
+
+- `RowProcessFlowContractDoc`: A written flow, finished or under construction: it becomes a `RowProcessFlowContract`, validated in complete or prefix mode ([Building a Flow](../semantics/building-a-flow.md)).
+  - `label`: Becomes a `Label`.
+  - `description`: Becomes `Markdown`.
+  - `accepts`: Omitted: the empty closed row.
+  - `yields`: Omitted: the empty closed row.
+  - `stages`: Omitted: none.
+
+Field rules, checked by `doc_to_ir`: a `label` is one non-empty line; each stage converts. Validation then requires `F prefix-wf` in prefix mode, or `F wf` in complete mode ([Validation](validation.md)). The writer emits `label, description, accepts, yields, stages`.
+
+```text
+label: fdtd_leapfrog_tick
+description: One Yee leapfrog tick on a 3D grid.
+accepts:
+  columns:
+    E:    {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+    H:    {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+    dt:   {type: {sig: f64}}
+    seed: {type: {sig: u64}}
+yields:
+  columns:
+    E:    {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+    H:    {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+    dt:   {type: {sig: f64}}
+stages:
+  - label: leapfrog
+    select: {e: E, h: H, dt: dt}
+    update: {E: e, H: h}
+    op: {process: yee_leapfrog, accepts: {columns: {…}}, yields: {columns: {…}}}
+  # no stage drops seed: the implicit final select releases it
+```
+
+## AssemblyRulesDoc {#assemblyrulesdoc}
+
+```text
+AssemblyRulesDoc = {
+  extend: InputEditPolicyDoc?,
+  strengthen: InputEditPolicyDoc?,
+}
+
+InputEditPolicyDoc
+  = Deny
+  | Allow
+  | Named([Text])
+```
+
+- `AssemblyRulesDoc`: Written AssemblyRules: a parameter of assembly, not part of any contract.
+  - `extend`: Omitted: `deny`.
+  - `strengthen`: Omitted: `deny`.
+- `InputEditPolicyDoc`: A written InputEditPolicy.
+  - `Deny`: `deny`.
+  - `Allow`: `allow`.
+  - `Named([Text])`: `{named: [gain, dt]}`; becomes a set, each name once.
+
+```text
+extend: {named: [gain, dt]}
+strengthen: allow
+```

@@ -1,0 +1,2 @@
+label: keep_outputs
+project: {a: a, hint: hint, b: b}            # ①

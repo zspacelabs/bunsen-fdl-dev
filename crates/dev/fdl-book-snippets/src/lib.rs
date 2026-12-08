@@ -1,0 +1,310 @@
+//! The YAML the fdl book includes.
+//!
+//! The book (`fdl-book/`) shows its annotated examples and its JSON Schema only
+//! by `{{#include}}`-ing them from this crate, so an example cannot drift from
+//! the schema:
+//!
+//! - `snippets/examples/<id>.yaml`: one annotated example each, included by a
+//!   chapter of `fdl-book/src/examples/` as
+//!   `{{#include ../../../crates/dev/fdl-book-snippets/snippets/examples/<id>.yaml}}`.
+//! - `snippets/schema/fdl.schema.yaml`: the shape of fdl documents, as JSON
+//!   Schema 2020-12 written in YAML, included by the book's Documents ›
+//!   Schema chapter (`fdl-book/src/documents/schema.md`).
+//!
+//! The tests below check that the schema is a valid 2020-12 schema, that every
+//! example validates against the definition the tests' table names for it,
+//! and that documents `parse_template` must refuse are refused.
+//!
+//! YAML is read with `serde-saphyr` into `serde_json::Value`, non-finite floats
+//! kept as their YAML spellings (`.inf`, `.nan`): JSON values hold no
+//! non-finite numbers, and the schema checks shape only. Booleans are YAML
+//! 1.2's: only `true` and `false` (`y` is a name, not a boolean).
+//!
+//! Rename or remove an example only together with the chapters that include it.
+
+#[cfg(test)]
+mod tests {
+    use std::{collections::BTreeSet, fs, path::PathBuf};
+
+    use serde_json::{Value, json};
+
+    /// What each example is. `Doc(d)`: the whole block is a `$defs` entry;
+    /// `Map(d)` / `List(d)`: a map or list of them; `Keys`: the block's keys,
+    /// each with its own; `Values`: the examples' value form (rows with values),
+    /// which is not an fdl document and is not checked.
+    enum Shape {
+        Doc(&'static str),
+        Map(&'static str),
+        List(&'static str),
+        Keys(&'static [(&'static str, Shape)]),
+        Values,
+    }
+    use Shape::*;
+
+    const FLOW: &str = "RowProcessFlowContractTemplateDoc";
+    const TX: &str = "RowTransactionContractTemplateDoc";
+    const ROW: &str = "RowContract";
+
+    const EXAMPLES: &[(&str, Shape)] = &[
+        ("c1-row-contract", Doc(ROW)),
+        ("c2-row-process-contract", Doc("RowProcessContract")),
+        ("c3-row-transaction-contract", Doc(TX)),
+        ("c4-row-process-flow-contract", Doc(FLOW)),
+        ("b1-contract", Doc(ROW)),
+        ("b1-row", Values),
+        ("b2-contracts", Map(ROW)),
+        ("b3-row-contract", Doc(ROW)),
+        ("b3-transaction", Doc(TX)),
+        ("b3-result", Doc(ROW)),
+        ("b3-project", Doc(TX)),
+        ("b4-transactions", Map(TX)),
+        ("b5-template", Doc(FLOW)),
+        ("intro-flow-template", Doc(FLOW)),
+        ("intro-row", Values),
+        ("b5-signature-template", Doc("RowProcessSignatureTemplateDoc")),
+        ("sig-flow-template", Doc(FLOW)),
+        (
+            "sig-signature-template",
+            Doc("RowProcessSignatureTemplateDoc"),
+        ),
+        ("b5-flow", Doc(FLOW)),
+        ("b6-flow", Doc(FLOW)),
+        ("b6-appends", Map(TX)),
+        ("b6-project-stage", Doc(TX)),
+        ("b6-records", List("AppendRefusal")),
+        ("b6-edit-failed", List("AppendRefusal")),
+        ("b7-rows", Values),
+        (
+            "b8-scalars",
+            Keys(&[
+                ("contract", Doc(ROW)),
+                ("row", Values),
+                ("sigs", Map("Sig")),
+            ]),
+        ),
+        (
+            "b9-meet",
+            Keys(&[
+                ("needs", Map("Column")),
+                ("contract", Doc(ROW)),
+                ("row", Values),
+            ]),
+        ),
+        ("b10-renames", Doc(FLOW)),
+        (
+            "b11-lists",
+            Keys(&[("contract", Doc(ROW)), ("wider", Doc(ROW)), ("row", Values)]),
+        ),
+        ("b12-template", Doc(FLOW)),
+        ("b12-flow", Doc(FLOW)),
+        ("b12-refused", Map(TX)),
+    ];
+
+    fn snippets() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("snippets")
+    }
+
+    fn read_yaml(path: &PathBuf) -> Value {
+        let text = fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let mut options = serde_saphyr::Options::default();
+        options.reject_non_finite_typeless_float = false;
+        // YAML 1.2's core schema: only true and false are booleans (`y` is a name).
+        options.strict_booleans = true;
+        serde_saphyr::from_str_with_options(&text, options)
+            .unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+    }
+
+    fn schema() -> Value {
+        read_yaml(&snippets().join("schema/fdl.schema.yaml"))
+    }
+
+    /// A validator for one `$defs` entry of the schema.
+    fn validator(definition: &str) -> jsonschema::Validator {
+        let mut schema = schema();
+        schema["$ref"] = json!(format!("#/$defs/{definition}"));
+        jsonschema::draft202012::new(&schema).unwrap_or_else(|e| panic!("{definition}: {e}"))
+    }
+
+    /// Checks `value` against `shape`, pushing each problem; returns the number
+    /// of documents checked.
+    fn check(
+        value: &Value,
+        shape: &Shape,
+        at: &str,
+        problems: &mut Vec<String>,
+    ) -> usize {
+        match shape {
+            Values => 0,
+            Doc(d) => {
+                for e in validator(d).iter_errors(value) {
+                    problems.push(format!("{at}{}: {e}", e.instance_path()));
+                }
+                1
+            }
+            Map(d) => match value.as_object() {
+                Some(m) => m
+                    .iter()
+                    .map(|(k, v)| check(v, &Doc(d), &format!("{at}.{k}"), problems))
+                    .sum(),
+                None => {
+                    problems.push(format!("{at}: expected a map"));
+                    0
+                }
+            },
+            List(d) => match value.as_array() {
+                Some(xs) => xs
+                    .iter()
+                    .enumerate()
+                    .map(|(i, v)| check(v, &Doc(d), &format!("{at}[{i}]"), problems))
+                    .sum(),
+                None => {
+                    problems.push(format!("{at}: expected a list"));
+                    0
+                }
+            },
+            Keys(keys) => {
+                let got: BTreeSet<&str> = value
+                    .as_object()
+                    .map(|m| m.keys().map(String::as_str).collect())
+                    .unwrap_or_default();
+                let want: BTreeSet<&str> = keys.iter().map(|(k, _)| *k).collect();
+                if got != want {
+                    problems.push(format!("{at}: keys {got:?}, but the table says {want:?}"));
+                    return 0;
+                }
+                keys.iter()
+                    .map(|(k, s)| check(&value[*k], s, &format!("{at}.{k}"), problems))
+                    .sum()
+            }
+        }
+    }
+
+    #[test]
+    fn the_schema_is_valid_json_schema_2020_12() {
+        if let Err(e) = jsonschema::draft202012::meta::validate(&schema()) {
+            panic!("the schema is not a valid 2020-12 schema: {e}");
+        }
+    }
+
+    #[test]
+    fn every_example_is_in_the_table_and_validates() {
+        let dir = snippets().join("examples");
+        let files: BTreeSet<String> = fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|n| n.ends_with(".yaml"))
+            .map(|n| n.trim_end_matches(".yaml").to_string())
+            .collect();
+        let table: BTreeSet<String> = EXAMPLES.iter().map(|(id, _)| id.to_string()).collect();
+        let mut problems = Vec::new();
+        for id in files.difference(&table) {
+            problems.push(format!("examples/{id}.yaml is not in the table"));
+        }
+        for id in table.difference(&files) {
+            problems.push(format!("the table names {id}, which has no file"));
+        }
+        let mut n = 0;
+        for (id, shape) in EXAMPLES {
+            if files.contains(*id) {
+                n += check(
+                    &read_yaml(&dir.join(format!("{id}.yaml"))),
+                    shape,
+                    id,
+                    &mut problems,
+                );
+            }
+        }
+        assert!(problems.is_empty(), "{}", problems.join("\n"));
+        assert!(n >= 50, "only {n} documents checked");
+    }
+
+    /// An f64 written as a non-finite YAML float is an `InfNumber`.
+    #[test]
+    fn non_finite_floats_are_numbers() {
+        let sig = validator("Sig");
+        for doc in [
+            "{f64: {min: -.inf, max: .inf}}",
+            "{f64: {max: 4}}",
+            "{f64: {min: .nan}}",
+        ] {
+            let mut options = serde_saphyr::Options::default();
+            options.reject_non_finite_typeless_float = false;
+            let value: Value = serde_saphyr::from_str_with_options(doc, options).unwrap();
+            assert!(sig.is_valid(&value), "refused: {doc} read as {value}");
+        }
+    }
+
+    /// Documents `parse_template` refuses: each must fail the schema.
+    #[test]
+    fn refused_documents_fail_the_schema() {
+        let cases: &[(&str, &str, &str)] = &[
+            (
+                "column with sig and row",
+                "Column",
+                "{type: {sig: unit, row: {columns: {}}}}",
+            ),
+            (
+                "checks on a row",
+                "ValueType",
+                "{row: {columns: {}}, checks: [{check: finite}]}",
+            ),
+            (
+                "dotted column name",
+                ROW,
+                "{columns: {a.b: {type: {sig: unit}}}}",
+            ),
+            ("bad process name", "Op", "{process: Vision.Denoise}"),
+            ("carry without project", TX, "{carry: true, drop: [a]}"),
+            ("project beside op", TX, "{project: {a: a}, op: {}}"),
+            (
+                "unknown occurs",
+                "Column",
+                "{occurs: sometimes, type: {sig: unit}}",
+            ),
+            ("unknown key", FLOW, "{stages: [], steps: []}"),
+            ("config not a map", "Op", "{process: p, config: 2}"),
+            (
+                "unknown definition kind",
+                FLOW,
+                "{$definitions: {flow: {}}}",
+            ),
+            ("dotted op name", TX, "{select: {a.b: c}}"),
+            ("u64 below zero", "Sig", "{u64: {min: -1}}"),
+            (
+                "private (unmarked) definition with no value",
+                FLOW,
+                "{$definitions: {sig: {x: {description: d}}}}",
+            ),
+            (
+                "bound on a config",
+                FLOW,
+                "{$definitions: {config: {k: {value: {a: 1}, bound: {a: 1}}}}}",
+            ),
+            (
+                "bare value as a definition",
+                FLOW,
+                "{$definitions: {sig: {x: {tensor: {dkind: float, dtype: f32, rank: 1}}}}}",
+            ),
+            (
+                "old $param form",
+                FLOW,
+                "{$definitions: {sig: {x: {$param: {description: d}}}}}",
+            ),
+            (
+                "a signature with stages",
+                "RowProcessSignatureTemplateDoc",
+                "{stages: []}",
+            ),
+            ("f64 limit spelled as text", "Sig", "{f64: {max: inf}}"),
+            ("f64 limit a string", "Sig", "{f64: {min: '0'}}"),
+        ];
+        let accepted: Vec<&str> = cases
+            .iter()
+            .filter(|(_, d, doc)| {
+                validator(d).is_valid(&serde_saphyr::from_str::<Value>(doc).unwrap())
+            })
+            .map(|(label, _, _)| *label)
+            .collect();
+        assert!(accepted.is_empty(), "accepted by the schema: {accepted:?}");
+    }
+}

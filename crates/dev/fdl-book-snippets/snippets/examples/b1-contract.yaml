@@ -1,0 +1,19 @@
+columns:                                     # ①
+  image:                                     # ②
+    type:
+      sig: {tensor: {dkind: float, dtype: f32, rank: 3}}
+  gain:
+    type:
+      sig: f64
+      checks:                                  # ③
+        - {check: in_range, config: {lo: 0, hi: 4}}
+  bias:
+    occurs: maybe                            # ④
+    type:
+      sig: {tensor_data: {dkind: float, dtype: f32, rank: 0}}
+  meta:
+    type:
+      row:                                     # ⑤
+        undeclared: allow
+        columns:
+          run_id: {type: {sig: string}}

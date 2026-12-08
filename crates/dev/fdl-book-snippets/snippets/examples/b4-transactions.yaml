@@ -1,0 +1,39 @@
+unfed_input:                                 # ①
+  select: {img: image}
+  op:
+    accepts:
+      columns:
+        img: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+        g:   {type: {sig: f64}}
+missing_output:                              # ①
+  write: {histogram: hist}
+  op: {}
+update_and_drop:                             # ②
+  select: {s: seed}
+  drop: [seed]
+  update: {seed: s}
+  op:
+    accepts: {columns: {s: {type: {sig: u64}}}}
+    yields:  {columns: {s: {type: {sig: u64}}}}
+open_op_row:                                 # ③
+  op: {accepts: {undeclared: allow, columns: {}}}
+write_declared:
+  write: {seed: s}
+  op: {yields: {columns: {s: {type: {sig: u64}}}}}
+update_undeclared:
+  update: {mask: m}
+  op: {yields: {columns: {m: {type: {sig: unit}}}}}
+drop_undeclared:
+  drop: [mask]
+wrong_type:
+  select: {g: gain}
+  op: {accepts: {columns: {g: {type: {sig: i64}}}}}
+not_in_row:                                  # ④
+  select: {m: mask}
+  op: {accepts: {columns: {m: {type: {sig: unit}}}}}
+required_read_of_optional:                   # ④
+  select: {n: note}
+  op: {accepts: {columns: {n: {type: {sig: string}}}}}
+optional_read_of_optional:                   # ⑤
+  select: {n: note}
+  op: {accepts: {columns: {n: {occurs: maybe, type: {sig: string}}}}}

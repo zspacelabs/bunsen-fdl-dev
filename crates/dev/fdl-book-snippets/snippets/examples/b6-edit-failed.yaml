@@ -1,0 +1,10 @@
+- stage: 3
+  column: c
+  case: new
+  rule:
+    edit: {extend: {type: {sig: f64}}}
+    permitted: true
+    blocked:
+      - stage: 2
+        why: stage 2's project doesn't keep c
+  fix: add c to stage 2's project

@@ -1,0 +1,188 @@
+# Templates
+
+Every written document is a **template**: a document that may define names and refer to them. The root definitions it marks `public` are its interface: whoever uses it may give them values, and one without a value must be given one. A template with no definitions and no references is just a document. Templates sit above the [Type Documents](type-documents.md):
+
+```text
+text ──parse_template──▶ template ──template_to_doc──▶ document ──doc_to_ir──▶ semantic value
+     ◀──write_template──          ◀──doc_to_template──
+```
+
+Nothing past the document knows about names: the document and the semantic value are free of references, and every contract rule is judged there ([Validation](validation.md)). YAML anchors and aliases are a different thing: they are YAML syntax, expanded by `parse_template` and never written back ([Reading and Writing](reading-and-writing.md)).
+
+Worked examples: [A Flow](../examples/flow.md) and [Namespaces](../examples/namespaces.md) are each written as a template, then expanded.
+
+## Structure
+
+```text
+XTemplateDoc
+  the Doc type XDoc, with every position of a nameable kind a Slot,
+  and an optional `$definitions` on flows, transactions and row contracts
+
+Slot(T)
+  = Inline(T)
+  | Ref {
+      $ref: Text,
+    }
+
+DefinitionsDoc = {
+  sig: {Text → DefinitionDoc(SigTemplateDoc)}?,
+  type: {Text → DefinitionDoc(ValueTypeTemplateDoc)}?,
+  column: {Text → DefinitionDoc(ColumnContractTemplateDoc)}?,
+  row: {Text → DefinitionDoc(RowContractTemplateDoc)}?,
+  config: {Text → DefinitionDoc(ConfigValue)}?,
+}
+
+DefinitionDoc(T) = {
+  description: Text?,
+  value: T?,
+  bound: T?,
+  public: Bool?,
+}
+```
+
+- `XTemplateDoc`: The written form of concept X: `RowContractTemplateDoc`, `RowTransactionContractTemplateDoc`, `RowProcessFlowContractTemplateDoc`, and so on. It is `XDoc` with a `Slot` wherever a value of a nameable kind may stand, and a `$definitions` field on flows, transactions and row contracts.
+- `Slot(T)`: A position that takes a T: the value written in place, or a reference to a definition.
+  - `Inline`: The value, written in place. Untagged: a slot written as its value is its value.
+  - `Ref`: `{$ref: name}`: the definition of that name in scope. A slot is a reference exactly when it is a map whose only key is `$ref`.
+- `DefinitionsDoc`: Names defined for a subtree, grouped by kind. Every group may be omitted: `type: {}` is never needed.
+  - `sig`: Sigs, used where a column's `sig` stands.
+  - `type`: Value types, used as a column's `type`: a sig with its checks, or a row. A column that refers to a type sets its own `occurs`.
+  - `column`: Column contracts, used as a column's contract, presence included.
+  - `row`: Row contracts, used wherever a row contract stands: `accepts`, `yields`, an op's rows, a column's `row`.
+  - `config`: Configs, used as a check's or an op's `config`.
+- `DefinitionDoc(T)`: A definition: always this record, since the slot already says it is a definition. Its name is its key; its kind, its group.
+  - `description`: What the definition is, for whoever reads or sets it.
+  - `value`: Its value: a value of the group's kind, which may itself use references. For a `public` definition, a default the template's user may override. Absent, on a public definition: it is **unbound**, and must be given a value when the template is used.
+  - `bound`: What any value of it must fit: the value, and anything it is set to, must satisfy `value ≤ bound` ([RowContract](../contracts/row-contract.md#fit)). Not for `config`, which has no fit. Absent: any value of the kind.
+  - `public`: At the root, whether the definition is part of the template's interface, so its user may set it. Omitted: `false`: definitions are private unless exported. A private definition needs a `value`; a public one may leave it out, and is then unbound. Not allowed on a nested definition, which is always private.
+
+```yaml
+$definitions:
+  sig:
+    image_f32: {value: {tensor_data: {dkind: float, dtype: f32, rank: 3}}}
+    feature:   {public: true, description: "The sig of the features this flow writes."}
+    gain:      {public: true, description: "A gain factor.", bound: {f64: {min: 0, max: 10}}, value: {f64: {min: 0, max: 4}}}
+  type:
+    finite_image: {value: {sig: {$ref: image_f32}, checks: [{check: finite}]}}
+  config:
+    blur:      {public: true, description: "Gaussian blur settings.", value: {sigma: 1.5}}
+accepts:
+  columns:
+    image: {type: {$ref: finite_image}}
+    prior: {occurs: maybe, type: {$ref: finite_image}}
+    mask:  {type: {sig: {$ref: image_f32}, checks: [{check: in_range, config: {lo: 0, hi: 1}}]}}
+stages:
+  - $definitions:
+      column: {out: {value: {type: {sig: {$ref: feature}}}}}
+    write: {features: out}
+    op:
+      process: gaussian_blur
+      config: {$ref: blur}
+      accepts: {columns: {image: {type: {sig: {$ref: image_f32}}}}}
+      yields:  {columns: {out: {$ref: out}}}
+```
+
+### Key Order
+
+`$definitions` comes after `label` and `description`, and before every other key of its node. `write_template` emits it there; readers accept any order.
+
+### `$` Keys
+
+- **`$` keys are template syntax.** `$ref` and `$definitions` are the template's own keys. fdl's other keys are `snake_case`, so a `$`-prefixed key never collides with them, and a reader can tell template syntax from the document it stands for at a glance.
+- **Inside a config.** A `config` slot is a reference when its map is exactly `{$ref: name}`. A config whose data needs a key `$ref` at its top level writes it `$$ref`; `template_to_doc` turns `$$ref` back into `$ref`. Below a config's top level, `$ref` is data.
+
+### Names and Scope
+
+- **One flat namespace.** The groups give each definition its kind; they are not separate namespaces. A name is defined at most once in a block, whatever its group.
+- **Scope is the subtree.** A `$definitions` block on a flow, a transaction or a row contract is in scope for that node and everything inside it. An inner definition shadows an outer one of the same name, whatever either's kind.
+- **Lookup.** A reference resolves to the nearest definition of its name. If that definition's kind isn't the kind its slot takes, the reference is refused; lookup never passes over it to an outer definition of the right kind.
+- **Order.** Definitions may refer to each other in any order, within a block and outward, as long as no definition depends on itself.
+- **The interface is exported.** The definitions marked `public` in the `$definitions` block at a document's root are what its user may set, each addressed by its name alone; every other definition is private. Nested blocks are private: their definitions shadow and are shadowed, and are never set from outside.
+- **Definitions from outside.** A template may be used with definitions it doesn't hold itself: a scope given by its user, such as the flow it is inserted into. A document never names a file or a library.
+
+## Template Validity
+
+A template is **valid** when its structure is sound. Template validity is about names only; it judges no contract rule.
+
+- every reference resolves, in scope, to a definition of the kind its slot takes;
+- no name is defined twice in one block;
+- no definition depends on itself;
+- every `value` and `bound` is of its group's kind, and `config` definitions have no `bound`;
+- a private definition (every definition not marked `public`, and every nested one) has a `value`, and no nested definition is marked `public`;
+- a definition's `value` fits its `bound`: `value ≤ bound`. This one is a contract judgement, fit, made on the two definitions alone, with their references resolved.
+
+`interface(t)` lists the template's public root definitions: each one's name, kind, description, bound and value, if any. `unbound(t)` is those of them with no value. A template with unbound definitions is valid; it can't yet become a document.
+
+## `template_to_doc` and `doc_to_template`
+
+`template_to_doc(t, values, scope)` makes the document a template stands for. It sets each public root definition from `values`, or keeps its own `value`, replaces every reference with the value it names, and drops the `$definitions`. References resolve after values are set, so setting `image` changes every sig, column and row that refers to it. It refuses: an invalid template; an unbound definition given no value; a value for a definition that isn't in the interface (unknown, private or nested); a value of the wrong kind; and a value that doesn't fit its definition's `bound`. The result holds no references and no definitions. A value can still make a template whose instantiation fails contract validation: whether a setting type-checks is known only after `doc_to_ir` ([Validation](validation.md)).
+
+`doc_to_template(d)` is the document as a template: one with no definitions and no references. It never refuses.
+
+```text
+template_to_doc(doc_to_template(d), {}, {})   = d     for every document d
+parse_template(write_template(t))             = t     for every template t
+template_to_ir                                = doc_to_ir ∘ template_to_doc
+ir_to_template                                = doc_to_template ∘ ir_to_doc
+```
+
+`template_to_doc` is one-way: the sharing that references expressed is not recovered, and `ir_to_template(template_to_ir(t))` is the canonical form of t's document, written in full.
+
+## Signatures
+
+A flow template's **signature** is what it shows from outside ([RowProcessSignature](../contracts/row-process-signature.md)): its `label`, `description`, `accepts` and `yields`, its interface, and the private definitions those still need.
+
+```text
+template_signature(t)   = t without stages, and with only the root definitions in reach(t)
+
+reach(t)   = the least set of root definition names holding
+             • every public definition
+             • every name referred to in t.accepts or t.yields
+             • every name referred to in the value or bound of a definition in reach(t)
+```
+
+- The stripping is transitive: a private definition stays if a kept definition's `value` or `bound` refers to it, however far down the chain, and goes otherwise, along with every definition only it reached.
+- Nothing of the interface is lost: `interface(template_signature(t)) = interface(t)`, so a signature can be set exactly as its flow can.
+- It commutes with resolving: for any values v and scope s, `template_to_doc(template_signature(t), v, s)` is the signature of `template_to_doc(t, v, s)`.
+
+The flow:
+
+```yaml
+{{#include ../../../crates/dev/fdl-book-snippets/snippets/examples/sig-flow-template.yaml}}
+```
+
+- ① `image` and `score` are referred to by `accepts` and `yields`: they stay.
+- ② `weights` and `norm` are referred to only from the stages: they go.
+- ③ `scoring` is public, so it stays, though only a stage uses it: it is part of the interface.
+- ④ `scoring_default` is private and unused by the rows, but `scoring`'s value refers to it: it stays, transitively.
+- ⑤ The stages go.
+
+Its signature:
+
+```yaml
+{{#include ../../../crates/dev/fdl-book-snippets/snippets/examples/sig-signature-template.yaml}}
+```
+
+## A Fragment Inserted into a Template
+
+A template of any concept is a document in its own right, with its own interface. A transaction written to be appended to a flow is such a document, used with the flow's definitions as its scope:
+
+- **Free references** in the fragment resolve against the scope it is inserted into, which is known when the fragment is read or validated.
+- **Insertion freezes the fragment's interface.** Its root becomes the inserted node's nested block, which is private: every definition there keeps the value it was given at insertion, or its own, and one with neither refuses the insertion. Nothing of the fragment's interface joins the outer document's, where two fragments' names would collide.
+- **A reference to the outer document's definition** stays a reference: it belongs to the outer document, which may still be set from outside. A fragment that wants something to stay settable refers to an outer definition.
+
+```yaml
+# outer flow template, under construction
+$definitions:
+  sig: {img: {public: true, description: "The sig of the input image."}}
+
+# fragment, read against the outer scope
+$definitions:
+  config: {k: {public: true, description: "The blur kernel's settings.", value: {sigma: 1.5}}}
+op: {process: gaussian_blur, config: {$ref: k}, accepts: {columns: {image: {type: {sig: {$ref: img}}}}}}
+
+# inserted with k = {sigma: 2.0}: the new stage
+- $definitions:
+    config: {k: {value: {sigma: 2.0}}}
+  op: {process: gaussian_blur, config: {$ref: k}, accepts: {columns: {image: {type: {sig: {$ref: img}}}}}}
+```

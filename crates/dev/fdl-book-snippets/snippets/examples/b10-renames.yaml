@@ -1,0 +1,23 @@
+accepts:
+  columns:
+    image: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+    seed:  {type: {sig: u64}}
+    level: {type: {sig: f64}}
+yields:
+  columns:
+    frame:    {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+    run_seed: {type: {sig: u64}}
+    level:    {type: {sig: f64}}
+    level0:   {type: {sig: f64}}
+stages:
+  - label: rename_seed                       # ①
+    select: {v: seed}
+    drop: [seed]
+    write: {run_seed: v}
+  - label: copy_level                        # ②
+    select: {v: level}
+    write: {level0: v}
+  - label: rename_image                      # ③
+    description: Renames image to frame, and carries the rest of the row.
+    project: {frame: image}
+    carry: true

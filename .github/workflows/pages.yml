@@ -1,0 +1,59 @@
+name: Pages
+
+# Publishes the site to GitHub Pages on every push to main:
+#
+#   /        the fdl book
+#
+# One-time setup: Settings -> Pages -> Build and deployment -> Source:
+# "GitHub Actions".
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One publish at a time, in order; never cancel one in progress.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/book-tools
+          key: book-tools-${{ runner.os }}-${{ hashFiles('tools/books/tool-versions.env', 'tools/books/install-tools.sh') }}
+      - name: Install the book tools
+        run: |
+          tools/books/install-tools.sh "$HOME/book-tools"
+          echo "$HOME/book-tools/bin" >> "$GITHUB_PATH"
+      - name: Build and check the book
+        run: tools/books/check-books.sh
+      - name: Assemble the site
+        run: |
+          mkdir -p site
+          cp -r fdl-book/target/. site/
+          touch site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    name: Deploy
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

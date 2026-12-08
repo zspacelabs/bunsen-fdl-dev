@@ -1,0 +1,13 @@
+needs:
+  a: {occurs: maybe, type: {sig: {f64: {min: 0, max: 10}}, checks: [{check: finite}]}}   # ①
+  b: {type: {sig: {f64: {min: -5, max: 4}}}}
+  c: {type: {sig: {f64: {min: 6}}}}
+  d: {type: {sig: i64}}
+contract:
+  columns:
+    image: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+    gain:  {type: {sig: f64}}
+row:                                                             # ②
+  image: {tensor: {dkind: float, dtype: f32, shape: [3, 64, 64]}}
+  gain:  {f64: 1.5}
+  host:  {string: node7}

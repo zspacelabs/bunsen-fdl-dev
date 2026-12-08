@@ -1,0 +1,17 @@
+columns:                                                         # ①
+  image: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}   # ②
+  gain:                                                          # ③
+    type:
+      sig: {f64: {min: 0, max: 4}}
+      checks: [{check: finite}]
+  note: {occurs: maybe, type: {sig: string}}                     # ④
+  meta:                                                          # ⑤
+    type:
+      row:
+        columns:
+          run_id: {type: {sig: string}}
+  boxes:                                                         # ⑥
+    type:
+      list:
+        of: {sig: {tensor_data: {dkind: float, dtype: f32, rank: 1}}}
+        max_len: 16

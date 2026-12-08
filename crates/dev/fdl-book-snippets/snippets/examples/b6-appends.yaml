@@ -1,0 +1,15 @@
+read_a:      {select: {x: a},    op: {accepts: {columns: {x: {type: {sig: f64}}}}}}
+read_c:      {select: {x: c},    op: {accepts: {columns: {x: {type: {sig: f64}}}}}}
+read_seed:   {select: {x: seed}, op: {accepts: {columns: {x: {type: {sig: u64}}}}}}
+read_hint:   {select: {x: hint}, op: {accepts: {columns: {x: {type: {sig: string}}}}}}
+read_b:      {select: {x: b},    op: {accepts: {columns: {x: {type: {sig: f64}}}}}}
+read_a_i64:  {select: {x: a},    op: {accepts: {columns: {x: {type: {sig: i64}}}}}}
+read_a_unit: {select: {x: a},    op: {accepts: {columns: {x: {type: {sig: {f64: {min: 0, max: 1}}}}}}}}
+read_tmp:    {select: {x: tmp},  op: {accepts: {columns: {x: {type: {sig: unit}}}}}}
+read_a_seed:
+  select: {x: a, y: seed}
+  op:
+    accepts:
+      columns:
+        x: {type: {sig: f64}}
+        y: {type: {sig: u64}}

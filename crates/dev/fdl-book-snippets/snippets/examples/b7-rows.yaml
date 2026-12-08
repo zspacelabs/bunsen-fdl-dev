@@ -1,0 +1,7 @@
+moved:                                       # ①
+  image: {tensor: {dkind: float, dtype: f32, shape: [3, 64, 64]}}
+  mask:  {tensor: {dkind: bool, dtype: bool, shape: [3, 64, 64]}}
+held:                                        # ②
+  image: {tensor: {dkind: float, dtype: f32, shape: [3, 64, 64]}}
+  level: {f64: 0.5}
+  mask:  {tensor: {dkind: bool, dtype: bool, shape: [3, 64, 64]}}

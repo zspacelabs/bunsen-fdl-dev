@@ -1,0 +1,12 @@
+# read_seed, under any rules
+- stage: 3
+  column: seed
+  case: gone
+  origin: entry
+  fix: read seed before stage 1, or stop dropping it there
+# read_tmp, under any rules
+- stage: 3
+  column: tmp
+  case: gone
+  origin: {stage: 1}
+  fix: read tmp before stage 2, or stop dropping it there

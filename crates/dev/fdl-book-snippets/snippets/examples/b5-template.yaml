@@ -1,0 +1,48 @@
+label: denoise_threshold
+description: |
+  Smooths **image**, then thresholds it at **level**.
+  `level` is a parameter: read once, then released.
+$definitions:                                # ⓐ
+  sig:
+    image:
+      description: The sig of the image the flow smooths and thresholds.
+      value: {tensor: {dkind: float, dtype: f32, rank: 3}}
+  column:
+    note: {value: {occurs: maybe, type: {sig: string}}}           # ⓑ
+  config:
+    smoothing:                                                   # ⓒ
+      public: true
+      description: Gaussian blur settings for the smooth stage.
+      value: {sigma: 1.5}
+accepts:
+  columns:
+    image: {type: {sig: {$ref: image}}}                         # ⓓ
+    level: {type: {sig: {f64: {min: 0, max: 1}}}}
+    note:  {$ref: note}
+yields:
+  columns:
+    image: {type: {sig: {$ref: image}}}
+    mask:  {type: {sig: {tensor: {dkind: bool, dtype: bool, rank: 3}}}}
+    note:  {$ref: note}
+stages:
+  - label: smooth
+    select: {x: image}
+    update: {image: x}
+    op:
+      process: gaussian_blur
+      config: {$ref: smoothing}                                  # ⓔ
+      accepts: {columns: {x: {type: {sig: {$ref: image}}}}}
+      yields:  {columns: {x: {type: {sig: {$ref: image}}}}}
+  - label: threshold
+    $definitions:                            # ⓕ
+      sig: {mask: {value: {tensor: {dkind: bool, dtype: bool, rank: 3}}}}
+    select: {x: image, t: level}
+    write: {mask: m}
+    op:
+      accepts:
+        columns:
+          x: {type: {sig: {$ref: image}}}
+          t: {type: {sig: f64}}
+      yields:
+        columns:
+          m: {type: {sig: {$ref: mask}}}

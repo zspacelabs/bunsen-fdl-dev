@@ -1,0 +1,382 @@
+# RowContract
+
+## Overview
+
+A row contract is the structural type of a row: the columns it declares, what each holds, and whether it admits columns it doesn't declare.
+
+```yaml
+{{#include ../../../crates/dev/fdl-book-snippets/snippets/examples/c1-row-contract.yaml}}
+```
+
+- ① `undeclared` is omitted, so the row is **closed**: a row of this contract holds no column it doesn't declare. A flow's rows are always closed.
+- ② A **leaf**: one value, of a sig. A tensor sig gives the kind, element kind, dtype and rank, never the shape.
+- ③ A **scalar with limits and checks**: an `f64` between 0 and 4, which must also pass the named check `finite`. Limits are part of the type and are compared by fit; checks are run, never compared.
+- ④ **Presence**: `note` is `maybe`, so a row may lack it. Every other column is `always`, by default: a row must have it.
+- ⑤ A **namespace**: a scope of columns of its own, reached by path (`meta.run_id`). Each leaf in it is its own value.
+- ⑥ A **list**: one value, holding up to 16 elements, each a value of `of`. Nothing inside a list is reached by a transaction.
+
+A row satisfies the contract to a chosen depth: its kinds (`Variant`), its sigs' metadata (`Sig`), or also its limits and checks (`Checks`), which read the values. One contract fits another when every row of the first is a row of the second. Below are the types, then satisfaction, descriptions, fit, meet and join.
+
+## Types
+
+```text
+RowContract = {
+  undeclared: Undeclared,
+  columns: {Name → ColumnContract},
+}
+
+Undeclared
+  = Allow
+  | Deny
+
+ColumnContract = {
+  occurs: Occurs,
+  type: ValueType,
+}
+
+Occurs
+  = Always
+  | Maybe
+
+ValueType
+  = Leaf {
+      sig: Sig,
+      checks: [CheckRef],
+    }
+  | Row(RowContract)
+  | List {
+      of: ValueType,
+      min_len: ℕ?,
+      max_len: ℕ?,
+      checks: [CheckRef],
+    }
+
+Sig
+  = Tensor {
+      dkind: DKind,
+      dtype: DType,
+      rank: ℕ,
+    }
+  | TensorData {
+      dkind: DKind,
+      dtype: DType,
+      rank: ℕ,
+    }
+  | Bool
+  | I64 {
+      min: ℤ?,
+      max: ℤ?,
+    }
+  | U64 {
+      min: ℕ?,
+      max: ℕ?,
+    }
+  | F64 {
+      min: Float?,
+      max: Float?,
+      finite: Bool,
+    }
+  | String {
+      min_len: ℕ?,
+      max_len: ℕ?,
+    }
+  | ValueNode
+  | Ext {
+      type_name: TypeName,
+    }
+  | Unit
+
+CheckRef = {
+  check: CheckName,
+  config: ConfigValue,
+}
+```
+
+- `RowContract`: The structural type of a row.
+  - `undeclared`: Whether a row may hold columns this contract doesn't declare.
+  - `columns`: The declared columns.
+- `Undeclared`: Whether a contract admits columns it doesn't declare.
+  - `Allow`: Open: an undeclared column is admitted.
+  - `Deny`: Closed: no undeclared column is admitted.
+- `ColumnContract`: One declared column.
+  - `occurs`: How often a row has the column.
+  - `type`: What the column holds.
+- `Occurs`: How often a row has a column; `Always ≤ Maybe`. Prose calls an `Always` column *required* and a `Maybe` column *optional*. A conditional case, `When`, is planned.
+  - `Always`: Every row has the column: exactly one value.
+  - `Maybe`: A row may lack the column: zero or one value.
+- `ValueType`: What a column holds.
+  - `Leaf`: A single value.
+    - `sig`: What the value is, read from its metadata alone.
+    - `checks`: Conditions on the value; run, never compared.
+  - `Row(RowContract)`: A namespace: a scope of its own columns, open or closed, reached by path.
+  - `List`: A sequence of values, every one a value of `of`. A list is one value: it has one value id, and moves and is released whole.
+    - `of`: The element type: a leaf, a row (a record) or a list.
+    - `min_len`: The fewest elements allowed. Absent: no bound.
+    - `max_len`: The most elements allowed. Absent: no bound.
+    - `checks`: Conditions on the whole list; run, never compared. A check on `of` runs on each element.
+- `Sig`: What kind of value a column holds: a value-library tensor or tensor data, described less its shape; one of the row's own scalar kinds, with its limits; or an external type, by name.
+  - `Tensor`: A tensor on a device.
+    - `dkind`: The element kind.
+    - `dtype`: The element dtype.
+    - `rank`: The number of axes.
+  - `TensorData`: Host tensor data.
+    - `dkind`: The element kind.
+    - `dtype`: The element dtype.
+    - `rank`: The number of axes.
+  - `Bool`: True or false.
+  - `I64`: A signed 64-bit integer.
+    - `min`: The least value allowed. Absent: no bound.
+    - `max`: The greatest value allowed. Absent: no bound.
+  - `U64`: An unsigned 64-bit integer.
+    - `min`: The least value allowed. Absent: no bound.
+    - `max`: The greatest value allowed. Absent: no bound.
+  - `F64`: A 64-bit float. NaN, Infinity and -Infinity are values of it unless `finite`.
+    - `min`: The least value allowed. Absent: no bound.
+    - `max`: The greatest value allowed. Absent: no bound.
+    - `finite`: Whether NaN and the infinities are refused.
+  - `String`: A string of text.
+    - `min_len`: The fewest characters allowed. Absent: no bound.
+    - `max_len`: The most characters allowed. Absent: no bound.
+  - `ValueNode`: Free-form data: a tree of `ValueNode`s ([Terms, Types and Judgements](terms.md)). Typed no further: any tree is a value of it.
+  - `Ext`: A value of a type defined outside fdl, registered with the value library. fdl sees into it no less than into a string: it judges its type, never its contents.
+    - `type_name`: The type's registered name.
+  - `Unit`: A sequence point.
+- `CheckRef`: A check, by reference: a check library binds the name, and builds the check from the config.
+  - `check`: The bound name.
+  - `config`: The check's parameters.
+
+```text
+names(R)      = dom(R.columns)
+paths(R)      = names(R),  and  c.p  for each c with R(c).type = Row(R′) and every p ∈ paths(R′)
+R(c)          = R.columns(c)
+R(c.p)        = R′(p)    where R(c).type = Row(R′),            the column at a path;
+                with occurs Maybe if R(c) or any namespace between is Maybe
+p ⊑ q         ⇔  p = q,  or  q = p.q′                          p contains q
+overlap(p, q) ⇔  p ⊑ q  or  q ⊑ p
+parent(p)     = R itself for a name;   the namespace's row R′ for p = c.n, where R(c).type = Row(R′)
+leaves(R, p)  = the paths q ∈ paths(R) with p ⊑ q whose column is not a namespace
+open(R)    ⇔  R.undeclared = Allow
+closed(R)  ⇔  R.undeclared = Deny
+R − S, R ⊎ m    act on R's columns by path; each row's undeclared is kept
+```
+
+- **A namespace is a scope.** A `Row(R′)` column is a namespace: its columns are reached by path (`bundle.image`), and each leaf in it is a value of its own, with its own value id and lifetime. The namespace itself is not a value and has no id.
+- **It can be handled whole.** A namespace can be selected into an op, written, updated, dropped or moved as a unit ([RowTransactionContract](row-transaction-contract.md)); that acts on every leaf in it.
+- **A column is only as present as its namespaces.** Read by path, a column inside a Maybe namespace is Maybe, whatever its own `occurs`: the namespace may be absent.
+- **Presence is its own fact.** A namespace is present or absent apart from its leaves: a Maybe namespace may be absent, or present with no columns. Dropping its last leaf leaves it present.
+
+- **Identity and reach stop at a value.** Everything inside a list is data: an element, and every part of an element record, has no value id of its own and is reached by no transaction. It is judged only by its contract.
+- **Two kinds of scalar.** `TensorData` of rank 0 is a value-library scalar, with that library's dtypes. `Bool`, `I64`, `U64`, `F64` and `String` are the row's own scalar kinds: one width each, since a dynamic value in a column costs more than a narrower type would save.
+- Two CheckRefs are equal when their names and configs are equal. A check name the check library doesn't have is refused by `init` ([Binding](../semantics/binding.md)).
+- Checks are written on F.accepts, F.yields, and each op's accepts and yields. A derived stage contract carries each value's checks from its origin (the flow's input, or the op output that wrote it). An op's input checks run when a value is selected into it.
+- In a flow, every row root is closed ([RowProcessFlowContract](row-process-flow-contract.md)). Any RowContract may be open elsewhere.
+
+## Satisfaction
+
+```text
+ValidationDepth
+  = Variant
+  | Sig
+  | Checks
+```
+
+- `ValidationDepth`: How deep satisfaction validates each value. Each level includes the ones before it. Structure (required names present, no undeclared names in a closed row) is validated at every depth.
+  - `Variant`: The value's kind (Tensor, TensorData, Bool, I64, U64, F64, String, ValueNode, Ext, Unit, or a row), and an Ext's type name, which is what an Ext's kind means. Metadata only.
+  - `Sig`: Also the rest of its sig's metadata: a tensor's dkind, dtype and rank. Metadata only.
+  - `Checks`: Also a scalar's limits, and its named checks. May read the data.
+
+### `r ⊨ R releasing M, to d` (Satisfaction: Row r Satisfies Contract R with the Names M Released, Validated to Depth d)
+
+```text
+r ⊨ R releasing M, to d   ⇔   r ⊨ (R − M) to d   and   M ∩ dom(r) = ∅
+r ⊨ R to d                ⇔   r ⊨ R releasing ∅, to d
+
+r ⊨ R to d   ⇔   for every name c:
+  • R(c).occurs = Always                 ⇒  c ∈ dom(r),  and  r(c) ⊨ R(c).type to d
+  • R(c).occurs = Maybe,  c ∈ dom(r)     ⇒  r(c) ⊨ R(c).type to d
+  • c ∉ names(R),  closed(R)             ⇒  c ∉ dom(r)
+```
+
+### `v ⊨ τ to d` (Value Satisfaction: Value v Has Value Type τ, Validated to Depth d)
+
+```text
+v ⊨ Row(R′) to d                    ⇔   v is a row,  and  v ⊨ R′ to d
+v ⊨ List { of: τ, min_len, max_len, checks } to d
+    to Variant                      ⇔   v is a list,  and every element e ⊨ τ to Variant
+    to Sig                          ⇔   to Variant,  its length is within the bounds,  and every e ⊨ τ to Sig
+    to Checks                       ⇔   to Sig,  every e ⊨ τ to Checks,  and every check in checks passes on v
+v ⊨ Leaf { sig: s, checks: cs } to d
+    to Variant                      ⇔   v's kind is s's kind,  and  if s = Ext { type_name: t },  v's type name is t
+    to Sig                          ⇔   v's sig metadata = s's            (a tensor's dkind, dtype, rank)
+    to Checks                       ⇔   to Sig,  v is within s's limits,  and every check in cs passes on v
+```
+
+### `r ↾ R` (Restriction: r with Only the Names R Declares)
+
+```text
+r ↾ R   = { c ↦ r(c) | c ∈ dom(r) ∩ names(R) }
+```
+
+- Restriction keeps a row's declared part and drops the rest, so a row that holds more than R declares (an environment, a stored row) can be judged by `r ↾ R ⊨ R to d`. Satisfaction itself stays strict: `r ⊨ R` still refuses an undeclared name in a closed R.
+- It acts on the top level only. A namespace value is kept whole, and its own contract judges it.
+- Whether a run restricts its input before checking it is part of [Run Semantics](../unimplemented/run-semantics.md).
+
+### Values Have No Equality
+
+No rule compares two values. A value is judged only against a contract (satisfaction), and contracts against each other (fit). A tool that compares values, such as a test or a golden file, chooses its own tolerance.
+
+## Descriptions
+
+A row's description is its metadata, without its values: what satisfaction reads at depths `Variant` and `Sig`.
+
+```text
+RowDescription = {Name → ValueDescription}
+
+ValueDescription
+  = Tensor { dkind: DKind, dtype: DType, shape: [ℕ] }
+  | TensorData { dkind: DKind, dtype: DType, shape: [ℕ] }
+  | Bool
+  | I64
+  | U64
+  | F64
+  | String
+  | ValueNode
+  | Ext { type_name: TypeName }
+  | Unit
+  | Row(RowDescription)
+  | List([ValueDescription])
+```
+
+- `RowDescription`: A row's metadata: each value's description, by name.
+- `ValueDescription`: A value's kind and metadata, without the value.
+  - `Tensor`, `TensorData`: Also the shape, which a sig leaves out.
+    - `dkind`: The element kind.
+    - `dtype`: The element dtype.
+    - `shape`: The size of each axis; its length is the rank.
+  - `Bool`, `I64`, `U64`, `F64`, `String`: The scalar kinds. A description holds no value, so it says nothing about limits.
+  - `Ext`: An external type, by name.
+    - `type_name`: The type's registered name.
+  - `Unit`: A sequence point.
+  - `Row(RowDescription)`: A namespace value, described.
+  - `List([ValueDescription])`: A list, each element described.
+
+### `desc(r)`, `d ⊨ R to d′`, `exact(d)`
+
+```text
+desc(r)          = the description of row r: each value's kind and metadata
+
+d ⊨ R to d′      for d′ ∈ { Variant, Sig }: as r ⊨ R to d′, reading d for r
+                 r ⊨ R to d′   ⇔   desc(r) ⊨ R to d′
+
+exact(d)         = { undeclared: Deny,
+                     columns: { c ↦ { occurs: Always,  type: exact(d(c)) } | c ∈ dom(d) } }
+exact(Tensor { dkind, dtype, shape })   = Leaf { sig: Tensor { dkind, dtype, rank: |shape| },  checks: [] }
+exact(Row(d′))                          = Row(exact(d′))
+exact(List([e₁ … eₙ]))                  = List { of: exact(e₁) ∨ … ∨ exact(eₙ),  min_len: n,  max_len: n,  checks: [] }
+                                          undefined for an empty list, or elements with no join
+exact(any other kind k)                 = Leaf { sig: k with no limits,  checks: [] }
+```
+
+- A description can be judged only to `Sig`: limits and checks read values.
+- `exact(d)` is defined when every list in d is non-empty and its elements' exact types have a join.
+- `exact(d)` is the tightest contract a row of description d satisfies to `Sig`: closed at every level, every column required, every sig exact. `desc(r) ⊨ exact(desc(r)) to Sig` always holds.
+- Descriptions serve stored rows, golden files and tools: a row can be described, and checked against a contract, without its data. How rows are stored is not part of this spec.
+
+## Fit
+
+### `τ₁ ≤ τ₂` (Value-Type Fit: Every Value of τ₁ Is a Value of τ₂)
+
+```text
+Leaf { sig: s₁, … } ≤ Leaf { sig: s₂, … }   ⇔   s₁ ≤ s₂          checks play no part
+Row(R₁) ≤ Row(R₂)                           ⇔   R₁ ≤ R₂
+List { of: τ₁, … } ≤ List { of: τ₂, … }     ⇔   τ₁ ≤ τ₂,  and  the length bounds by inclusion, as a scalar's limits
+Leaf, Row and List fit only their own kind
+```
+
+### `s₁ ≤ s₂` (Sig Fit: Every Value of s₁ Is a Value of s₂)
+
+```text
+s₁ ≤ s₂   ⇔   s₁ and s₂ are the same kind,  and
+  • Tensor, TensorData:        dkind, dtype and rank equal                  exact
+  • Ext:                 type_name equal                              exact
+  • Bool, ValueNode, Unit:   always
+  • I64, U64, F64:       s₂.min absent, or s₁.min ≥ s₂.min;   s₂.max absent, or s₁.max ≤ s₂.max
+                         F64: s₂.finite  ⇒  s₁.finite
+  • String:              s₂.min_len absent, or s₁.min_len ≥ s₂.min_len;   s₂.max_len absent, or s₁.max_len ≤ s₂.max_len
+```
+
+- A scalar's limits fit by inclusion: a provider that promises a narrower range fits wherever a wider one is accepted. A missing bound on the provider's side is no promise, so it fits only a consumer with no bound there either.
+
+### `C₁ ≤ C₂` (Column Fit: a Column of C₁ Can Stand Where C₂ Is Wanted)
+
+```text
+C₁ ≤ C₂   ⇔   (C₂.occurs = Always  ⇒  C₁.occurs = Always)
+              and  C₁.type ≤ C₂.type
+```
+
+### `R₁ ≤ R₂` (Row Fit: Every Row of R₁ Is a Row of R₂)
+
+```text
+R₁ ≤ R₂   ⇔   for every name c:
+  • c ∈ names(R₁) ∩ names(R₂)   ⇒  R₁(c) ≤ R₂(c)
+  • c ∈ names(R₂) − names(R₁)   ⇒  R₂(c).occurs = Maybe,  and  closed(R₁)
+  • c ∈ names(R₁) − names(R₂)   ⇒  open(R₂)
+  • open(R₁)                    ⇒  open(R₂),  and  names(R₂) ⊆ names(R₁)      (no probing)
+```
+
+## Meet
+
+### `C₁ ∧ C₂` (Column Meet: The Weakest Column That Fits Both, If There Is One)
+
+```text
+C₁ ∧ C₂   = { occurs: Always if C₁.occurs = Always or C₂.occurs = Always,  else Maybe,
+              type:   C₁.type ∧ C₂.type }                         undefined if the types have no meet
+
+Leaf { sig: s₁, checks: cs₁ } ∧ Leaf { sig: s₂, checks: cs₂ }
+          = Leaf { sig: s₁ ∧ s₂,  checks: cs₁, then each check of cs₂ not in cs₁ }
+Row(R₁) ∧ Row(R₂)   = Row(R₁)   if R₁ = R₂;  otherwise undefined
+List { τ₁, … } ∧ List { τ₂, … }
+          = List { of: τ₁ ∧ τ₂,  the length bounds intersected,  checks of both }      undefined if either part is
+Leaf, Row and List meet only their own kind
+
+s₁ ∧ s₂   undefined unless s₁ and s₂ are the same kind;  then
+  • Tensor, TensorData, Ext:   s₁ if s₁ = s₂;  otherwise undefined
+  • Bool, ValueNode, Unit:   s₁
+  • I64, U64, F64:       min = the greater of the mins,  max = the lesser of the maxes  (an absent bound is no bound);
+                         F64: finite if either is;   undefined if min > max
+  • String:              min_len, max_len the same way;   undefined if min_len > max_len
+```
+
+- `C₁ ∧ C₂ ≤ C₁` and `C₁ ∧ C₂ ≤ C₂`, and any column that fits both fits `C₁ ∧ C₂`: it is the weakest column every reader of either can accept. It is commutative, associative and idempotent, up to the order of checks.
+- Meet narrows; it never invents. Two tensors, two Ext types or two namespaces meet only when they are equal.
+- It combines several needs of one column, as when one transaction selects a new input column into two op names with different needs ([Building a Flow](../semantics/building-a-flow.md)).
+
+## Join
+
+### `C₁ ∨ C₂` (Column Join: The Strongest Column Both Fit, If There Is One)
+
+```text
+C₁ ∨ C₂   = { occurs: Maybe if C₁.occurs = Maybe or C₂.occurs = Maybe,  else Always,
+              type:   C₁.type ∨ C₂.type }                          undefined if the types have no join
+
+Leaf { s₁, cs₁ } ∨ Leaf { s₂, cs₂ }   = Leaf { sig: s₁ ∨ s₂,  checks: the checks in both }
+List { τ₁, … } ∨ List { τ₂, … }       = List { of: τ₁ ∨ τ₂,  the length bounds' hull,  checks in both }
+Row(R₁) ∨ Row(R₂)                     = Row(R₁ ∨ R₂)
+Leaf, Row and List join only their own kind
+
+R₁ ∨ R₂   = closed, with every column of either:  the join where both declare it,  Maybe where one does
+                                                               when R₁ and R₂ are both closed
+          = open, with only the columns both declare, joined   otherwise
+
+s₁ ∨ s₂   undefined unless s₁ and s₂ are the same kind;  then
+  • Tensor, TensorData, Ext:          s₁ if s₁ = s₂;  otherwise undefined
+  • Bool, ValueNode, Unit:      s₁
+  • I64, U64, F64:              min = the lesser of the mins,  max = the greater of the maxes  (absent if either is);
+                                F64: finite only if both are
+  • String:                     min_len, max_len the same way
+```
+
+- `C₁ ≤ C₁ ∨ C₂` and `C₂ ≤ C₁ ∨ C₂`, and `C₁ ∨ C₂` fits every column both fit: it is the strongest contract a value of either satisfies. It is what a list's element type is, when it is found from the elements ([Descriptions](#descriptions)).
+- An open row in a join declares only what both declare, so that the join asks no question of a row that neither side's contract answers (no probing).
+
+Document form: [RowContractDoc](../documents/type-documents.md#rowcontractdoc).

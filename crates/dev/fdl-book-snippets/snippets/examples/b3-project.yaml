@@ -1,0 +1,2 @@
+label: keep_outputs
+project: {picture: image, histogram: histogram}   # out path ← outer path

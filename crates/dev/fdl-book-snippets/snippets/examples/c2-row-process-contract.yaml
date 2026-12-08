@@ -1,0 +1,7 @@
+accepts:                                                         # ①
+  columns:
+    image: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+    sigma: {occurs: maybe, type: {sig: {f64: {min: 0}}}}
+yields:                                                          # ②
+  columns:
+    image: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}

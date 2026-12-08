@@ -1,0 +1,7 @@
+image: {tensor: {dkind: float, dtype: f32, shape: [3, 64, 64]}}
+gain:  {f64: 1.5}
+meta:  {row: {run_id: {string: run_0042}}}
+boxes:
+  list:
+    - {tensor_data: {dkind: float, dtype: f32, shape: [4]}}
+    - {tensor_data: {dkind: float, dtype: f32, shape: [4]}}
