@@ -1,0 +1,10 @@
+{
+  "//": "The library build: src only, no Node types (the packages run in browsers), @fdl/* dependencies read from their built dist.",
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "types": []
+  },
+  "include": ["src"]
+}

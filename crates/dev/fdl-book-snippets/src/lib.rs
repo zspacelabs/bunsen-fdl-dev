@@ -10,10 +10,14 @@
 //! - `snippets/schema/fdl.schema.yaml`: the shape of fdl documents, as JSON
 //!   Schema 2020-12 written in YAML, included by the book's Documents › Schema
 //!   chapter (`fdl-book/src/documents/schema.md`).
+//! - `snippets/flows/<name>.yaml`: whole example flows, each a well-formed
+//!   `RowProcessFlowContractTemplateDoc`. The TypeScript implementation's tests
+//!   (`packages/`) fold each one, and read these same files.
 //!
 //! The tests below check that the schema is a valid 2020-12 schema, that every
 //! example validates against the definition the tests' table names for it,
-//! and that documents `parse_template` must refuse are refused.
+//! that every flow validates against the schema's root definition, and that
+//! documents `parse_template` must refuse are refused.
 //!
 //! YAML is read with `serde-saphyr` into `serde_json::Value`, non-finite floats
 //! kept as their YAML spellings (`.inf`, `.nan`): JSON values hold no
@@ -190,6 +194,63 @@ mod tests {
         }
     }
 
+    /// The YAML blocks `readme` marks `<!-- snippet: <path> -->`, each
+    /// compared with the file at `root`/`path`: the number that match, or the
+    /// first that doesn't.
+    fn check_readme_snippets(
+        readme: &str,
+        root: &std::path::Path,
+    ) -> Result<usize, String> {
+        let marker = "<!-- snippet: ";
+        let mut checked = 0;
+        let mut rest = readme;
+        while let Some(i) = rest.find(marker) {
+            rest = &rest[i + marker.len()..];
+            let end = rest.find(" -->").ok_or("an unterminated snippet marker")?;
+            let path = &rest[..end];
+            let block = rest
+                .split_once("```yaml\n")
+                .and_then(|(_, after)| after.split_once("\n```"))
+                .map(|(yaml, _)| yaml)
+                .ok_or(format!("no yaml block after the marker for {path}"))?;
+            let file = fs::read_to_string(root.join(path)).map_err(|e| format!("{path}: {e}"))?;
+            if block != file.trim_end_matches('\n') {
+                return Err(format!("README's copy of {path} differs from the file"));
+            }
+            checked += 1;
+        }
+        Ok(checked)
+    }
+
+    fn repo_root() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
+    }
+
+    /// The repository README copies the book's introduction; its YAML must be
+    /// the book's files, exactly.
+    #[test]
+    fn readme_snippets_match_their_files() {
+        let readme = fs::read_to_string(repo_root().join("README.md")).unwrap();
+        let checked = check_readme_snippets(&readme, &repo_root()).unwrap();
+        assert!(checked >= 4, "only {checked} README snippets found");
+    }
+
+    #[test]
+    fn a_drifted_readme_snippet_is_refused() {
+        let path = "crates/dev/fdl-book-snippets/snippets/examples/intro-row.yaml";
+        let file = fs::read_to_string(repo_root().join(path)).unwrap();
+        let good = format!("<!-- snippet: {path} -->\n```yaml\n{file}```\n");
+        assert_eq!(check_readme_snippets(&good, &repo_root()), Ok(1));
+        let drifted = good.replace("run_0042", "run_0043");
+        assert!(
+            check_readme_snippets(&drifted, &repo_root())
+                .unwrap_err()
+                .contains("differs")
+        );
+        let missing = "<!-- snippet: no/such.yaml -->\n```yaml\nx: 1\n```\n";
+        assert!(check_readme_snippets(missing, &repo_root()).is_err());
+    }
+
     #[test]
     fn the_schema_is_valid_json_schema_2020_12() {
         if let Err(e) = jsonschema::draft202012::meta::validate(&schema()) {
@@ -227,6 +288,24 @@ mod tests {
         }
         assert!(problems.is_empty(), "{}", problems.join("\n"));
         assert!(n >= 50, "only {n} documents checked");
+    }
+
+    #[test]
+    fn every_flow_validates_against_the_root_definition() {
+        let dir = snippets().join("flows");
+        let mut files: Vec<PathBuf> = fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.extension().is_some_and(|x| x == "yaml"))
+            .collect();
+        files.sort();
+        assert!(!files.is_empty(), "no flows in {}", dir.display());
+        let mut problems = Vec::new();
+        for file in &files {
+            let name = file.file_name().unwrap().to_string_lossy();
+            check(&read_yaml(file), &Doc(FLOW), &name, &mut problems);
+        }
+        assert!(problems.is_empty(), "{}", problems.join("\n"));
     }
 
     /// An f64 written as a non-finite YAML float is an `InfNumber`.

@@ -49,6 +49,8 @@ Delivered as a stack on `main`:
 2. The fdl book, its snippets crate and checks, published to GitHub Pages on
    every push to `main`.
 3. The TypeScript packages: the fdl model, its judgements and templates,
-   tested against the same snippets and schema as the Rust crate.
+   tested against the same snippets and schema as the Rust crate. Done:
+   `packages/`; the demo model and every one of its tests are ported, and
+   its five example flows are in the snippets crate (`snippets/flows/`).
 4. Single-page web apps for exploring the semantics, published beside the
    book and linked from it.

@@ -1,0 +1,22 @@
+{
+  "name": "bunsen-fdl-dev",
+  "private": true,
+  "description": "The TypeScript implementation of fdl: a pnpm workspace of packages under packages/.",
+  "packageManager": "pnpm@12.28.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "generate": "pnpm --filter @fdl/schema generate",
+    "build": "pnpm -r build",
+    "check": "biome check",
+    "typecheck": "pnpm generate && tsc -p tsconfig.json",
+    "test": "pnpm generate && vitest run"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@types/node": "22.20.7",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

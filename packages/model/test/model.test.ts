@@ -1,0 +1,592 @@
+// The model's rules, case by case: reading, satisfaction, fit, meet and join,
+// transactions and paths.
+import {
+  type ApplyResult,
+  apply,
+  type Column,
+  columnJoin,
+  columnMeet,
+  exact,
+  fits,
+  type ReadError,
+  readRow,
+  readRowContract,
+  readTransaction,
+  rowContractDoc,
+  satisfies,
+  transactionDoc,
+  verdicts,
+  wellFormed,
+} from "@fdl/model";
+import { parseYaml } from "@fdl/yaml";
+import { describe, expect, test } from "vitest";
+import { col, errorPaths, names, nsRow, one, contract as rc, row, transaction as tx, y } from "./support.js";
+
+const cases = (res: ApplyResult) => res.records.map((r) => `${r.case}:${r.column}`).sort();
+
+const STATE = `
+columns:
+  E: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+  H: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+  dt:
+    type:
+      sig: f64
+      checks: [{check: in_range, config: {lo: 0, hi: 0.5}}]
+  scale: {occurs: maybe, type: {sig: {tensor_data: {dkind: float, dtype: f32, rank: 0}}}}
+  meta:
+    type:
+      row:
+        undeclared: allow
+        columns:
+          run_id: {type: {sig: string}}
+`;
+
+describe("reading", () => {
+  test("the row contract form, and its defaults", () => {
+    const R = rc(STATE);
+    expect(R.undeclared).toBe("deny");
+    expect(col(R, "E").occurs).toBe("always");
+    expect(col(R, "scale").occurs).toBe("maybe");
+    expect(nsRow(col(R, "meta").type).undeclared).toBe("allow");
+    const dt = col(R, "dt").type;
+    expect(dt.kind === "leaf" && dt.checks[0]?.check).toBe("in_range");
+    expect(rowContractDoc(R).columns).toMatchObject({
+      scale: { occurs: "maybe", type: { sig: { tensor_data: { dkind: "float", dtype: "f32", rank: 0 } } } },
+    });
+  });
+
+  test("refusals are collected, not first-only", () => {
+    const errs: ReadError[] = [];
+    const R = readRowContract(
+      y(`
+columns:
+  a: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}, row: {columns: {}}}}
+  b: {}
+  c: {type: {sig: {blob: {}}}}
+  d: {occurs: sometimes, type: {sig: unit}}
+  e: {presence: maybe, type: {sig: unit}}
+bogus: 1
+`),
+      "",
+      errs,
+    );
+    expect(R).toBeNull();
+    const paths = errs.map((e) => e.path);
+    for (const p of [
+      "columns.a.type",
+      "columns.b",
+      "columns.c.type.sig.blob",
+      "columns.d.occurs",
+      "columns.e.presence",
+      "bogus",
+    ]) {
+      expect(paths).toContain(p);
+    }
+  });
+
+  test("columns may be omitted: {} is the empty closed row; a duplicate key is the YAML reader's refusal", () => {
+    expect(errorPaths(readRowContract, {})).toEqual([]);
+    expect(rowContractDoc(rc("{}"))).toEqual({ columns: {} });
+    expect(() => parseYaml("columns:\n  a: {type: {sig: unit}}\n  a: {type: {sig: unit}}\n")).toThrow();
+  });
+
+  test("project stands alone, with carry; op is optional on the open form", () => {
+    expect(errorPaths(readTransaction, { project: { a: "a" }, drop: ["b"] })).toHaveLength(1);
+    expect(errorPaths(readTransaction, { select: { a: "a" }, carry: true })).toEqual(["carry"]);
+    const id = tx("{drop: [seed]}");
+    expect(id.form === "open" && id.op).toBeNull();
+    expect(cases(apply(id, rc(FLOW_ROW)))).toEqual([]);
+    expect(transactionDoc(id)).toEqual({ drop: ["seed"] });
+  });
+
+  test("bound names: snake_case segments joined by ::", () => {
+    expect(errorPaths(readTransaction, { op: { process: "vision::denoise::nl_means" } })).toEqual([]);
+    expect(
+      errorPaths(readRowContract, {
+        columns: { x: { type: { sig: "f64", checks: [{ check: "stats::in_range", config: { lo: 0 } }] } } },
+      }),
+    ).toEqual([]);
+    expect(errorPaths(readTransaction, { op: { process: "Vision.Denoise" } }, "a")).toEqual(["a.op.process"]);
+    expect(errorPaths(readTransaction, { op: { process: "vision::" } }, "b")).toEqual(["b.op.process"]);
+    expect(
+      errorPaths(readRowContract, { columns: { x: { type: { sig: "f64", checks: [{ check: "in-range" }] } } } }, "c"),
+    ).toEqual(["c.columns.x.type.checks[0].check"]);
+  });
+});
+
+describe("satisfies", () => {
+  test("a good row passes at every depth", () => {
+    const f = satisfies(
+      row(`
+E: {tensor: {dkind: float, dtype: f32, shape: [4, 4, 4]}}
+H: {tensor: {dkind: float, dtype: f32, shape: [4, 4, 4]}}
+dt: {f64: 0.1}
+meta: {row: {run_id: string, extra: unit}}
+`),
+      rc(STATE),
+    );
+    expect(f).toEqual([]);
+    expect(verdicts(f)).toEqual({ variant: "pass", sig: "pass", checks: "pass" });
+  });
+
+  test("depths are cumulative", () => {
+    const f = satisfies(
+      row(`
+E: {tensor: {dkind: float, dtype: f64, shape: [4, 4, 4]}}
+H: {tensor: {dkind: float, dtype: f32, shape: [4, 4, 4]}}
+dt: {f64: 0.9}
+meta: {row: {run_id: string}}
+`),
+      rc(STATE),
+    );
+    expect(f.map((x) => x.depth).sort()).toEqual(["checks", "sig"]);
+    expect(verdicts(f)).toEqual({ variant: "pass", sig: "fail", checks: "fail" });
+  });
+
+  test("missing, undeclared, kind mismatch, unbound and unknown checks", () => {
+    const R = rc(`
+columns:
+  a: {type: {sig: f64, checks: [{check: no_such}]}}
+  b: {type: {sig: f64, checks: [{check: finite}]}}
+  c: {type: {sig: unit}}
+  n: {type: {row: {columns: {}}}}
+`);
+    const f = satisfies(row("{a: {f64: 1}, b: f64, n: unit, z: unit}"), R);
+    const by = (p: string) => f.filter((x) => x.path === p).map((x) => `${x.depth}/${x.outcome}`);
+    expect(by("c")).toEqual(["structure/fail"]);
+    expect(by("z")).toEqual(["structure/fail"]);
+    expect(by("n")).toEqual(["variant/fail"]);
+    expect(by("a · no_such")).toEqual(["checks/fail"]);
+    expect(by("b · finite")).toEqual(["checks/unknown"]);
+  });
+
+  test("checks: finite sees .nan and .inf; in_range checks its config", () => {
+    const R = rc(`
+columns:
+  x: {type: {sig: {tensor_data: {dkind: float, dtype: f32, rank: 1}}, checks: [{check: finite}, {check: in_range, config: {lo: 0, wide: 1}}]}}
+`);
+    const f = satisfies(row("x: {tensor_data: {dkind: float, dtype: f32, shape: [3], value: [1, .nan, .inf]}}"), R);
+    expect(f).toHaveLength(2);
+    expect(f[0]?.message).toMatch(/not finite/);
+    expect(f[1]?.message).toMatch(/unknown config wide/);
+  });
+});
+
+describe("fits", () => {
+  test("the row fit rules", () => {
+    const P = rc(STATE);
+    expect(fits(P, P)).toEqual([]);
+    const fewer = rc(`
+columns:
+  E: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+  scale: {occurs: maybe, type: {sig: {tensor_data: {dkind: float, dtype: f32, rank: 0}}}}
+  dt: {occurs: maybe, type: {sig: f64}}
+  extra: {occurs: maybe, type: {sig: unit}}
+  meta: {type: {row: {undeclared: allow, columns: {}}}}
+`);
+    // P has H (the other denies it): refused. dt required in P, optional in
+    // the other: fine. extra: optional there, P closed without it: fine.
+    expect(fits(P, fewer).map((x) => x.path)).toEqual(["H"]);
+    // The other way: P requires H and dt; fewer lacks H, and has dt only
+    // optional; P is closed without extra; P.meta requires run_id.
+    expect(
+      fits(fewer, P)
+        .map((x) => x.path)
+        .sort(),
+    ).toEqual(["H", "dt", "extra", "meta.run_id"]);
+  });
+
+  test("an open provider must declare every consumer name (no probing)", () => {
+    const open = rc("{undeclared: allow, columns: {a: {type: {sig: unit}}}}");
+    const wantsB = rc("{undeclared: allow, columns: {a: {type: {sig: unit}}, b: {occurs: maybe, type: {sig: unit}}}}");
+    expect(fits(open, wantsB).map((x) => x.path)).toEqual(["b"]);
+    const closed = rc("{columns: {a: {type: {sig: unit}}}}");
+    expect(fits(closed, wantsB)).toEqual([]);
+    expect(fits(open, closed).map((x) => x.path)).toEqual(["(root)"]);
+  });
+});
+
+const T1 = `
+select: {e: E, h: H, dt: dt}
+update: {E: e, H: h}
+op:
+  accepts:
+    columns:
+      e:  {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+      h:  {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+      dt: {type: {sig: f64}}
+  yields:
+    columns:
+      e:  {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+      h:  {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+`;
+const FLOW_ROW = `
+columns:
+  E: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+  H: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+  dt: {type: {sig: f64}}
+  seed: {type: {sig: u64}}
+`;
+
+describe("apply", () => {
+  test("a leapfrog transaction updates E and H, and carries the rest", () => {
+    const res = apply(tx(T1), rc(FLOW_ROW));
+    expect(res.records).toEqual([]);
+    expect(names(res.result)).toEqual(["E", "H", "dt", "seed"]);
+    const m = Object.fromEntries(res.marks.map((x) => [x.name, x.mark + (x.read ? " (read)" : "")]));
+    expect(m).toEqual({ E: "updated ← e (read)", H: "updated ← h (read)", dt: "carried (read)", seed: "carried" });
+  });
+
+  test("every refusal case at once: new, weak input, wrong type, conflicts, undeclared targets", () => {
+    const R = rc(`
+columns:
+  a: {occurs: maybe, type: {sig: f64}}
+  b: {type: {sig: i64}}
+  c: {type: {sig: unit}}
+`);
+    const T = tx(`
+select: {x: a, y: b, z: missing}
+drop: [ghost, c]
+write: {c: x}
+update: {nope: x}
+op:
+  accepts:
+    columns:
+      x: {type: {sig: f64}}
+      y: {type: {sig: f64}}
+      z: {type: {sig: unit}}
+  yields:
+    columns:
+      x: {type: {sig: f64}}
+`);
+    const res = apply(T, R);
+    expect(res.result).toBeNull();
+    expect(cases(res)).toEqual([
+      "drop_undeclared:ghost",
+      "new:missing",
+      "target_conflict:c",
+      "update_undeclared:nope",
+      "weak_input:a",
+      "write_declared:c",
+      "wrong_type:b",
+    ]);
+  });
+
+  test("well-formedness: op names, target conflicts and closed op rows", () => {
+    const T = tx(`
+select: {x: a, q: b}
+write: {n: nothere}
+update: {a: x, b: x}
+drop: [b]
+op:
+  accepts: {undeclared: allow, columns: {x: {type: {sig: unit}}, y: {type: {sig: unit}}}}
+  yields: {columns: {x: {type: {sig: unit}}}}
+`);
+    expect(
+      wellFormed(T)
+        .map((r) => `${r.case}:${r.column}`)
+        .sort(),
+    ).toEqual(["op_mismatch:n", "op_mismatch:q", "op_mismatch:y", "open_row:op.accepts", "target_conflict:b"]);
+  });
+
+  test("a write makes a new column with op.yields's contract", () => {
+    const T = tx(`
+select: {e: E}
+write: {energy: u}
+op:
+  accepts: {columns: {e: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}}}
+  yields: {columns: {u: {occurs: maybe, type: {sig: {tensor_data: {dkind: float, dtype: f64, rank: 0}}}}}}
+`);
+    const res = apply(T, rc(FLOW_ROW));
+    expect(res.records).toEqual([]);
+    expect(col(res.result, "energy").occurs).toBe("maybe");
+  });
+
+  test("project keeps, renames and drops the rest", () => {
+    const res = apply(tx("project: {E: E, field_h: H}"), rc(FLOW_ROW));
+    expect(res.records).toEqual([]);
+    expect(names(res.result)).toEqual(["E", "field_h"]);
+    const m = Object.fromEntries(res.marks.map((x) => [x.name, x.mark]));
+    expect(m).toEqual({
+      dt: "dropped (not projected)",
+      seed: "dropped (not projected)",
+      E: "kept",
+      field_h: "renamed from H",
+    });
+    expect(cases(apply(tx("project: {E: nope}"), rc(FLOW_ROW)))).toEqual(["new:E"]);
+  });
+
+  test("an absent op is the identity on what it selects (rename, duplicate)", () => {
+    const R = rc(FLOW_ROW);
+    const rename = apply(tx("{select: {v: seed}, drop: [seed], write: {s: v}}"), R);
+    expect(rename.records).toEqual([]);
+    expect(names(rename.result).sort()).toEqual(["E", "H", "dt", "s"]);
+    expect(col(rename.result, "s")).toEqual(col(R, "seed"));
+    const dup = apply(tx("{select: {v: dt}, write: {dt2: v}}"), R);
+    expect(names(dup.result).sort()).toEqual(["E", "H", "dt", "dt2", "seed"]);
+    // It yields only what it selects.
+    expect(cases(apply(tx("{select: {v: dt}, write: {x: w}}"), R))).toEqual(["op_mismatch:x"]);
+  });
+
+  test("project with carry renames and keeps the rest", () => {
+    const R = rc(FLOW_ROW);
+    const res = apply(tx("{project: {s: seed}, carry: true}"), R);
+    expect(res.records).toEqual([]);
+    expect(names(res.result).sort()).toEqual(["E", "H", "dt", "s"]);
+    const swap = apply(tx("{project: {E: H, H: E}, carry: true}"), R);
+    expect(swap.records).toEqual([]);
+    expect(names(swap.result).sort()).toEqual(["E", "H", "dt", "seed"]);
+    // A name it writes may not replace a carried column.
+    expect(cases(apply(tx("{project: {dt: seed}, carry: true}"), R))).toEqual(["target_conflict:dt"]);
+  });
+
+  test("an open row state is refused (a flow's rows are closed)", () => {
+    expect(cases(apply(tx("{op: {}}"), rc("{undeclared: allow, columns: {}}")))).toEqual(["open_row:R"]);
+  });
+});
+
+describe("scalar kinds", () => {
+  const sigFits = (a: string, b: string) => {
+    const one = (sig: string) => rc(`{columns: {x: {type: {sig: ${sig}}}}}`);
+    return fits(one(a), one(b)).length === 0;
+  };
+
+  test("limits fit by inclusion", () => {
+    expect(sigFits("{f64: {min: 0, max: 4}}", "{f64: {min: -10, max: 10}}")).toBe(true);
+    expect(sigFits("{f64: {max: 10}}", "{f64: {max: 4}}")).toBe(false);
+    expect(sigFits("f64", "{f64: {finite: true}}")).toBe(false);
+    expect(sigFits("{f64: {finite: true}}", "f64")).toBe(true);
+    expect(sigFits("{string: {max_len: 8}}", "{string: {max_len: 64}}")).toBe(true);
+    expect(sigFits("u64", "i64")).toBe(false);
+    expect(sigFits("{ext: {type_name: weights}}", "{ext: {type_name: weights}}")).toBe(true);
+    expect(sigFits("{ext: {type_name: weights}}", "{ext: {type_name: other}}")).toBe(false);
+  });
+
+  test("a bare tag and an empty body are one sig; bad limits are refused", () => {
+    expect(rowContractDoc(rc("{columns: {x: {type: {sig: {u64: {}}}}}}")).columns).toEqual({
+      x: { type: { sig: "u64" } },
+    });
+    const paths = errorPaths(
+      readRowContract,
+      "{columns: {a: {type: {sig: {f64: {min: 5, max: 1}}}}, b: {type: {sig: {u64: {min: -1}}}}, c: {type: {sig: {bool: {max: 1}}}}}}",
+    );
+    expect(paths.sort()).toEqual([
+      "columns.a.type.sig.f64",
+      "columns.b.type.sig.u64.min",
+      "columns.c.type.sig.bool.max",
+    ]);
+  });
+
+  test("kind at variant, limits at checks", () => {
+    const R = rc(
+      "{columns: {g: {type: {sig: {f64: {min: 0, max: 4}}}}, w: {type: {sig: {ext: {type_name: weights}}}}}}",
+    );
+    const v = (r: string) => verdicts(satisfies(readRow(y(r), "", []) ?? new Map(), R));
+    expect(v("{g: {f64: 2}, w: {ext: {type_name: weights}}}")).toEqual({
+      variant: "pass",
+      sig: "pass",
+      checks: "pass",
+    });
+    expect(v("{g: {f64: 9}, w: {ext: {type_name: weights}}}")).toEqual({
+      variant: "pass",
+      sig: "pass",
+      checks: "fail",
+    });
+    expect(v("{g: {i64: 2}, w: {ext: {type_name: weights}}}")).toEqual({
+      variant: "fail",
+      sig: "fail",
+      checks: "fail",
+    });
+    expect(v("{g: {f64: 2}, w: {ext: {type_name: other}}}")).toEqual({ variant: "fail", sig: "fail", checks: "fail" });
+    expect(v("{g: f64, w: {ext: {type_name: weights}}}")).toEqual({ variant: "pass", sig: "pass", checks: "unknown" });
+  });
+});
+
+describe("meet and join", () => {
+  const column = (c: string) => col(rc(`{columns: {x: ${c}}}`), "x");
+  const doc = (c: Column | null) => (c ? rowContractDoc(one(c)).columns : null);
+
+  test("meet: the weakest column that fits both", () => {
+    const meet = (a: string, b: string) => doc(columnMeet(column(a), column(b)));
+    expect(
+      meet("{occurs: maybe, type: {sig: {f64: {min: 0, max: 10}}}}", "{type: {sig: {f64: {min: -5, max: 4}}}}"),
+    ).toEqual({ x: { type: { sig: { f64: { min: 0, max: 4 } } } } });
+    expect(
+      meet(
+        "{type: {sig: f64, checks: [{check: finite}]}}",
+        "{type: {sig: f64, checks: [{check: finite}, {check: in_range, config: {lo: 0}}]}}",
+      ),
+    ).toEqual({ x: { type: { sig: "f64", checks: [{ check: "finite" }, { check: "in_range", config: { lo: 0 } }] } } });
+    expect(meet("{type: {sig: {f64: {max: 1}}}}", "{type: {sig: {f64: {min: 2}}}}")).toBeNull();
+    expect(meet("{type: {sig: u64}}", "{type: {sig: i64}}")).toBeNull();
+    expect(
+      meet(
+        "{type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}",
+        "{type: {sig: {tensor: {dkind: float, dtype: f16, rank: 3}}}}",
+      ),
+    ).toBeNull();
+    // It fits both sides.
+    const a = column("{occurs: maybe, type: {sig: {string: {max_len: 64}}}}");
+    const b = column("{type: {sig: {string: {min_len: 1}}}}");
+    const m = columnMeet(a, b);
+    expect(m).not.toBeNull();
+    if (!m) return;
+    expect(fits(one(m), one(a))).toEqual([]);
+    expect(fits(one(m), one(b))).toEqual([]);
+  });
+
+  test("join: the strongest column both fit", () => {
+    const a = column("{type: {sig: {f64: {min: 0, max: 4, finite: true}}, checks: [{check: finite}]}}");
+    const b = column(
+      "{occurs: maybe, type: {sig: {f64: {min: 6, max: 9}}, checks: [{check: finite}, {check: in_range, config: {lo: 0}}]}}",
+    );
+    const j = columnJoin(a, b);
+    expect(doc(j)).toEqual({
+      x: { occurs: "maybe", type: { sig: { f64: { min: 0, max: 9 } }, checks: [{ check: "finite" }] } },
+    });
+    if (!j) return;
+    expect(fits(one(a), one(j))).toEqual([]);
+    expect(fits(one(b), one(j))).toEqual([]);
+    expect(columnJoin(column("{type: {sig: u64}}"), column("{type: {sig: f64}}"))).toBeNull();
+    const l1 = column("{type: {list: {of: {sig: f64}, max_len: 3}}}");
+    const l2 = column("{type: {list: {of: {sig: f64}, min_len: 1, max_len: 8}}}");
+    expect(doc(columnJoin(l1, l2))).toEqual({ x: { type: { list: { of: { sig: "f64" }, max_len: 8 } } } });
+    expect(doc(columnMeet(l1, l2))).toEqual({ x: { type: { list: { of: { sig: "f64" }, min_len: 1, max_len: 3 } } } });
+  });
+});
+
+test("descriptions: a row satisfies its exact contract to sig", () => {
+  const d = row(
+    "{image: {tensor: {dkind: float, dtype: f32, shape: [3, 64, 64]}}, gain: f64, meta: {row: {run_id: string}}}",
+  );
+  const X = exact(d);
+  expect(X).not.toBeNull();
+  if (!X) return;
+  expect(rowContractDoc(X)).toEqual({
+    columns: {
+      image: { type: { sig: { tensor: { dkind: "float", dtype: "f32", rank: 3 } } } },
+      gain: { type: { sig: "f64" } },
+      meta: { type: { row: { columns: { run_id: { type: { sig: "string" } } } } } },
+    },
+  });
+  expect(verdicts(satisfies(d, X)).sig).toBe("pass");
+  // Closed at every level: an extra name anywhere fails.
+  const wider = row(
+    "{image: {tensor: {dkind: float, dtype: f32, shape: [3]}}, gain: f64, meta: {row: {run_id: string, host: string}}}",
+  );
+  expect(verdicts(satisfies(wider, X)).variant).toBe("fail");
+});
+
+const NS_ROW = `
+columns:
+  cfg:
+    type:
+      row:
+        undeclared: allow
+        columns:
+          gain: {type: {sig: f64}}
+  b:
+    type:
+      row:
+        columns:
+          x: {type: {sig: f64}}
+          y: {type: {sig: i64}}
+  seed: {type: {sig: u64}}
+`;
+
+describe("paths", () => {
+  test("an edit inside an open namespace is parent_open", () => {
+    const R = rc(NS_ROW);
+    const f64 = "{yields: {columns: {v: {type: {sig: f64}}}}}";
+    expect(cases(apply(tx(`{write: {cfg.extra: v}, op: ${f64}}`), R))).toEqual(["parent_open:cfg.extra"]);
+    expect(cases(apply(tx(`{update: {cfg.gain: v}, op: ${f64}}`), R))).toEqual(["parent_open:cfg.gain"]);
+    expect(cases(apply(tx("{drop: [cfg.gain]}"), R))).toEqual(["parent_open:cfg.gain"]);
+    // Inside a closed namespace the same edits apply; the namespace itself may be edited whole.
+    const ok = apply(tx(`{write: {b.z: v}, drop: [b.y], op: ${f64}}`), R);
+    expect(ok.records).toEqual([]);
+    expect(names(nsRow(col(ok.result, "b").type))).toEqual(["x", "z"]);
+    expect(cases(apply(tx("{drop: [cfg]}"), R))).toEqual([]);
+    // Dropping a namespace's last leaf leaves it present.
+    const last = apply(tx("{drop: [b.x, b.y]}"), R);
+    expect(last.records).toEqual([]);
+    expect(nsRow(col(last.result, "b").type).columns.size).toBe(0);
+    // A write under a leaf, or under an undeclared namespace, has no parent.
+    expect(cases(apply(tx(`{write: {seed.z: v}, op: ${f64}}`), R))).toEqual(["parent_weak:seed.z"]);
+    expect(cases(apply(tx(`{write: {nope.z: v}, op: ${f64}}`), R))).toEqual(["parent_weak:nope.z"]);
+  });
+
+  test("a nested project out path creates its namespace", () => {
+    const R = rc(NS_ROW);
+    const res = apply(tx("{project: {out.s: seed, out.x: b.x}}"), R);
+    expect(res.records).toEqual([]);
+    expect(res.result && rowContractDoc(res.result)).toEqual({
+      columns: { out: { type: { row: { columns: { s: { type: { sig: "u64" } }, x: { type: { sig: "f64" } } } } } } },
+    });
+    // Out paths may not overlap; reads may.
+    expect(cases(apply(tx("{project: {o: b, o.x: b.x}}"), R))).toEqual(["target_conflict:o"]);
+    expect(cases(apply(tx("{project: {o: b, p: b.x}}"), R))).toEqual([]);
+  });
+
+  test("project with carry keeps what it neither reads nor names", () => {
+    const R = rc(NS_ROW);
+    // b.x moves to top-level x; b stays, with y; cfg and seed are carried.
+    const res = apply(tx("{project: {x: b.x}, carry: true}"), R);
+    expect(res.records).toEqual([]);
+    expect(names(res.result).sort()).toEqual(["b", "cfg", "seed", "x"]);
+    expect(names(nsRow(col(res.result, "b").type))).toEqual(["y"]);
+    // An out path inside a carried namespace writes into it.
+    const into = apply(tx("{project: {b.s: seed}, carry: true}"), R);
+    expect(into.records).toEqual([]);
+    expect(names(nsRow(col(into.result, "b").type))).toEqual(["x", "y", "s"]);
+    expect(into.result?.columns.has("seed")).toBe(false);
+    // An out path may not replace a carried path, at any depth.
+    expect(cases(apply(tx("{project: {b: seed}, carry: true}"), R))).toEqual(["target_conflict:b"]);
+    expect(cases(apply(tx("{project: {b.y: seed}, carry: true}"), R))).toEqual(["target_conflict:b.y"]);
+    expect(cases(apply(tx("{project: {seed.z: b.x}, carry: true}"), R))).toEqual(["target_conflict:seed.z"]);
+  });
+
+  test("a column name is a Name; op names are Names, outer paths are paths", () => {
+    expect(errorPaths(readRowContract, "{columns: {a.b: {type: {sig: f64}}}}")).toEqual(["columns.a.b"]);
+    expect(errorPaths(readRow, "{a.b: f64}")).toEqual(["a.b"]);
+    expect(errorPaths(readTransaction, "{select: {h.k: b.x}, write: {b.z: h.k}, drop: [b..y]}").sort()).toEqual([
+      "drop[0]",
+      "select.h.k",
+      "write.b.z",
+    ]);
+    // A namespace selected whole is a namespace column in the identity's row.
+    const R = rc(NS_ROW);
+    const dup = apply(tx("{select: {v: b}, write: {c: v}}"), R);
+    expect(dup.records).toEqual([]);
+    expect(col(dup.result, "c")).toEqual(col(R, "b"));
+  });
+
+  test("a column inside a Maybe namespace reads as Maybe", () => {
+    const R = rc("{columns: {meta: {occurs: maybe, type: {row: {columns: {host: {type: {sig: string}}}}}}}}");
+    expect(
+      cases(apply(tx("{select: {h: meta.host}, op: {accepts: {columns: {h: {type: {sig: string}}}}}}"), R)),
+    ).toEqual(["weak_input:meta.host"]);
+    expect(
+      cases(
+        apply(tx("{select: {h: meta.host}, op: {accepts: {columns: {h: {occurs: maybe, type: {sig: string}}}}}}"), R),
+      ),
+    ).toEqual([]);
+    expect(col(apply(tx("{project: {h: meta.host}}"), R).result, "h").occurs).toBe("maybe");
+  });
+});
+
+describe("readers follow the book's defaults", () => {
+  test("finite: false is the default, so `{f64: {finite: false}}` and `f64` are one sig", () => {
+    expect(rowContractDoc(rc("{columns: {x: {type: {sig: {f64: {finite: false}}}}}}"))).toEqual(
+      rowContractDoc(rc("{columns: {x: {type: {sig: f64}}}}")),
+    );
+  });
+
+  test("dkind is any element kind of the value library, written as a snake_case name", () => {
+    expect(
+      errorPaths(readRowContract, y("{columns: {x: {type: {sig: {tensor: {dkind: complex, dtype: c64, rank: 1}}}}}}")),
+    ).toEqual([]);
+    expect(
+      errorPaths(readRowContract, y("{columns: {x: {type: {sig: {tensor: {dkind: Complex, dtype: c64, rank: 1}}}}}}")),
+    ).toEqual(["columns.x.type.sig.tensor.dkind"]);
+  });
+});

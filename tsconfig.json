@@ -1,0 +1,12 @@
+{
+  "//": "Type-checks every package's sources and tests in one program, each @fdl/* import resolved to its source. Each package builds alone with its own tsconfig.build.json.",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node"],
+    "paths": {
+      "@fdl/*": ["./packages/*/src/index.ts"]
+    }
+  },
+  "include": ["packages/*/src", "packages/*/test", "packages/*/scripts", "vitest.config.mts"]
+}

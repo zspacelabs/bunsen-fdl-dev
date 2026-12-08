@@ -64,3 +64,20 @@ jobs:
           tools/books/install-tools.sh "$HOME/book-tools"
           echo "$HOME/book-tools/bin" >> "$GITHUB_PATH"
       - run: tools/books/check-books.sh
+
+  typescript:
+    name: TypeScript
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The pnpm version is package.json's packageManager.
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm typecheck
+      - run: pnpm build
+      - run: pnpm test
