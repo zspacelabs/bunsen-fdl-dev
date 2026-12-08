@@ -12,11 +12,11 @@ fdl is a draft: the semantics are still being settled, and anything here may cha
 
 | Part | Status |
 | --- | --- |
-| The contracts, documents and templates | Specified in this book. Every annotated example is checked against the JSON Schema, in Rust and in TypeScript, and every outcome its notes state is checked by the TypeScript implementation. |
-| Run semantics | Drafted only, in [Unimplemented](unimplemented/run-semantics.md): what a run checks, its failure records, monitors, ports. |
-| The Rust implementation | Its foundation, `bunsen-dyn-values` (type-erased values with codecs and a registry), is in the repository. The fdl crate itself is yet to be written against this book; [Rust Implementation](rust/index.md) is its plan. |
+| The contracts, documents and templates | Specified in this book; the larger open problems are tensor bounds ([#7](https://github.com/zspacelabs/bunsen-fdl-dev/issues/7)), tensor shapes ([#8](https://github.com/zspacelabs/bunsen-fdl-dev/issues/8)) and dependent patterns ([#9](https://github.com/zspacelabs/bunsen-fdl-dev/issues/9)). Every annotated example is checked against the JSON Schema, in Rust and in TypeScript, and every outcome its notes state is checked by the TypeScript implementation. |
+| Run semantics | Drafted only, in [Unimplemented](unimplemented/run-semantics.md) ([#10](https://github.com/zspacelabs/bunsen-fdl-dev/issues/10)): what a run checks, its failure records, monitors, ports. |
+| The Rust implementation | Its foundation, `bunsen-dyn-values` (type-erased values with codecs and a registry), is in the repository. The fdl crate itself is yet to be written against this book; [Rust Implementation](rust/index.md) is its plan ([#14](https://github.com/zspacelabs/bunsen-fdl-dev/issues/14)). |
 | The TypeScript implementation | The `@fdl/*` packages: reading and writing, every judgement, transactions and flows, templates and signatures. |
-| Web demos | Not yet published. |
+| Web demos | Not yet published ([#15](https://github.com/zspacelabs/bunsen-fdl-dev/issues/15)). |
 
 ## Rows
 
@@ -76,9 +76,9 @@ Reading the template resolves it into a plain document: every reference replaced
 
 | Part | What it answers |
 | --- | --- |
+| [Unimplemented](unimplemented/index.md) | What the spec leaves out for now, by area, with drafts of decisions already taken. |
 | [Annotated Examples](examples/index.md) | Worked examples that exercise every rule, each checked by a test. |
 | [Contracts](contracts/index.md) | What a contract means: row, process, transaction and flow contracts, the judgements over them, and the [notation](contracts/notation.md): every formal symbol, with how to read it aloud. |
 | [Semantics](semantics/index.md) | What can be done with a contract, independent of any language or runtime: building a flow, binding, value ids and liveness, and reports. |
 | [Documents](documents/index.md) | How a contract is written and read: the `{TYPE}Doc` types that YAML renders, templates, the JSON Schema of both, reading and writing, and validation. |
 | [Rust Implementation](rust/index.md) | How Rust carries the contracts and their semantics: the types of each concept, loading, and the error types. |
-| [Unimplemented](unimplemented/index.md) | What the spec leaves out for now, by area, with drafts of decisions already taken. |

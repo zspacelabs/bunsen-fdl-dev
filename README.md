@@ -177,12 +177,12 @@ Reading the template resolves it into a plain document: every reference replaced
 
 | Part | What it answers |
 | --- | --- |
+| [Unimplemented](https://zspacelabs.ai/bunsen-fdl-dev/unimplemented/) | What the spec leaves out for now, by area, with drafts of decisions already taken. |
 | [Annotated Examples](https://zspacelabs.ai/bunsen-fdl-dev/examples/) | Worked examples that exercise every rule, each checked by a test. |
 | [Contracts](https://zspacelabs.ai/bunsen-fdl-dev/contracts/) | What a contract means: row, process, transaction and flow contracts, the judgements over them, and the [notation](https://zspacelabs.ai/bunsen-fdl-dev/contracts/notation.html): every formal symbol, with how to read it aloud. |
 | [Semantics](https://zspacelabs.ai/bunsen-fdl-dev/semantics/) | What can be done with a contract, independent of any language or runtime: building a flow, binding, value ids and liveness, and reports. |
 | [Documents](https://zspacelabs.ai/bunsen-fdl-dev/documents/) | How a contract is written and read: the `{TYPE}Doc` types that YAML renders, templates, the JSON Schema of both, reading and writing, and validation. |
 | [Rust Implementation](https://zspacelabs.ai/bunsen-fdl-dev/rust/) | How Rust carries the contracts and their semantics: the types of each concept, loading, and the error types. |
-| [Unimplemented](https://zspacelabs.ai/bunsen-fdl-dev/unimplemented/) | What the spec leaves out for now, by area, with drafts of decisions already taken. |
 
 ## Layout
 
