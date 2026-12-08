@@ -2,6 +2,12 @@
 
 [Introduction](introduction.md)
 
+- [Unimplemented](unimplemented/index.md)
+  - [Run Semantics](unimplemented/run-semantics.md)
+  - [Rows and Transactions](unimplemented/rows-and-transactions.md)
+  - [Types and Presence](unimplemented/types-and-presence.md)
+  - [Libraries](unimplemented/libraries.md)
+  - [Documents](unimplemented/documents.md)
 - [Annotated Examples](examples/index.md)
   - [A Row Contract, and the Rows That Satisfy It](examples/row-contract.md)
   - [Fit](examples/fit.md)
@@ -38,9 +44,3 @@
   - [Four Forms per Concept](rust/forms.md)
   - [From a Document to a Bound Flow](rust/loading.md)
   - [Errors](rust/errors.md)
-- [Unimplemented](unimplemented/index.md)
-  - [Run Semantics](unimplemented/run-semantics.md)
-  - [Rows and Transactions](unimplemented/rows-and-transactions.md)
-  - [Types and Presence](unimplemented/types-and-presence.md)
-  - [Libraries](unimplemented/libraries.md)
-  - [Documents](unimplemented/documents.md)
