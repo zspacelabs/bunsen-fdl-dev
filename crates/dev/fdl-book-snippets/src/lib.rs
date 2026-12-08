@@ -194,6 +194,63 @@ mod tests {
         }
     }
 
+    /// The YAML blocks `readme` marks `<!-- snippet: <path> -->`, each
+    /// compared with the file at `root`/`path`: the number that match, or the
+    /// first that doesn't.
+    fn check_readme_snippets(
+        readme: &str,
+        root: &std::path::Path,
+    ) -> Result<usize, String> {
+        let marker = "<!-- snippet: ";
+        let mut checked = 0;
+        let mut rest = readme;
+        while let Some(i) = rest.find(marker) {
+            rest = &rest[i + marker.len()..];
+            let end = rest.find(" -->").ok_or("an unterminated snippet marker")?;
+            let path = &rest[..end];
+            let block = rest
+                .split_once("```yaml\n")
+                .and_then(|(_, after)| after.split_once("\n```"))
+                .map(|(yaml, _)| yaml)
+                .ok_or(format!("no yaml block after the marker for {path}"))?;
+            let file = fs::read_to_string(root.join(path)).map_err(|e| format!("{path}: {e}"))?;
+            if block != file.trim_end_matches('\n') {
+                return Err(format!("README's copy of {path} differs from the file"));
+            }
+            checked += 1;
+        }
+        Ok(checked)
+    }
+
+    fn repo_root() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
+    }
+
+    /// The repository README copies the book's introduction; its YAML must be
+    /// the book's files, exactly.
+    #[test]
+    fn readme_snippets_match_their_files() {
+        let readme = fs::read_to_string(repo_root().join("README.md")).unwrap();
+        let checked = check_readme_snippets(&readme, &repo_root()).unwrap();
+        assert!(checked >= 4, "only {checked} README snippets found");
+    }
+
+    #[test]
+    fn a_drifted_readme_snippet_is_refused() {
+        let path = "crates/dev/fdl-book-snippets/snippets/examples/intro-row.yaml";
+        let file = fs::read_to_string(repo_root().join(path)).unwrap();
+        let good = format!("<!-- snippet: {path} -->\n```yaml\n{file}```\n");
+        assert_eq!(check_readme_snippets(&good, &repo_root()), Ok(1));
+        let drifted = good.replace("run_0042", "run_0043");
+        assert!(
+            check_readme_snippets(&drifted, &repo_root())
+                .unwrap_err()
+                .contains("differs")
+        );
+        let missing = "<!-- snippet: no/such.yaml -->\n```yaml\nx: 1\n```\n";
+        assert!(check_readme_snippets(missing, &repo_root()).is_err());
+    }
+
     #[test]
     fn the_schema_is_valid_json_schema_2020_12() {
         if let Err(e) = jsonschema::draft202012::meta::validate(&schema()) {
