@@ -18,7 +18,7 @@ This repository is the draft development home of **fdl**: typed rows, row proces
 described by contracts that are checked before anything runs. It holds the fdl book, the Rust crates fdl is built on,
 and a TypeScript implementation of the semantics. It is a draft: the semantics are still being settled.
 
-The rest of this page is the book's introduction. Its YAML is the book's own, from the files the book includes, and
+The rest of this page is from the book's introduction: its Rows, Flows and Parts. Its YAML is the book's own, from the files the book includes, and
 tests keep the copies here in step with them.
 
 ## Rows

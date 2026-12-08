@@ -2,6 +2,22 @@
 
 fdl describes flows of rows: a row is static data, a map from names to values; a row process turns an input row into an output row; and a row process flow is a row process built from a series of transactions, each acting on the flow's row state. This book specifies the contracts that describe them.
 
+## Project
+
+fdl is developed in the open, as a draft, at [zspacelabs/bunsen-fdl-dev](https://github.com/zspacelabs/bunsen-fdl-dev): this book, the Rust crates fdl is built on, and a TypeScript implementation of its semantics. Questions, problems and proposals go in its [issues](https://github.com/zspacelabs/bunsen-fdl-dev/issues). Crates there are drafted for inclusion in [bunsen](https://github.com/zspacelabs/bunsen).
+
+### Status
+
+fdl is a draft: the semantics are still being settled, and anything here may change.
+
+| Part | Status |
+| --- | --- |
+| The contracts, documents and templates | Specified in this book. Every annotated example is checked against the JSON Schema, in Rust and in TypeScript, and every outcome its notes state is checked by the TypeScript implementation. |
+| Run semantics | Drafted only, in [Unimplemented](unimplemented/run-semantics.md): what a run checks, its failure records, monitors, ports. |
+| The Rust implementation | Its foundation, `bunsen-dyn-values` (type-erased values with codecs and a registry), is in the repository. The fdl crate itself is yet to be written against this book; [Rust Implementation](rust/index.md) is its plan. |
+| The TypeScript implementation | The `@fdl/*` packages: reading and writing, every judgement, transactions and flows, templates and signatures. |
+| Web demos | Not yet published. |
+
 ## Rows
 
 A **row** is static data: a map from names to values. Each value is one thing: a tensor, a scalar, a string, a list, or a value of a type defined outside fdl. A row can also hold a **namespace**: a group of named values inside it, reached by path (`meta.run_id`).
