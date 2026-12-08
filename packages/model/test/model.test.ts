@@ -84,8 +84,9 @@ bogus: 1
     }
   });
 
-  test("columns is required; a duplicate key is the YAML reader's refusal", () => {
-    expect(errorPaths(readRowContract, {})).toHaveLength(1);
+  test("columns may be omitted: {} is the empty closed row; a duplicate key is the YAML reader's refusal", () => {
+    expect(errorPaths(readRowContract, {})).toEqual([]);
+    expect(rowContractDoc(rc("{}"))).toEqual({ columns: {} });
     expect(() => parseYaml("columns:\n  a: {type: {sig: unit}}\n  a: {type: {sig: unit}}\n")).toThrow();
   });
 
@@ -570,5 +571,22 @@ describe("paths", () => {
       ),
     ).toEqual([]);
     expect(col(apply(tx("{project: {h: meta.host}}"), R).result, "h").occurs).toBe("maybe");
+  });
+});
+
+describe("readers follow the book's defaults", () => {
+  test("finite: false is the default, so `{f64: {finite: false}}` and `f64` are one sig", () => {
+    expect(rowContractDoc(rc("{columns: {x: {type: {sig: {f64: {finite: false}}}}}}"))).toEqual(
+      rowContractDoc(rc("{columns: {x: {type: {sig: f64}}}}")),
+    );
+  });
+
+  test("dkind is any element kind of the value library, written as a snake_case name", () => {
+    expect(
+      errorPaths(readRowContract, y("{columns: {x: {type: {sig: {tensor: {dkind: complex, dtype: c64, rank: 1}}}}}}")),
+    ).toEqual([]);
+    expect(
+      errorPaths(readRowContract, y("{columns: {x: {type: {sig: {tensor: {dkind: Complex, dtype: c64, rank: 1}}}}}}")),
+    ).toEqual(["columns.x.type.sig.tensor.dkind"]);
   });
 });

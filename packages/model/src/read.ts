@@ -27,6 +27,7 @@ import type {
   ValueType,
 } from "./types.js";
 
+/** Common element kinds. A dkind is any element kind of the value library: this list is not closed. */
 export const DKINDS: readonly DKind[] = ["float", "int", "uint", "bool"];
 
 export const SCALARS: readonly ScalarKind[] = ["bool", "i64", "u64", "f64", "string", "value_node"];
@@ -128,11 +129,11 @@ function readRank(x: unknown, path: string, errs: ReadError[]): number | null {
 }
 
 function readKind(x: unknown, path: string, errs: ReadError[]): DKind | null {
-  if (!(DKINDS as readonly unknown[]).includes(x)) {
-    err(errs, path, `dkind must be one of: ${DKINDS.join(", ")}`);
+  if (typeof x !== "string" || !/^[a-z][a-z0-9_]*$/.test(x)) {
+    err(errs, path, "dkind must be a snake_case name: an element kind of the value library, such as float");
     return null;
   }
-  return x as DKind;
+  return x;
 }
 
 function readDtype(x: unknown, path: string, errs: ReadError[]): string | null {
@@ -219,8 +220,10 @@ function readLimits(kind: ScalarKind, body: unknown, p: string, errs: ReadError[
     if (!good) {
       err(errs, joinPath(p, k), `${k} has the wrong type for ${kind}`);
       ok = false;
-    } else if (k === "finite") limits.finite = x as boolean;
-    else limits[k] = x as number;
+    } else if (k === "finite") {
+      // Omitted: false. `{f64: {finite: false}}` and `f64` are one sig.
+      if (x === true) limits.finite = true;
+    } else limits[k] = x as number;
   }
   for (const [lo, hi] of [
     ["min", "max"],
@@ -362,11 +365,8 @@ export function readRowContract(x: unknown, path: string, errs: ReadError[]): Ro
     if (x.undeclared === "allow" || x.undeclared === "deny") undeclared = x.undeclared;
     else err(errs, joinPath(path, "undeclared"), "undeclared is allow or deny");
   }
-  if (!("columns" in x)) {
-    err(errs, path, "columns is required ({columns: {}} is the empty row)");
-    return null;
-  }
-  const cols = x.columns === null ? {} : x.columns;
+  // Omitted: none. `{columns: {}}` and `{}` are both the empty closed row.
+  const cols = x.columns === undefined || x.columns === null ? {} : x.columns;
   if (!isMap(cols)) {
     err(errs, joinPath(path, "columns"), "columns is a map of name to column");
     return null;

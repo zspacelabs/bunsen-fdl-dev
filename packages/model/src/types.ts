@@ -27,7 +27,8 @@ export interface ReadError {
 // ── sigs ─────────────────────────────────────────────────────────────────────
 
 /** A tensor's element kind. */
-export type DKind = "float" | "int" | "uint" | "bool";
+/** An element kind of the value library (`float`, `int`, …): a snake_case name. */
+export type DKind = string;
 
 /** The row's own scalar kinds. */
 export type ScalarKind = "bool" | "i64" | "u64" | "f64" | "string" | "value_node";
