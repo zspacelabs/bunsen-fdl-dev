@@ -1,2 +1,32 @@
 # bunsen-fdl-dev
-draft dataflow extension to bunsen
+
+The draft development home of **fdl**, the Flow Description Language: typed
+rows, row processes, and flows of row processes, described by contracts that
+are checked before anything runs. It holds the fdl book (the specification),
+the Rust crates fdl is built on, and a TypeScript implementation with web apps
+for exploring the semantics.
+
+This is a draft: the semantics are still being settled, and crates here are
+drafted for eventual inclusion in [bunsen](https://github.com/zspacelabs/bunsen).
+
+## Layout
+
+| Path | What |
+| --- | --- |
+| `fdl-book/` | The fdl book: contracts, semantics, documents, and annotated examples. |
+| `crates/public/` | Library crates fdl is built on, such as `bunsen-dyn-values`. |
+| `crates/dev/` | Development crates, never published. |
+| `scratch/` | Working notes: what is in progress and why. |
+
+## Building
+
+```sh
+cargo test --workspace
+cargo clippy --workspace --all-targets --all-features
+cargo +nightly fmt --check
+```
+
+## License
+
+Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or
+[MIT license](LICENSE-MIT) at your option.

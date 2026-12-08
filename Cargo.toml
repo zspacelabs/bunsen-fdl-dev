@@ -1,0 +1,42 @@
+[workspace]
+resolver = "2"
+
+members = [
+    # Library crates, for eventual inclusion in bunsen.
+    "crates/public/*",
+    # Development crates: the book's snippets, and other tooling.
+    "crates/dev/*",
+]
+
+[workspace.package]
+authors = [
+    "Crutcher Dunnavant <crutcher@zspacelabs.ai>",
+]
+edition = "2024"
+rust-version = "1.95"
+version = "0.1.0"
+repository = "https://github.com/zspacelabs/bunsen-fdl-dev"
+license = "MIT OR Apache-2.0"
+
+[workspace.lints.rust]
+warnings = "deny"
+exported_private_dependencies = "allow"
+
+[workspace.lints.clippy]
+doc_markdown = "warn"
+double_must_use = "allow"
+redundant_field_names = "allow"
+
+[profile.dev]
+opt-level = 1
+overflow-checks = true
+debug-assertions = true
+
+[workspace.dependencies]
+bunsen = "0.46.0"
+
+bincode = { version = "2.0.1", default-features = false, features = ["serde", "std"] }
+ciborium = "0.2.2"
+erased-serde = "0.4.10"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.151"
