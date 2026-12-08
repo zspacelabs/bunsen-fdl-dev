@@ -13,6 +13,9 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # Debug info is most of what a dev build writes, and kache stores every
+  # miss a second time; line tables keep each frame's file and line. A
+  # change here changes every kache key: bump the `kache1-` prefixes with it.
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
 
 jobs:
@@ -29,15 +32,71 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # `rustc` is the toolchain's version, for the kache key below.
+      - id: toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy
+          echo "rustc=$(rustc +stable --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      # The caches, as in the `test` job, which explains them, under a kache
+      # key prefix of this job's own.
       - uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: v1-rust
+          cache-targets: false
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: kunobi-ninja/kache-action@ad7317540dcdd71c904f7a60a87b620a0c0e67ed  # v1
+        with:
+          version: 1.2.1
+          cache-key-prefix: kache1-clippy-rustc${{ steps.toolchain.outputs.rustc }}
+          cache-executables: false
+          pr-comment: false
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo clippy --workspace --all-targets --all-features
 
   test:
     name: Test
     runs-on: ubuntu-latest
+    # kache posts its cache report as one PR comment, updated in place.
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
+      # Checkout first: the cache keys hash files in the tree.
       - uses: actions/checkout@v4
+      # `rustc` is the toolchain's version, for the kache key below.
+      - id: toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          echo "rustc=$(rustc +stable --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      # Two caches, split by what they hold, as in bunsen's CI:
+      #
+      # - rust-cache keeps `~/.cargo` only (`cache-targets: false`): the
+      #   registry and downloaded crate sources.
+      # - kache (https://github.com/kunobi-ninja/kache), as RUSTC_WRAPPER,
+      #   keeps every compiled unit, dependencies included, in a store it
+      #   saves to the Actions cache. It skips binaries and test executables
+      #   (`cache-executables: false`): the workspace's own, which miss on
+      #   most changes, and are large.
+      #
+      # kache's store key holds its version and the Cargo.lock hash; its
+      # `cache-key-prefix` holds the job and rustc's version, so a new stable
+      # release starts a store of its own. The action skips itself, and the
+      # build runs uncached, if it cannot fetch kache.
+      #
+      # Only pushes to main save either cache; pull requests restore them, so
+      # open pull requests can't evict main's caches from the 10 GB budget.
       - uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: v1-rust
+          cache-targets: false
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: kunobi-ninja/kache-action@ad7317540dcdd71c904f7a60a87b620a0c0e67ed  # v1
+        with:
+          version: 1.2.1
+          cache-key-prefix: kache1-test-rustc${{ steps.toolchain.outputs.rustc }}
+          cache-executables: false
+          pr-comment: true
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo test --workspace --all-features
 
   doc:
@@ -47,7 +106,25 @@ jobs:
       RUSTDOCFLAGS: "-D warnings"
     steps:
       - uses: actions/checkout@v4
+      # `rustc` is the toolchain's version, for the kache key below.
+      - id: toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          echo "rustc=$(rustc +stable --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      # The caches, as in the `test` job, which explains them, under a kache
+      # key prefix of this job's own.
       - uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: v1-rust
+          cache-targets: false
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: kunobi-ninja/kache-action@ad7317540dcdd71c904f7a60a87b620a0c0e67ed  # v1
+        with:
+          version: 1.2.1
+          cache-key-prefix: kache1-doc-rustc${{ steps.toolchain.outputs.rustc }}
+          cache-executables: false
+          pr-comment: false
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo doc --no-deps --workspace
 
   book:
