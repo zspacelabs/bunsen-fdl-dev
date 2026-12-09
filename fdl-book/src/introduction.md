@@ -16,7 +16,7 @@ fdl is a draft: the semantics are still being settled, and anything here may cha
 | Run semantics | Drafted only, in [Unimplemented](unimplemented/run-semantics.md) ([#10](https://github.com/zspacelabs/bunsen-fdl-dev/issues/10)): what a run checks, its failure records, monitors, ports. |
 | The Rust implementation | Its foundation, `bunsen-dyn-values` (type-erased values with codecs and a registry), is in the repository. The fdl crate itself is yet to be written against this book; [Rust Implementation](rust/index.md) is its plan ([#14](https://github.com/zspacelabs/bunsen-fdl-dev/issues/14)). |
 | The TypeScript implementation | The `@fdl/*` packages: reading and writing, every judgement, transactions and flows, templates and signatures. |
-| Web demos | Not yet published ([#15](https://github.com/zspacelabs/bunsen-fdl-dev/issues/15)). |
+| Web demos | Published: the [fdl explorer](https://zspacelabs.ai/bunsen-fdl-dev/apps/explorer/), with views of rows, flows and templates ([Web Demos](web-demos.md), [#15](https://github.com/zspacelabs/bunsen-fdl-dev/issues/15)). |
 
 ## Rows
 
@@ -76,6 +76,7 @@ Reading the template resolves it into a plain document: every reference replaced
 
 | Part | What it answers |
 | --- | --- |
+| [Web Demos](web-demos.md) | The fdl explorer: a web app that checks rows, flows and templates as you edit them, opening on the examples of this book. |
 | [Unimplemented](unimplemented/index.md) | What the spec leaves out for now, by area, with drafts of decisions already taken. |
 | [Annotated Examples](examples/index.md) | Worked examples that exercise every rule, each checked by a test. |
 | [Contracts](contracts/index.md) | What a contract means: row, process, transaction and flow contracts, the judgements over them, and the [notation](contracts/notation.md): every formal symbol, with how to read it aloud. |

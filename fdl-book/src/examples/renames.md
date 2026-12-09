@@ -10,6 +10,8 @@ Exercises a transaction with no op, a Project that carries, and the value ids bo
 - ② A duplicate: `level0` gets `level`'s value, and its id. `level` stays.
 - ③ A Project with `carry`: `frame` is `image`, renamed, and every column it neither reads nor names is carried. `R₃ = {frame, run_seed, level, level0}`, which is the flow's `yields`.
 
+Open in the explorer: [Flows](https://zspacelabs.ai/bunsen-fdl-dev/apps/explorer/#/flows?example=b10-renames).
+
 `Σ₃`, the value each name holds at the end:
 
 | Name | Value id |

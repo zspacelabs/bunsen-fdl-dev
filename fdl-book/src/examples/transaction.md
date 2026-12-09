@@ -24,6 +24,8 @@ So `reads(T) = {image, gain}`, `writes(T) = {histogram}`, `updates(T) = {image}`
 {{#include ../../../crates/dev/fdl-book-snippets/snippets/examples/b3-result.yaml}}
 ```
 
+Open in the explorer: [Rows](https://zspacelabs.ai/bunsen-fdl-dev/apps/explorer/#/rows?example=b3-row-contract).
+
 **Filling the op.** A process P whose `accepts` is `op.accepts` plus an optional `mask`, and whose `yields` is `op.yields`, fits: `op.accepts ≤ P.accepts`, since `mask` is Maybe and `op.accepts` is closed. T\[P\] never hands P a `mask`: the op row holds only what `select` puts in it, `img` and `g`.
 
 **Project.** A stage that keeps two columns of `T(R)`, renaming one:

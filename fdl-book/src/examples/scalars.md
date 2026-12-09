@@ -11,6 +11,8 @@ Exercises the scalar kinds, `value_node`, `ext`, limits in satisfaction, and sig
 - ③ An external type: fdl judges its type name, never its contents.
 - ④ Free-form data: any tree of `ValueNode`s, the infinities included.
 
+Open in the explorer: [Rows](https://zspacelabs.ai/bunsen-fdl-dev/apps/explorer/#/rows?example=b8-scalars).
+
 Each other row is `row` with one change. `r ⊨ contract to d` at each depth:
 
 | Row | Change | Variant | Sig | Checks | Why |

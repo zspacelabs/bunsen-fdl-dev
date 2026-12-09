@@ -14,6 +14,8 @@ Exercises row fit, column fit and value-type fit ([RowContract](../contracts/row
 - `D ≤ C` holds. Both are open, C declares only `x`, and D's `x` fits it.
 - A tensor's sig fits only an equal one. An `x` of rank 2 would fit none of these, and a check on A's `x` would change nothing: checks play no part in fit. Scalar limits fit by inclusion ([Scalar Kinds and Limits](scalars.md)).
 
+Open in the explorer: [Rows](https://zspacelabs.ai/bunsen-fdl-dev/apps/explorer/#/rows?example=b2-contracts).
+
 Process fit turns the input side around. A process may accept more than the op gives it and yield more than the op passes on, but never less:
 
 - `P = {accepts: B, yields: A}` fits `op = {accepts: A, yields: B}`. `P ≤ op ⇔ op.accepts ≤ P.accepts and P.yields ≤ op.yields`, that is, `A ≤ B` and `A ≤ B`; both hold.

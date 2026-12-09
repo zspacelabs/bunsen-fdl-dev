@@ -18,6 +18,8 @@ A row that satisfies it at every depth:
 {{#include ../../../crates/dev/fdl-book-snippets/snippets/examples/b1-row.yaml}}
 ```
 
+Open in the explorer: [Rows](https://zspacelabs.ai/bunsen-fdl-dev/apps/explorer/#/rows?example=b1-contract).
+
 Each other row is r₁ with one change. `r ⊨ R to d` at each depth:
 
 | Row | Change from r₁ | Variant | Sig | Checks | Why |
