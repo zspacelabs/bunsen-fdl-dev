@@ -1,6 +1,6 @@
 /**
- * Templates: `template_to_doc` and `template_signature` on the plain
- * document form.
+ * Templates: `interface`, `template_to_doc` and `template_signature` on the
+ * plain document form.
  *
  * A template's `$definitions` are grouped by kind (`sig`, `type`, `column`,
  * `row`, `config`), one namespace of names per block, scoped to the subtree
@@ -60,6 +60,45 @@ function isRef(x: unknown): x is { $ref: string } {
 export function templateToDoc(doc: unknown, values: TemplateValues = {}, errs: ReadError[] = []): unknown {
   const root: Scope = { parent: null, defs: new Map(), isRoot: true };
   return expandFlow(doc, root, "", errs, values);
+}
+
+/** A public root definition: one entry of a template's interface. */
+export interface InterfaceEntry {
+  readonly name: string;
+  readonly kind: DefinitionKind;
+  readonly description: string | null;
+  /** Its bound, as written; undefined if it has none. */
+  readonly bound: unknown;
+  /** Its default, as written (it may hold references); undefined if it is unbound. */
+  readonly value: unknown;
+  /** Its path in the template: `$definitions.<kind>.<name>`. */
+  readonly path: string;
+}
+
+/**
+ * `interface(t)`: the template's public root definitions, each one's name,
+ * kind, description, bound and value, in the order they are written. Those
+ * with no value are `unbound(t)`: a caller must give each one a value.
+ * Malformed definitions are skipped; `templateToDoc` reports them.
+ */
+export function templateInterface(doc: unknown): InterfaceEntry[] {
+  const block = isMap(doc) && isMap(doc.$definitions) ? doc.$definitions : {};
+  const out: InterfaceEntry[] = [];
+  for (const [kind, defs] of Object.entries(block)) {
+    if (!isKind(kind) || !isMap(defs)) continue;
+    for (const [name, d] of Object.entries(defs)) {
+      if (!isMap(d) || d.public !== true) continue;
+      out.push({
+        name,
+        kind,
+        description: typeof d.description === "string" ? d.description : null,
+        bound: d.bound,
+        value: d.value,
+        path: `$definitions.${kind}.${name}`,
+      });
+    }
+  }
+  return out;
 }
 
 /** A deep copy of plain data (non-finite numbers kept). */

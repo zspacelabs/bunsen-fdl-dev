@@ -12,16 +12,21 @@ export interface FlowsViewProps {
   /** The example the route names. */
   readonly example: string | null;
   readonly onSelect: (id: string) => void;
+  /** A document handed over by another view, shown when the route names no example. */
+  readonly handoff?: string | null;
 }
 
 /** Flows: a flow document, folded from `accepts`, stage by stage. */
-export function FlowsView({ example, onSelect }: FlowsViewProps) {
+export function FlowsView({ example, onSelect, handoff = null }: FlowsViewProps) {
   const preset = flowPreset(example);
-  const [text, setText] = useState(() => exampleText(preset?.id ?? DEFAULT_ID));
+  const [text, setText] = useState(() =>
+    !preset && handoff !== null ? handoff : exampleText(preset?.id ?? DEFAULT_ID),
+  );
 
   useEffect(() => {
     if (preset) setText(exampleText(preset.id));
-  }, [preset]);
+    else if (handoff !== null) setText(handoff);
+  }, [preset, handoff]);
 
   const view = useMemo(() => flowView(checkFlowDocument(text)), [text]);
   const F = view.document.value;

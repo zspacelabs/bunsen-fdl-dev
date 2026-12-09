@@ -334,3 +334,14 @@ ul.actions {
   margin: 0.25rem 0 0.5rem;
   padding-left: 1.25rem;
 }
+
+label.check {
+  display: block;
+  margin: 0.25rem 0;
+}
+
+h3 button {
+  margin-left: 0.5rem;
+  font-size: 0.9rem;
+  font-weight: normal;
+}

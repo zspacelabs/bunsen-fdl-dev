@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ReadError } from "@fdl/model";
-import { type TemplateValues, templateSignature, templateToDoc } from "@fdl/templates";
+import { type TemplateValues, templateInterface, templateSignature, templateToDoc } from "@fdl/templates";
 import { parseYaml } from "@fdl/yaml";
 import { describe, expect, test } from "vitest";
 
@@ -88,6 +88,51 @@ describe("template_to_doc", () => {
     const nested = structuredClone(t);
     nested.stages[1].$definitions.sig.mask.public = true;
     expect(run({}, nested)).toContain("stages[1].$definitions.sig.mask.public");
+  });
+});
+
+describe("interface", () => {
+  test("the public root definitions, with their kind, description, bound and value", () => {
+    expect(templateInterface(example("b5-template"))).toEqual([
+      {
+        name: "smoothing",
+        kind: "config",
+        description: "Gaussian blur settings for the smooth stage.",
+        bound: undefined,
+        value: { sigma: 1.5 },
+        path: "$definitions.config.smoothing",
+      },
+    ]);
+    expect(templateInterface(example("b12-template")).map((e) => [e.kind, e.name])).toEqual([
+      ["sig", "image"],
+      ["sig", "mask"],
+    ]);
+    // A default may refer to another definition; it is listed as written.
+    expect(templateInterface(example("sig-flow-template"))[0]?.value).toEqual({ $ref: "scoring_default" });
+  });
+
+  test("an unbound definition has no value; nested and private definitions aren't listed", () => {
+    const t = parseYaml(`
+$definitions:
+  sig:
+    feature: {public: true, description: "The sig of the features."}
+    gain: {public: true, bound: {f64: {min: 0}}, value: {f64: {min: 1}}}
+    hidden: {value: f64}
+stages:
+  - $definitions: {sig: {local: {value: f64}}}
+`);
+    const i = templateInterface(t);
+    expect(i.map((e) => e.name)).toEqual(["feature", "gain"]);
+    expect(i[0]?.value).toBeUndefined();
+    expect(i[1]?.bound).toEqual({ f64: { min: 0 } });
+    expect(templateInterface("not a template")).toEqual([]);
+  });
+
+  test("a signature has the template's interface", () => {
+    for (const id of ["b5-template", "sig-flow-template", "b12-template"]) {
+      const t = example(id);
+      expect(templateInterface(templateSignature(t))).toEqual(templateInterface(t));
+    }
   });
 });
 
