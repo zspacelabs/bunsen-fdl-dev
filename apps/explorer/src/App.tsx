@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { parseHash, type Route, routeHash, type View } from "./logic/route";
-import { ComingSoon } from "./views/ComingSoon";
 import { FlowsView } from "./views/FlowsView";
 import { RowsView } from "./views/RowsView";
+import { TemplatesView } from "./views/TemplatesView";
 
 const REPO = "https://github.com/zspacelabs/bunsen-fdl-dev";
 
@@ -29,6 +29,12 @@ function useRoute(): [Route, (r: Route) => void] {
 /** The explorer: a header, the views' navigation, and the current view. */
 export function App() {
   const [route, go] = useRoute();
+  // A document another view hands to the Flows view.
+  const [handoff, setHandoff] = useState<string | null>(null);
+  const openFlow = (text: string) => {
+    setHandoff(text);
+    go({ view: "flows", example: null });
+  };
   const select = (view: View) => (id: string) => go({ view, example: id });
   return (
     <>
@@ -53,8 +59,10 @@ export function App() {
       <main>
         <ErrorBoundary resetKey={routeHash(route)}>
           {route.view === "rows" && <RowsView example={route.example} onSelect={select("rows")} />}
-          {route.view === "flows" && <FlowsView example={route.example} onSelect={select("flows")} />}
-          {route.view === "templates" && <ComingSoon name="Templates" />}
+          {route.view === "flows" && <FlowsView example={route.example} onSelect={select("flows")} handoff={handoff} />}
+          {route.view === "templates" && (
+            <TemplatesView example={route.example} onSelect={select("templates")} onOpenFlow={openFlow} />
+          )}
         </ErrorBoundary>
       </main>
     </>

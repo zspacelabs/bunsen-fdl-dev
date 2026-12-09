@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "vitest";
 import { App } from "../src/App";
 
@@ -24,12 +24,6 @@ describe("the app", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Satisfaction" }));
     expect(screen.getByRole("heading", { name: "Row contract" })).toBeTruthy();
   });
-
-  test("the other views", () => {
-    window.location.hash = "#/templates";
-    render(<App />);
-    expect(screen.getByText("Coming soon.")).toBeTruthy();
-  });
 });
 
 describe("the Flows view", () => {
@@ -38,5 +32,22 @@ describe("the Flows view", () => {
     render(<App />);
     expect(screen.getByText("well formed")).toBeTruthy();
     expect(screen.getByRole("heading", { name: /Stage 1: smooth/ })).toBeTruthy();
+  });
+});
+
+describe("the Templates view", () => {
+  test("a template's interface, resolved document and signature; the document opens in the Flows view", async () => {
+    window.location.hash = "#/templates?example=b5-template";
+    render(<App />);
+    expect(screen.getByRole("heading", { name: /smoothing/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Signature" })).toBeTruthy();
+    expect(screen.getByText("resolved")).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Open in the Flows view" }));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(window.location.hash).toBe("#/flows");
+    expect(screen.getByRole("heading", { name: /Stage 1: smooth/ })).toBeTruthy();
+    expect(screen.getByText("well formed")).toBeTruthy();
   });
 });
