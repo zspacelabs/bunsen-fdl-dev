@@ -1,0 +1,71 @@
+/**
+ * Value ids (`Σᵢ`, `read_ids`): which value each leaf path holds after each
+ * stage of a flow, named by where it was born, and the values each stage
+ * reads. The fdl book's Semantics › Value IDs and Liveness.
+ */
+import { fold } from "./flow.js";
+import { contains, leaves, overlap } from "./paths.js";
+import type { RowContract, Transaction } from "./types.js";
+
+/** One value, named by where it was born: at the entry, or by stage i (from 1), and the name it was born under. */
+export interface ValueId {
+  readonly birth: "entry" | number;
+  readonly name: string;
+}
+
+/** The value ids of a fold. */
+export interface ValueIds {
+  /** `Σᵢ`: leaf path → value id, `Σ₀` for the entry, then one per stage that applied. */
+  readonly sigma: readonly ReadonlyMap<string, ValueId>[];
+  /** `read_ids(i)` for each stage that applied, in order: the ids of the leaves under its reads. */
+  readonly readIds: readonly (readonly ValueId[])[];
+}
+
+/** `entry/image`, `2/mask`: a value id as the book writes it in tables. */
+export function valueIdText(id: ValueId): string {
+  return `${id.birth}/${id.name}`;
+}
+
+/**
+ * The value ids of `stages` folded from `R`, up to the first stage refused.
+ *
+ * - An open transaction with an op gives every leaf under its writes and
+ *   updates a new id, born at that stage; without an op (the identity) each
+ *   written leaf keeps the id of the leaf it selected.
+ * - A project moves each leaf with its id; with carry, the leaves it neither
+ *   reads nor names keep theirs.
+ * - A leaf under a drop or an update loses its id.
+ */
+export function valueIds(stages: readonly Transaction[], R: RowContract): ValueIds {
+  const { states } = fold(stages, R);
+  const sigma: Map<string, ValueId>[] = [new Map(leaves(R).map((p) => [p, { birth: "entry", name: p }]))];
+  const readIds: ValueId[][] = [];
+  for (let i = 1; i < states.length; i++) {
+    const T = stages[i - 1] as Transaction;
+    const prev = sigma[i - 1] as Map<string, ValueId>;
+    // o.q ↦ prev(k.q), for each leaf k.q of prev under k.
+    const moved = (next: Map<string, ValueId>, o: string, k: string) => {
+      for (const [p, id] of prev) if (contains(k, p)) next.set(o + p.slice(k.length), id);
+    };
+    let next: Map<string, ValueId>;
+    if (T.form === "project") {
+      next = new Map();
+      for (const [o, k] of T.project) moved(next, o, k);
+      const named = [...T.project.values(), ...T.project.keys()];
+      if (T.carry) for (const [p, id] of prev) if (!named.some((q) => overlap(p, q))) next.set(p, id);
+      readIds.push([]);
+    } else {
+      const gone = [...T.drop, ...T.update.keys()];
+      next = new Map([...prev].filter(([p]) => !gone.some((g) => contains(g, p))));
+      for (const [o, h] of [...T.write, ...T.update]) {
+        const k = T.select.get(h);
+        if (T.op === null && k !== undefined) moved(next, o, k);
+        else for (const p of leaves(states[i] as RowContract, o)) next.set(p, { birth: i, name: p });
+      }
+      const reads = [...T.select.values()];
+      readIds.push([...prev].filter(([p]) => reads.some((o) => contains(o, p))).map(([, id]) => id));
+    }
+    sigma.push(next);
+  }
+  return { sigma, readIds };
+}

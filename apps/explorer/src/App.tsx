@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { parseHash, type Route, routeHash, type View } from "./logic/route";
 import { ComingSoon } from "./views/ComingSoon";
+import { FlowsView } from "./views/FlowsView";
 import { RowsView } from "./views/RowsView";
 
 const REPO = "https://github.com/zspacelabs/bunsen-fdl-dev";
@@ -52,7 +53,7 @@ export function App() {
       <main>
         <ErrorBoundary resetKey={routeHash(route)}>
           {route.view === "rows" && <RowsView example={route.example} onSelect={select("rows")} />}
-          {route.view === "flows" && <ComingSoon name="Flows" />}
+          {route.view === "flows" && <FlowsView example={route.example} onSelect={select("flows")} />}
           {route.view === "templates" && <ComingSoon name="Templates" />}
         </ErrorBoundary>
       </main>

@@ -10,6 +10,7 @@ export * from "./flow.js";
 export * from "./lattice.js";
 export * from "./paths.js";
 export * from "./read.js";
+export * from "./runs.js";
 export * from "./satisfy.js";
 export * from "./text.js";
 export * from "./transaction.js";
