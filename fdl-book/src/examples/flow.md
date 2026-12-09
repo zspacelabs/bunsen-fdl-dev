@@ -25,6 +25,8 @@ The implementation, as written, is a template ([Templates](../documents/template
 - ⓔ A `config` reference.
 - ⓕ A definition local to this stage, and so private. `mask` is in scope only here, so the flow's `yields` writes its sig in place.
 
+Open in the explorer: [Templates](https://zspacelabs.ai/bunsen-fdl-dev/apps/explorer/#/templates?example=b5-template).
+
 `template_to_doc` with no values set gives the document below: every reference replaced by what it names, `smoothing` by its default, and the definitions gone.
 
 ```yaml
@@ -36,6 +38,8 @@ The implementation, as written, is a template ([Templates](../documents/template
 - ③ `F.yields`, also closed. `level` is not in it: it is a parameter. The implicit final select releases it at the exit, so no stage drops it: a last stage that only drops what `yields` leaves out does nothing the exit doesn't.
 - ④ Stage 1 is bound: `gaussian_blur`, with its config. It updates `image`, so `image` holds a new value from here on ([Value IDs, Liveness and Releasing](value-ids.md)).
 - ⑤ Stage 2 is unbound: its op has no `process`. The flow checks, folds and is well formed; a run refuses until the op is bound.
+
+Open in the explorer: [Flows](https://zspacelabs.ai/bunsen-fdl-dev/apps/explorer/#/flows?example=b5-flow).
 
 The fold, `Rᵢ = Tᵢ(Rᵢ₋₁)`:
 

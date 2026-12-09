@@ -2,6 +2,7 @@
 
 [Introduction](introduction.md)
 
+- [Web Demos](web-demos.md)
 - [Unimplemented](unimplemented/index.md)
   - [Run Semantics](unimplemented/run-semantics.md)
   - [Rows and Transactions](unimplemented/rows-and-transactions.md)

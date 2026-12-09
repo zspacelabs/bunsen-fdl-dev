@@ -10,6 +10,8 @@ Exercises a list of records: its contract, satisfaction and fit, and the exact t
 - ② A contract that asks only for each element's `label`, and admits more.
 - ③ The second record has a column the first doesn't.
 
+Open in the explorer: [Rows](https://zspacelabs.ai/bunsen-fdl-dev/apps/explorer/#/rows?example=b11-lists).
+
 `row ⊨ contract`:
 
 - It fails at every depth: the second record holds `note`, and the element row is closed. Structure is checked inside a list as anywhere.

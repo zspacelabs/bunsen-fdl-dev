@@ -9,6 +9,8 @@ Exercises column meet, row restriction, and row descriptions with their exact co
 - ① Four needs of one column, as several readers might have.
 - ② A row holding more than `contract` declares.
 
+Open in the explorer: [Rows](https://zspacelabs.ai/bunsen-fdl-dev/apps/explorer/#/rows?example=b9-meet).
+
 **Meet.**
 
 - `a ∧ b` is `{type: {sig: {f64: {min: 0, max: 4}}, checks: [{check: finite}]}}`: required, because `b` is; the ranges intersect; `a`'s check is kept. It fits both `a` and `b`.

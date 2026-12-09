@@ -13,6 +13,8 @@ As written, it is a template ([Templates](../documents/templates.md)):
 - ⓒ A `row` reference stands where a row contract goes: here a namespace's contract.
 - ⓓ The same row, as the op's view of the namespace it selects whole.
 
+Open in the explorer: [Templates](https://zspacelabs.ai/bunsen-fdl-dev/apps/explorer/#/templates?example=b12-template).
+
 `template_to_doc` gives:
 
 ```yaml
@@ -23,6 +25,8 @@ As written, it is a template ([Templates](../documents/templates.md)):
 - ② A Maybe namespace whose only column is Maybe: it may be absent, or present and empty.
 - ③ Reaches inside `bundle`: updates `bundle.image` and leaves `bundle.mask` alone. Only `bundle.image` gets a new value id.
 - ④ Selects `bundle` whole, as a namespace in the op's row, which reads both its leaves. Then it writes a new leaf into `bundle`, which is Always and closed.
+
+Open in the explorer: [Flows](https://zspacelabs.ai/bunsen-fdl-dev/apps/explorer/#/flows?example=b12-flow).
 
 `Σ₂`, the value each leaf holds at the end:
 
