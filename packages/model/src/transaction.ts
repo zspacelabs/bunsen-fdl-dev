@@ -4,7 +4,17 @@
  * the case, a message, and a fix.
  */
 import { typeFits } from "./lattice.js";
-import { columnAt, contains, leaves, overlap, parentOf, paths, readColumnAt, withColumn } from "./paths.js";
+import {
+  columnAt,
+  contains,
+  leaves,
+  overlap,
+  parentOf,
+  paths,
+  readColumnAt,
+  weakNamespace,
+  withColumn,
+} from "./paths.js";
 import { emptyRow } from "./read.js";
 import type {
   ApplyResult,
@@ -184,6 +194,21 @@ function applyProject(T: ProjectTransaction, R: RowContract, records: RefusalRec
   let result: RowContract = T.carry ? R : emptyRow();
   if (T.carry) {
     for (const p of [...cod, ...dom]) result = withColumn(result, p, null);
+    // An out path written into a carried namespace needs it present: a
+    // namespace is created only by writing it whole.
+    for (const o of dom) {
+      const weak = weakNamespace(result, o);
+      if (weak) {
+        records.push(
+          rec(
+            o,
+            "parent_weak",
+            `project ${o} ← ${K.get(o)} into ${weak}, which may be absent: a namespace is created only by writing it whole`,
+            `make ${weak} Always, or project ${weak} whole`,
+          ),
+        );
+      }
+    }
   }
   result = { undeclared: "deny", columns: result.columns };
   for (const [o, k] of K) {
@@ -301,8 +326,21 @@ export function apply(T: Transaction, R: RowContract): ApplyResult {
     } else parentOpen(o, "write");
   }
   for (const o of T.update.keys()) {
-    if (!columnAt(R, o)) records.push(rec(o, "update_undeclared", `update ${o}, which isn't declared`, "use write"));
-    else parentOpen(o, "update");
+    if (!columnAt(R, o)) {
+      records.push(rec(o, "update_undeclared", `update ${o}, which isn't declared`, "use write"));
+      continue;
+    }
+    const weak = weakNamespace(R, o);
+    if (weak) {
+      records.push(
+        rec(
+          o,
+          "parent_weak",
+          `update ${o} inside ${weak}, which may be absent: a namespace is created only by writing it whole`,
+          `make ${weak} Always, or update ${weak} whole`,
+        ),
+      );
+    } else parentOpen(o, "update");
   }
 
   // R′ = (R − drop − dom(update)) ⊎ write ⊎ update, by path. An update

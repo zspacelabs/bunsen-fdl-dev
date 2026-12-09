@@ -43,10 +43,10 @@ For each path c that Tₙ₊₁ writes, updates or drops, judged against Rₙ's 
 |--------------------|-------------------------|---------|
 | `WriteNew`         | write; not declared     | fine    |
 | `WriteDeclared`    | write; declared         | refused |
-| `UpdateDeclared`   | update; Always or Maybe | fine    |
+| `UpdateDeclared`   | update; Always or Maybe, every namespace above c Always | fine    |
 | `UpdateUndeclared` | update; not declared    | refused |
 | `DropUndeclared`   | drop; not declared      | refused |
-| `ParentWeak`       | write; a namespace above c Maybe at any level, or not declared | refused |
+| `ParentWeak`       | write or update, or a carried Project's out path; a namespace above c Maybe at any level, or (write) not declared | refused |
 | `ParentOpen`       | write, update or drop; c's namespace open | refused |
 
 Tₙ₊₁ is also refused if it is not well formed (`OpMismatch`, `TargetConflict`), or if an op row is open (`OpenRow`).
@@ -192,7 +192,7 @@ Blocked = {
   - `WriteDeclared`: A write onto a declared column.
   - `UpdateUndeclared`: An update of an undeclared column.
   - `DropUndeclared`: A drop of an undeclared column.
-  - `ParentWeak`: A write into a namespace that may be absent, or isn't declared: a namespace is created only by writing it whole.
+  - `ParentWeak`: An edit that would create a namespace in part: a write into a namespace that may be absent or isn't declared, an update inside a namespace that may be absent, or an out path of a Project with carry written into a carried namespace that may be absent. On a row without that namespace, the edit would leave it holding only what was written, short of its contract. A namespace is created only by writing it whole.
   - `ParentOpen`: An edit inside an open namespace, which may already hold the name undeclared.
   - `OpMismatch`: Not well formed: select or its targets disagree with the op.
   - `TargetConflict`: Not well formed: two paths of write, update and drop overlap (the same path, or one inside the other).
@@ -223,7 +223,7 @@ Blocked = {
 | `WriteDeclared` | stage n+1 writes c, which is declared | use update |
 | `UpdateUndeclared` | stage n+1 updates c, which isn't declared | use write |
 | `DropUndeclared` | stage n+1 drops c, which isn't declared | remove the drop |
-| `ParentWeak` | stage n+1 writes c into a namespace that may be absent | make the namespace Always, or write it whole |
+| `ParentWeak` | stage n+1 writes, updates or projects c into a namespace that may be absent | make the namespace Always, or write, update or project it whole |
 | `ParentOpen` | stage n+1 edits c inside an open namespace | close the namespace |
 | `OpMismatch` | select or a target of Tₙ₊₁ disagrees with its op | per the mismatch |
 | `TargetConflict` | Tₙ₊₁'s edits name c and a path overlapping it (c itself, or inside it), in two of write, update and drop; `column` is the containing path | keep one, or edit inside c without editing c |

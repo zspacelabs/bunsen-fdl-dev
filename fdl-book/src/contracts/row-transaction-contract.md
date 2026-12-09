@@ -56,11 +56,11 @@ RowTransactionOp = {
     - `select`: Into the op: op name ← outer path. A path to a namespace selects it whole, as a namespace in the op's row. One outer name may feed several op names: values are immutable, so the op sees the same value under each.
     - `drop`: Outer paths that leave the row: a leaf, or a namespace with everything in it.
     - `write`: Out of the op, to an undeclared path: outer path ← op name. Its parent must be present: a namespace is created only by writing it whole.
-    - `update`: Out of the op, to a declared path: outer path ← op name.
+    - `update`: Out of the op, to a declared path: outer path ← op name. Every namespace above it must be Always: on a row where a Maybe namespace is absent, the update would create it holding only the updated column, and the new value is always bound.
     - `op`: The op: its contract, and the process that fills it. Absent: the identity on what `select` builds (below).
   - `Project`: Renames and keeps: out path ← outer path.
     - `keys`: What it keeps, under which paths: out path ← outer path. A nested out path creates the namespaces above it that don't exist, each Always and closed.
-    - `carry`: Whether every column it neither reads nor names is carried too, unchanged. Without it, Project keeps only what it names.
+    - `carry`: Whether every column it neither reads nor names is carried too, unchanged. Without it, Project keeps only what it names. With it, an out path written into a carried namespace needs that namespace Always, as a `write` does.
 - `RowTransactionOp`: An op: the contract the wrapped process must fit, and the process that fills it, by name. A process library binds the name, and builds the process from the config.
   - `process`: The bound process. Absent: unbound.
   - `config`: The process's parameters. Only with a process.
@@ -109,11 +109,12 @@ Open T applies at R   ⇔   T wf,  and
   • o ∈ drop            ⇒  o ∈ paths(R),  and  closed(parent(o))
   • o ∈ dom(write)      ⇒  o ∉ paths(R),  closed(parent(o)),  and parent(o) is R or a namespace declared Always, at every level
                                                      judged before T's drops
-  • o ∈ dom(update)     ⇒  o ∈ paths(R),  and  closed(parent(o))
+  • o ∈ dom(update)     ⇒  o ∈ paths(R),  closed(parent(o)),  and every namespace above o is declared Always
 
 Project(K) applies at R   ⇔   cod(K) ⊆ paths(R),  and no two out paths overlap,
                               and, with carry,  for every out path o:  every path of R overlapping o is under cod(K),
-                                                or is a namespace containing o (o is written into it)
+                                                or is a namespace containing o (o is written into it),
+                                                and every namespace of R containing o and not under cod(K) is declared Always
                               (carried: the paths of R that overlap no path in cod(K) ∪ dom(K))
 ```
 

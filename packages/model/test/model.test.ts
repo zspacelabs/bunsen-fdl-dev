@@ -545,6 +545,42 @@ describe("paths", () => {
     expect(cases(apply(tx("{project: {seed.z: b.x}, carry: true}"), R))).toEqual(["target_conflict:seed.z"]);
   });
 
+  test("an edit inside a namespace that may be absent is parent_weak", () => {
+    // n may be absent: an edit inside it could leave n = {x}, without y.
+    const R = rc(`
+columns:
+  a: {type: {sig: f64}}
+  n:
+    occurs: maybe
+    type:
+      row:
+        columns:
+          x: {type: {sig: f64}}
+          y: {type: {sig: f64}}
+          m: {type: {row: {columns: {k: {type: {sig: f64}}}}}}
+  s:
+    type:
+      row:
+        columns:
+          w: {occurs: maybe, type: {sig: f64}}
+          t: {occurs: maybe, type: {row: {columns: {k: {type: {sig: f64}}}}}}
+`);
+    const f64 = "{accepts: {columns: {v: {type: {sig: f64}}}}, yields: {columns: {v: {type: {sig: f64}}}}}";
+    expect(cases(apply(tx(`{select: {v: a}, update: {n.x: v}, op: ${f64}}`), R))).toEqual(["parent_weak:n.x"]);
+    expect(cases(apply(tx(`{select: {v: a}, update: {n.m.k: v}, op: ${f64}}`), R))).toEqual(["parent_weak:n.m.k"]);
+    expect(cases(apply(tx(`{select: {v: a}, update: {s.t.k: v}, op: ${f64}}`), R))).toEqual(["parent_weak:s.t.k"]);
+    expect(cases(apply(tx("{project: {n.z: a}, carry: true}"), R))).toEqual(["parent_weak:n.z"]);
+    expect(cases(apply(tx("{project: {n.m.z: a}, carry: true}"), R))).toEqual(["parent_weak:n.m.z"]);
+    // Still fine: n updated whole, a Maybe leaf under an Always namespace, and
+    // a project whose namespace is built fresh (without carry) or moved away.
+    const whole =
+      "{accepts: {columns: {v: {occurs: maybe, type: {sig: f64}}}}, yields: {columns: {v: {type: {sig: f64}}}}}";
+    expect(cases(apply(tx(`{select: {v: s.w}, update: {s.w: v}, op: ${whole}}`), R))).toEqual([]);
+    expect(cases(apply(tx("{select: {v: n}, update: {n: v}}"), R))).toEqual([]);
+    expect(cases(apply(tx("{project: {n.z: a}}"), R))).toEqual([]);
+    expect(cases(apply(tx("{project: {o: n, n.z: a}, carry: true}"), R))).toEqual([]);
+  });
+
   test("a column name is a Name; op names are Names, outer paths are paths", () => {
     expect(errorPaths(readRowContract, "{columns: {a.b: {type: {sig: f64}}}}")).toEqual(["columns.a.b"]);
     expect(errorPaths(readRow, "{a.b: f64}")).toEqual(["a.b"]);
