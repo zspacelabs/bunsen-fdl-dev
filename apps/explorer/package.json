@@ -1,0 +1,35 @@
+{
+  "name": "@fdl/explorer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The fdl explorer: a single-page app that reads fdl documents and shows what the model makes of them.",
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter @fdl/schema generate && vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@codemirror/lang-yaml": "6.1.3",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.2",
+    "@fdl/model": "workspace:*",
+    "@fdl/schema": "workspace:*",
+    "@fdl/templates": "workspace:*",
+    "@fdl/yaml": "workspace:*",
+    "@lezer/highlight": "1.2.5",
+    "codemirror": "6.0.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "jsdom": "31.0.1",
+    "vite": "8.4.1"
+  }
+}

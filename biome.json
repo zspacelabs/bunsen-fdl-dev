@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["packages/**", "*.json", "*.mts"]
+    "includes": ["packages/**", "apps/**", "*.json", "*.mts"]
   },
   "formatter": {
     "enabled": true,
