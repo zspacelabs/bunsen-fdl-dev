@@ -10,8 +10,6 @@ import {
   exitFits,
   fits,
   fold,
-  leaves,
-  overlap,
   processFits as processFitsWhy,
   type RefusalRecord,
   type Row,
@@ -23,6 +21,8 @@ import {
   satisfies,
   type Transaction,
   type Verdicts,
+  valueIds as valueIdsOf,
+  valueIdText,
   verdicts as verdictsOf,
   wellFormed,
 } from "@fdl/model";
@@ -68,44 +68,15 @@ function at(states: readonly RowContract[], i: number): RowContract {
 }
 
 /**
- * The value ids of a flow's row states: Σᵢ, one entry per leaf path, each id
- * written birth/path, birth `entry` or the stage number; and the ids each
- * stage reads.
+ * The value ids of a flow's row states, each id written birth/path, and the
+ * ids each stage reads.
  */
 function valueIds(F: { stages: readonly Transaction[]; accepts: RowContract }) {
-  const states = fold(F.stages, F.accepts).states;
-  const under = (p: string, q: string) => q === p || q.startsWith(`${p}.`);
-  const sigma: Map<string, string>[] = [new Map(leaves(F.accepts).map((p) => [p, `entry/${p}`]))];
-  const readIds: string[][] = [];
-  F.stages.forEach((T, n) => {
-    const i = n + 1;
-    const prev = sigma[sigma.length - 1] as Map<string, string>;
-    // o.q ↦ prev(k.q), for each leaf k.q of prev under k
-    const moved = (next: Map<string, string>, o: string, k: string) => {
-      for (const [p, id] of prev) if (under(k, p)) next.set(o + p.slice(k.length), id);
-    };
-    let next: Map<string, string>;
-    if (T.form === "project") {
-      next = new Map();
-      for (const [o, k] of T.project) moved(next, o, k);
-      // carry: every leaf that overlaps no path the project reads or names keeps its id
-      const named = [...T.project.values(), ...T.project.keys()];
-      if (T.carry) for (const [p, id] of prev) if (!named.some((q) => overlap(p, q))) next.set(p, id);
-      readIds.push([]);
-    } else {
-      const gone = [...T.drop, ...T.update.keys()];
-      next = new Map([...prev].filter(([p]) => !gone.some((g) => under(g, p))));
-      for (const [o, h] of [...T.write, ...T.update]) {
-        // through an absent op (the identity), each leaf keeps the selected leaf's id
-        if (T.op === null) moved(next, o, T.select.get(h) as string);
-        else for (const p of leaves(at(states, i), o)) next.set(p, `${i}/${p}`);
-      }
-      const reads = [...T.select.values()];
-      readIds.push([...prev].filter(([p]) => reads.some((o) => under(o, p))).map(([, id]) => id));
-    }
-    sigma.push(next);
-  });
-  return { sigma, readIds };
+  const ids = valueIdsOf(F.stages, F.accepts);
+  return {
+    sigma: ids.sigma.map((m) => new Map([...m].map(([p, id]) => [p, valueIdText(id)]))),
+    readIds: ids.readIds.map((xs) => xs.map(valueIdText)),
+  };
 }
 
 const table = (m: Map<string, string> | undefined) => Object.fromEntries([...(m ?? [])].sort());
