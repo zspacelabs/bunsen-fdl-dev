@@ -26,8 +26,17 @@ describe("the app", () => {
   });
 
   test("the other views", () => {
-    window.location.hash = "#/flows";
+    window.location.hash = "#/templates";
     render(<App />);
     expect(screen.getByText("Coming soon.")).toBeTruthy();
+  });
+});
+
+describe("the Flows view", () => {
+  test("an example flow, folded", () => {
+    window.location.hash = "#/flows?example=b5-flow";
+    render(<App />);
+    expect(screen.getByText("well formed")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /Stage 1: smooth/ })).toBeTruthy();
   });
 });
