@@ -52,6 +52,24 @@ export function parentOf(R: RowContract, p: string): Parent | null {
   return { row, always };
 }
 
+/**
+ * The first namespace above p, outermost first, that R declares Maybe: one
+ * that may be absent, so an edit at p could leave it holding only that edit.
+ * Only the declared prefix of p is walked. Null when every declared
+ * namespace above p is Always.
+ */
+export function weakNamespace(R: RowContract, p: string): string | null {
+  const s = p.split(".");
+  let row = R;
+  for (let i = 0; i < s.length - 1; i++) {
+    const c = row.columns.get(s[i] as string);
+    if (c?.type.kind !== "row") return null;
+    if (c.occurs !== "always") return s.slice(0, i + 1).join(".");
+    row = c.type.row;
+  }
+  return null;
+}
+
 /** `R(p)` as read: Maybe if any namespace above it is Maybe, since that namespace may be absent. */
 export function readColumnAt(R: RowContract, p: string): Column | undefined {
   const c = columnAt(R, p);
