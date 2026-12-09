@@ -5,6 +5,7 @@
 import { isScalarKind, scalarSig } from "./read.js";
 import { lenText, limitsOf, sigText } from "./text.js";
 import type {
+  AxisSize,
   CheckRef,
   Column,
   FitProblem,
@@ -15,6 +16,7 @@ import type {
   RowProcessContract,
   ScalarSig,
   Sig,
+  TensorSig,
   Value,
   ValueType,
 } from "./types.js";
@@ -22,9 +24,45 @@ import { valueNodeKey } from "./values.js";
 
 // ── fit ──────────────────────────────────────────────────────────────────────
 
+/** `a₁ ≤ a₂`: the consumer's axis is `_`, or both are the same size. */
+export function axisFits(a: AxisSize, b: AxisSize): boolean {
+  return b === "_" || a === b;
+}
+
+/** `a₁ ∧ a₂`: `_` gives way to a size; two sizes meet only when equal. */
+export function axisMeet(a: AxisSize, b: AxisSize): AxisSize | null {
+  if (a === "_") return b;
+  if (b === "_" || a === b) return a;
+  return null;
+}
+
+/** `a₁ ∨ a₂`: the size when both are the same, else `_`. */
+export function axisJoin(a: AxisSize, b: AxisSize): AxisSize {
+  return a === b ? a : "_";
+}
+
 /**
- * Sig fit: kind, ext type name, and tensor metadata are exact; a scalar's
- * limits fit by inclusion (the provider's within the consumer's).
+ * The first axis at which tensor sig `a` doesn't fit `b` (dkind, dtype and
+ * rank equal), as text for a message, or null if every axis fits.
+ */
+export function axisMisfit(a: TensorSig, b: TensorSig): string | null {
+  for (let i = 0; i < a.shape.length; i++) {
+    const x = a.shape[i] as AxisSize;
+    const y = b.shape[i] as AxisSize;
+    if (!axisFits(x, y)) return `axis ${i} is ${x === "_" ? "any size" : x}, where ${y} is wanted`;
+  }
+  return null;
+}
+
+/** dkind, dtype and rank: the exact part of a tensor sig. */
+function tensorKindsEqual(a: TensorSig, b: TensorSig): boolean {
+  return a.dkind === b.dkind && a.dtype === b.dtype && a.shape.length === b.shape.length;
+}
+
+/**
+ * Sig fit: kind, ext type name, and a tensor's dkind, dtype and rank are
+ * exact; a tensor's axis sizes and a scalar's limits fit by inclusion (the
+ * provider's within the consumer's).
  */
 export function sigFits(a: Sig, b: Sig): boolean {
   if (a.variant !== b.variant) return false;
@@ -32,7 +70,7 @@ export function sigFits(a: Sig, b: Sig): boolean {
   if (a.variant === "ext") return a.type_name === (b as typeof a).type_name;
   if (a.variant === "tensor" || a.variant === "tensor_data") {
     const t = b as typeof a;
-    return a.dkind === t.dkind && a.dtype === t.dtype && a.rank === t.rank;
+    return tensorKindsEqual(a, t) && a.shape.every((x, i) => axisFits(x, t.shape[i] as AxisSize));
   }
   const x = limitsOf(a as ScalarSig);
   const y = limitsOf(b as ScalarSig);
@@ -115,9 +153,19 @@ export function typeFits(
   }
   if (t1.kind === "leaf" && t2.kind === "leaf") {
     if (!sigFits(t1.sig, t2.sig)) {
+      const a = t1.sig;
+      const b = t2.sig;
+      const axis =
+        (a.variant === "tensor" || a.variant === "tensor_data") &&
+        a.variant === b.variant &&
+        tensorKindsEqual(a, b as TensorSig)
+          ? axisMisfit(a, b as TensorSig)
+          : null;
       out.push({
         path: p,
-        message: `sig ${sigText(t1.sig)} doesn't fit ${sigText(t2.sig)} (kinds and metadata are exact; limits fit by inclusion)`,
+        message: axis
+          ? `sig ${sigText(a)} doesn't fit ${sigText(b)}: ${axis}`
+          : `sig ${sigText(a)} doesn't fit ${sigText(b)} (kinds, dkind, dtype and rank are exact; axis sizes and limits fit by inclusion)`,
       });
     }
     return out;
@@ -176,6 +224,17 @@ export function rowsEqual(a: RowContract, b: RowContract): boolean {
 /** `s₁ ∧ s₂`: the weakest sig fitting both, or null. */
 export function sigMeet(a: Sig, b: Sig): Sig | null {
   if (a.variant !== b.variant) return null;
+  if (a.variant === "tensor" || a.variant === "tensor_data") {
+    const t = b as typeof a;
+    if (!tensorKindsEqual(a, t)) return null;
+    const shape: AxisSize[] = [];
+    for (let i = 0; i < a.shape.length; i++) {
+      const m = axisMeet(a.shape[i] as AxisSize, t.shape[i] as AxisSize);
+      if (m === null) return null;
+      shape.push(m);
+    }
+    return { ...a, shape };
+  }
   if (!isScalarKind(a.variant)) return sigFits(a, b) && sigFits(b, a) ? a : null;
   const x = limitsOf(a as ScalarSig);
   const y = limitsOf(b as ScalarSig);
@@ -244,6 +303,11 @@ export function columnMeet(c1: Column, c2: Column): Column | null {
 /** `s₁ ∨ s₂`: the least sig both fit, or null. */
 export function sigJoin(a: Sig, b: Sig): Sig | null {
   if (a.variant !== b.variant) return null;
+  if (a.variant === "tensor" || a.variant === "tensor_data") {
+    const t = b as typeof a;
+    if (!tensorKindsEqual(a, t)) return null;
+    return { ...a, shape: a.shape.map((x, i) => axisJoin(x, t.shape[i] as AxisSize)) };
+  }
   if (!isScalarKind(a.variant)) return sigFits(a, b) && sigFits(b, a) ? a : null;
   const x = limitsOf(a as ScalarSig);
   const y = limitsOf(b as ScalarSig);
@@ -321,7 +385,8 @@ export function valueSig(v: Value): Sig | null {
       return { variant: "ext", type_name: v.type_name };
     case "tensor":
     case "tensor_data":
-      return { variant: v.variant, dkind: v.dkind, dtype: v.dtype, rank: v.shape.length };
+      // Every size pinned: the tightest sig the description gives.
+      return { variant: v.variant, dkind: v.dkind, dtype: v.dtype, shape: [...v.shape] };
     case "row":
     case "list":
       return null;

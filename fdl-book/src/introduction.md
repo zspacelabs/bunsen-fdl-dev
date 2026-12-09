@@ -29,7 +29,7 @@ A **row contract** is a row's type: the columns it declares, what each holds, an
 ```
 
 - ① The contract is closed: a row of it holds no column it doesn't declare.
-- ② A tensor, by kind, element kind, dtype and rank; never its shape.
+- ② A tensor, by kind, element kind, dtype and rank. A sig may also fix axis sizes (`shape: [3, _, _]`): see [Tensor Shapes](examples/shapes.md).
 - ③ A scalar with limits, which are part of its type, and a named check, which is run on the value.
 - ④ An optional column: a row may lack `note`. Every other column is required.
 - ⑤ A namespace, with its own columns.

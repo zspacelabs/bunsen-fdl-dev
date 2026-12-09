@@ -22,6 +22,7 @@
   - [Renames, the Identity and Carry](examples/renames.md)
   - [Lists](examples/lists.md)
   - [Namespaces](examples/namespaces.md)
+  - [Tensor Shapes](examples/shapes.md)
 - [Contracts](contracts/index.md)
   - [Terms, Types and Judgements](contracts/terms.md)
   - [Notation](contracts/notation.md)

@@ -532,7 +532,7 @@ test("descriptions: a row satisfies its exact contract to sig", () => {
   if (!X) return;
   expect(rowContractDoc(X)).toEqual({
     columns: {
-      image: { type: { sig: { tensor: { dkind: "float", dtype: "f32", rank: 3 } } } },
+      image: { type: { sig: { tensor: { dkind: "float", dtype: "f32", shape: [3, 64, 64] } } } },
       gain: { type: { sig: "f64" } },
       meta: { type: { row: { columns: { run_id: { type: { sig: "string" } } } } } },
     },

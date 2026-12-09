@@ -25,4 +25,4 @@ Open in the explorer: [Rows](https://zspacelabs.ai/bunsen-fdl-dev/apps/explorer/
 
 **Descriptions.**
 
-- `exact(desc(row))` is closed, every column Always: `image` a tensor of rank 3, `gain` an `f64` with no limits, `host` a `string`. `row ⊨ exact(desc(row)) to Sig` holds.
+- `exact(desc(row))` is closed, every column Always: `image` a tensor of shape `[3, 64, 64]` (every size fixed), `gain` an `f64` with no limits, `host` a `string`. `row ⊨ exact(desc(row)) to Sig` holds.

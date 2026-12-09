@@ -273,7 +273,14 @@ export function apply(T: Transaction, R: RowContract): ApplyResult {
       );
     }
     for (const w of typeFits(have.type, need.type, o, [], ["R", "op.accepts"])) {
-      records.push(rec(o, "wrong_type", `select ${h} ← ${o}: ${w.message}`, "none: sigs are exact"));
+      records.push(
+        rec(
+          o,
+          "wrong_type",
+          `select ${h} ← ${o}: ${w.message}`,
+          "promise what op.accepts needs upstream (a size, a limit), or loosen op.accepts",
+        ),
+      );
     }
   }
 

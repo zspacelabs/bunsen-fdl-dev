@@ -45,12 +45,14 @@ SigDoc
   = Tensor {
       dkind: Text,
       dtype: Text,
-      rank: ℕ,
+      rank: ℕ?,
+      shape: [AxisSizeDoc]?,
     }
   | TensorData {
       dkind: Text,
       dtype: Text,
-      rank: ℕ,
+      rank: ℕ?,
+      shape: [AxisSizeDoc]?,
     }
   | Bool
   | I64 {
@@ -75,6 +77,10 @@ SigDoc
       type_name: Text,
     }
   | Unit
+
+AxisSizeDoc
+  = ℕ
+  | "_"
 
 CheckRefDoc = {
   check: Text,
@@ -105,14 +111,12 @@ CheckRefDoc = {
   - `Always`: Becomes `Always`.
   - `Maybe`: Becomes `Maybe`.
 - `SigDoc`: A written Sig, tagged by key. A kind with no fields, or none given, may be written as its bare tag: `unit`, `bool`, `i64`, `u64`, `f64`, `string`, `value_node`; `{f64: {}}` and `f64` are one sig.
-  - `Tensor`: `{tensor: {dkind, dtype, rank}}`.
+  - `Tensor`: `{tensor: {dkind, dtype, rank}}` or `{tensor: {dkind, dtype, shape}}`.
     - `dkind`: An element kind of the value library.
     - `dtype`: A dtype of the value library.
-    - `rank`: The number of axes.
-  - `TensorData`: `{tensor_data: {dkind, dtype, rank}}`.
-    - `dkind`: An element kind of the value library.
-    - `dtype`: A dtype of the value library.
-    - `rank`: The number of axes.
+    - `rank`: The number of axes, each of any size: `rank: 3` is `shape: [_, _, _]`.
+    - `shape`: One `AxisSizeDoc` per axis.
+  - `TensorData`: `{tensor_data: {dkind, dtype, rank}}` or `{tensor_data: {dkind, dtype, shape}}`, as `Tensor`.
   - `Bool`: `bool`.
   - `I64`: `{i64: {min?, max?}}`, or `i64`.
   - `U64`: `{u64: {min?, max?}}`, or `u64`.
@@ -123,6 +127,7 @@ CheckRefDoc = {
   - `Ext`: `{ext: {type_name}}`.
     - `type_name`: An external type's registered name.
   - `Unit`: `unit`.
+- `AxisSizeDoc`: A written AxisSize: a non-negative integer, `Fixed(n)`; or `_`, `Any`. A name (`h`) is refused: named axes are [Unimplemented](../unimplemented/types-and-presence.md).
 - `CheckRefDoc`: A written CheckRef.
   - `check`: The check's name.
   - `config`: A `ConfigValue`. Omitted: `{}`.
@@ -137,6 +142,7 @@ Field rules, checked by `doc_to_ir`:
 - A scalar's `min` is not above its `max`, nor its `min_len` above its `max_len`; an `I64`'s limits are integers, a `U64`'s non-negative integers, and for now both lie within ±(2⁵³ − 1), as do `i64` and `u64` values written in a document: a larger integer is refused, never rounded. The schema's `DocumentInt` says the same.
 - An `F64`'s `min` and `max` are orderable: numbers or infinities, never NaN, which lies within no order (`{f64: {min: .nan}}` would not even fit itself). The infinities are limits (`{f64: {min: -.inf}}`), and a quoted `'.inf'` is text, refused like any other string. The schema refuses a NaN limit too: a limit is an `ExtendedNumber` (a number, `.inf` or `-.inf`), while free-form data may hold any `FloatNumber`, `.nan` included.
 - The writer emits a scalar kind with no limits as its bare tag.
+- A tensor sig has exactly one of `rank` and `shape`. The writer emits `rank` when every axis is `_`, and `shape` otherwise; `rank` is a written form of one fact, the shape.
 
 ```text
 columns:

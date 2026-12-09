@@ -67,6 +67,16 @@ export const ROWS_PRESETS: readonly RowsPreset[] = [
     compare: { a: { example: "b11-lists", key: "contract" }, b: { example: "b11-lists", key: "wider" } },
   },
   {
+    id: "b13-shapes",
+    title: "Example 13: tensor shapes",
+    tab: "satisfy",
+    satisfy: { contract: { example: "b13-shapes", key: "contract" }, row: { example: "b13-shapes", key: "row" } },
+    compare: {
+      a: { example: "b13-shapes", key: "sigs.rgb", wrap: "sig" },
+      b: { example: "b13-shapes", key: "sigs.square", wrap: "sig" },
+    },
+  },
+  {
     id: "b3-row-contract",
     title: "Example 3: the row before a transaction, and after it",
     tab: "compare",

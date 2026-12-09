@@ -4,7 +4,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { ReadError } from "@fdl/model";
+import { checkFlow, type ReadError, readFlow } from "@fdl/model";
 import {
   type DefinitionEnv,
   type TemplateValues,
@@ -98,6 +98,58 @@ describe("template_to_doc", () => {
     const nested = structuredClone(t);
     nested.stages[1].$definitions.sig.mask.public = true;
     expect(run({}, nested)).toContain("stages[1].$definitions.sig.mask.public");
+  });
+});
+
+describe("tensor bounds and shapes", () => {
+  const f32 = (shape: unknown[]) => ({ tensor: { dkind: "float", dtype: "f32", shape } });
+  // Use case 4 of tensor shapes: [b, n_heads, d], n_heads set when the
+  // template is used, by setting a public sig whose bound is rank 3.
+  const attention = (): Doc =>
+    parseYaml(`
+$definitions:
+  sig:
+    heads:
+      public: true
+      description: "[batch, heads, features]: set the head count."
+      bound: {tensor: {dkind: float, dtype: f32, rank: 3}}
+      value: {tensor: {dkind: float, dtype: f32, rank: 3}}
+accepts: {columns: {x: {type: {sig: {$ref: heads}}}}}
+yields: {columns: {y: {type: {sig: {$ref: heads}}}}}
+stages:
+  - select: {x: x}
+    drop: [x]
+    write: {y: y}
+    op:
+      process: attention
+      accepts: {columns: {x: {type: {sig: {$ref: heads}}}}}
+      yields: {columns: {y: {type: {sig: {$ref: heads}}}}}
+`);
+
+  test("tensor_bound_admits_narrower_shape: one setting fixes one axis at every use", () => {
+    const { out, paths } = expand(attention(), { heads: f32(["_", 8, "_"]) });
+    expect(paths).toEqual([]);
+    expect(out.yields.columns.y.type.sig).toEqual(f32(["_", 8, "_"]));
+    expect(out.stages[0].op.yields.columns.y.type.sig).toEqual(f32(["_", 8, "_"]));
+    const errs: ReadError[] = [];
+    const F = readFlow(out, "", errs);
+    expect(errs).toEqual([]);
+    expect(F && checkFlow(F).wellFormed).toBe(true);
+  });
+
+  test("tensor_bound_refuses_other_rank, and another dtype", () => {
+    expect(expand(attention(), { heads: f32(["_", 8]) }).paths).toEqual(["$definitions.sig.heads"]);
+    expect(expand(attention(), { heads: { tensor: { dkind: "float", dtype: "f16", rank: 3 } } }).paths).toEqual([
+      "$definitions.sig.heads",
+    ]);
+  });
+
+  test("a bound with a fixed axis refuses a value that leaves it open", () => {
+    const t = attention();
+    t.$definitions.sig.heads.bound = f32(["_", 8, "_"]);
+    t.$definitions.sig.heads.value = f32(["_", 8, 64]);
+    expect(expand(t).paths).toEqual([]);
+    expect(expand(t, { heads: f32(["_", "_", 64]) }).paths).toEqual(["$definitions.sig.heads"]);
   });
 });
 
@@ -242,7 +294,7 @@ describe("template validity: every value and bound is of its group's kind", () =
     const value = tensor("float", "f32", 3);
     expect(oneDef("sig", { bound: { tensor: { dkind: "float" } }, value })).toEqual([
       "$definitions.sig.x.bound.tensor.dtype",
-      "$definitions.sig.x.bound.tensor.rank",
+      "$definitions.sig.x.bound.tensor",
     ]);
     expect(oneDef("type", { bound: 7, value: { sig: value } })).toEqual(["$definitions.type.x.bound"]);
     expect(oneDef("sig", { bound: value, value })).toEqual([]);

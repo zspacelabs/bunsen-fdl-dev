@@ -478,7 +478,7 @@ describe("annotated examples", () => {
     const X = exact(r);
     expect(X && plain(X)).toEqual({
       columns: {
-        image: { type: { sig: { tensor: { dkind: "float", dtype: "f32", rank: 3 } } } },
+        image: { type: { sig: { tensor: { dkind: "float", dtype: "f32", shape: [3, 64, 64] } } } },
         gain: { type: { sig: "f64" } },
         host: { type: { sig: "string" } },
       },

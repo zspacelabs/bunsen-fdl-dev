@@ -64,6 +64,7 @@ const EXAMPLES: Record<string, Shape> = {
   "b12-template": { doc: FLOW },
   "b12-flow": { doc: FLOW },
   "b12-refused": { map: TX },
+  "b13-shapes": { keys: { contract: { doc: ROW }, row: "values", sigs: { map: "Sig" }, flow: { doc: FLOW } } },
 };
 
 function yamlFiles(dir: string): string[] {
@@ -173,6 +174,11 @@ describe("the fdl schema", () => {
       ["a signature with stages", SIGNATURE, "{stages: []}"],
       ["f64 limit spelled as text", "Sig", "{f64: {max: inf}}"],
       ["f64 limit a string", "Sig", "{f64: {min: '0'}}"],
+      ["tensor with rank and shape", "Sig", "{tensor: {dkind: float, dtype: f32, rank: 2, shape: [_, _]}}"],
+      ["tensor with neither rank nor shape", "Sig", "{tensor: {dkind: float, dtype: f32}}"],
+      ["negative axis size", "Sig", "{tensor: {dkind: float, dtype: f32, shape: [3, -1]}}"],
+      ["named axis", "Sig", "{tensor: {dkind: float, dtype: f32, shape: [3, h, w]}}"],
+      ["shape not a list", "Sig", "{tensor_data: {dkind: float, dtype: f32, shape: 3}}"],
     ];
     const accepted = cases.filter(([, d, doc]) => isValid(d, parseYaml(doc))).map(([label]) => label);
     expect(accepted).toEqual([]);

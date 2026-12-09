@@ -113,6 +113,15 @@ mod tests {
         ("b12-template", Doc(FLOW)),
         ("b12-flow", Doc(FLOW)),
         ("b12-refused", Map(TX)),
+        (
+            "b13-shapes",
+            Keys(&[
+                ("contract", Doc(ROW)),
+                ("row", Values),
+                ("sigs", Map("Sig")),
+                ("flow", Doc(FLOW)),
+            ]),
+        ),
     ];
 
     fn snippets() -> PathBuf {

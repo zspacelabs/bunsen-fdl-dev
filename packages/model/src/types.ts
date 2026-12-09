@@ -72,12 +72,18 @@ export interface StringSig {
 /** A scalar sig: a kind, and the limits that kind allows. */
 export type ScalarSig = BoolSig | ValueNodeSig | IntSig | F64Sig | StringSig;
 
-/** A tensor (`tensor`) or tensor data (`tensor_data`) sig. */
+/** One axis of a tensor sig: a fixed size, or `_`, any size. */
+export type AxisSize = number | "_";
+
+/**
+ * A tensor (`tensor`) or tensor data (`tensor_data`) sig: one size or `_` per
+ * axis. Its rank is the length of `shape`.
+ */
 export interface TensorSig {
   readonly variant: "tensor" | "tensor_data";
   readonly dkind: DKind;
   readonly dtype: string;
-  readonly rank: number;
+  readonly shape: readonly AxisSize[];
 }
 
 /** An external type, by name. */

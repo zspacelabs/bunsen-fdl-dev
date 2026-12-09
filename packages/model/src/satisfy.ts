@@ -4,7 +4,7 @@
  * check that can't run (no value given) is outcome `unknown`, not `fail`.
  */
 import { type CheckLibrary, LIBRARY, numbersIn } from "./checks.js";
-import { valueSig } from "./lattice.js";
+import { axisMisfit, valueSig } from "./lattice.js";
 import { isScalarKind } from "./read.js";
 import { lenText, limitsOf, limitsText, sigText } from "./text.js";
 import type {
@@ -58,15 +58,22 @@ export function satisfies(
   return out;
 }
 
-/** A value's sig metadata against the contract's, ignoring scalar limits (those read the value). */
-function sigMetaEq(a: Sig, b: Sig): boolean {
-  if (a.variant !== b.variant) return false;
-  if (a.variant === "ext") return a.type_name === (b as typeof a).type_name;
+/**
+ * A value's sig metadata against the contract's, ignoring scalar limits
+ * (those read the value). A description pins every axis size, so a tensor
+ * matches when its sig fits the contract's. Returns why it doesn't, or null.
+ */
+function sigMetaMismatch(a: Sig, b: Sig): string | null {
+  const why = `sig is ${sigText(a)}; the contract wants ${sigText(b)}`;
+  if (a.variant !== b.variant) return why;
+  if (a.variant === "ext") return a.type_name === (b as typeof a).type_name ? null : why;
   if (a.variant === "tensor" || a.variant === "tensor_data") {
     const t = b as typeof a;
-    return a.dkind === t.dkind && a.dtype === t.dtype && a.rank === t.rank;
+    if (a.dkind !== t.dkind || a.dtype !== t.dtype || a.shape.length !== t.shape.length) return why;
+    const axis = axisMisfit(a, t);
+    return axis ? `${why}: ${axis}` : null;
   }
-  return true;
+  return null;
 }
 
 /** The limits a scalar value breaks, as messages. */
@@ -132,15 +139,8 @@ function valueSatisfies(v: Value, type: ValueType, p: string, out: Finding[], li
     });
     return;
   }
-  const vs = valueSig(v) as Sig;
-  if (!sigMetaEq(vs, s)) {
-    out.push({
-      path: p,
-      depth: "sig",
-      outcome: "fail",
-      message: `sig is ${sigText(vs)}; the contract wants ${sigText(s)}`,
-    });
-  }
+  const mismatch = sigMetaMismatch(valueSig(v) as Sig, s);
+  if (mismatch) out.push({ path: p, depth: "sig", outcome: "fail", message: mismatch });
   const value = givenValue(v);
   // A scalar's limits read the value: depth checks.
   if (isScalarKind(s.variant) && limitsText(s)) {
