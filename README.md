@@ -192,12 +192,13 @@ Reading the template resolves it into a plain document: every reference replaced
 | `crates/public/` | Library crates fdl is built on, such as `bunsen-dyn-values`. |
 | `crates/dev/` | Development crates, never published: `fdl-book-snippets` holds the book's annotated examples, its example flows and its JSON Schema, and tests every one against the schema. |
 | `packages/` | The TypeScript implementation, a pnpm workspace: `@fdl/model` (contracts, reading and writing, and every judgement), `@fdl/templates` (`template_to_doc`, `template_signature`), `@fdl/schema` (the JSON Schema, validated with Ajv), `@fdl/yaml` (YAML 1.2 as fdl reads it). Tested against the snippets crate's files. |
+| `apps/` | Apps built on the packages, part of the same pnpm workspace: `apps/explorer` (`@fdl/explorer`), a single-page app that reads fdl documents and shows what the model makes of them, published beside the book. |
 | `tools/books/` | The book's checks: build, pages against sources, links, mermaid. |
 | `scratch/` | Working notes: what is in progress and why. |
 
 ## Building
 
-The book is published to GitHub Pages on every push to `main`. To check it locally (needs `mdbook` and `mdbook-mermaid` at the versions in `tools/books/tool-versions.env`):
+The book, and the explorer at its `apps/explorer/`, are published to GitHub Pages on every push to `main`. To check it locally (needs `mdbook` and `mdbook-mermaid` at the versions in `tools/books/tool-versions.env`):
 
 ```sh
 tools/books/check-books.sh
@@ -211,7 +212,7 @@ cargo clippy --workspace --all-targets --all-features
 cargo +nightly fmt --check
 ```
 
-The TypeScript packages (needs Node 22 or later, and pnpm at the version in
+The TypeScript packages and apps (needs Node 22 or later, and pnpm at the version in
 `package.json`'s `packageManager`, for example through `corepack`):
 
 ```sh
@@ -226,6 +227,12 @@ The packages run in browsers as well as Node: library code uses no Node
 APIs, and only the tests read files. `@fdl/schema` has no copy of the
 schema: its build generates one from
 `crates/dev/fdl-book-snippets/snippets/schema/fdl.schema.yaml`.
+
+The explorer app, served locally with live reload (`pnpm build` builds it into `apps/explorer/dist/`):
+
+```sh
+pnpm --filter @fdl/explorer dev
+```
 
 ## Contributing
 

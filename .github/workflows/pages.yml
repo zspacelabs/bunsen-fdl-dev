@@ -2,7 +2,8 @@ name: Pages
 
 # Publishes the site to GitHub Pages on every push to main:
 #
-#   /        the fdl book
+#   /                the fdl book
+#   /apps/explorer/  the fdl explorer (apps/explorer), a single-page app
 #
 # One-time setup: Settings -> Pages -> Build and deployment -> Source:
 # "GitHub Actions".
@@ -38,10 +39,20 @@ jobs:
           echo "$HOME/book-tools/bin" >> "$GITHUB_PATH"
       - name: Build and check the book
         run: tools/books/check-books.sh
+      # The pnpm version is package.json's packageManager.
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the packages and the apps
+        run: pnpm build
       - name: Assemble the site
         run: |
-          mkdir -p site
+          mkdir -p site/apps/explorer
           cp -r fdl-book/target/. site/
+          cp -r apps/explorer/dist/. site/apps/explorer/
           touch site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
