@@ -199,3 +199,42 @@ describe("template_to_doc, definitions and their scopes", () => {
     expect(expand(parseYaml("accepts: {columns: {}}"), { nope: 1 }).paths).toEqual(["nope"]);
   });
 });
+
+describe("template validity: every value and bound is of its group's kind", () => {
+  const tensor = (dkind: string, dtype: string, rank: number) => ({ tensor: { dkind, dtype, rank } });
+
+  /** A one-definition template, `$definitions.<kind>.x` = `def`, public; the paths of its errors. */
+  function oneDef(kind: string, def: Doc, values: TemplateValues = {}): string[] {
+    return expand({ $definitions: { [kind]: { x: { public: true, ...def } } } }, values).paths;
+  }
+
+  test("a value that isn't of its kind is refused at its path, used or not", () => {
+    expect(oneDef("sig", { value: { tensor: { dkind: "float", rank: 3 } } })).toEqual([
+      "$definitions.sig.x.value.tensor.dtype",
+    ]);
+    expect(oneDef("type", { value: { sig: { ext: {} } } })).toEqual(["$definitions.type.x.value.sig.ext.type_name"]);
+    expect(oneDef("column", { value: { occurs: "maybe" } })).toEqual(["$definitions.column.x.value"]);
+    expect(oneDef("row", { value: { columns: { a: 7 } } })).toEqual(["$definitions.row.x.value.columns.a"]);
+    expect(oneDef("sig", { value: tensor("float", "f32", 3) })).toEqual([]);
+  });
+
+  test("a caller's value of the wrong kind is refused at its name", () => {
+    expect(oneDef("sig", {}, { x: 7 })).toEqual(["x"]);
+    expect(oneDef("sig", {}, { x: tensor("float", "f32", 3) })).toEqual([]);
+  });
+
+  test("a value that is a reference is checked once, where its definition is", () => {
+    const t = parseYaml("$definitions: {sig: {a: {value: 7}, b: {value: {$ref: a}}}}");
+    expect(expand(t).paths).toEqual(["$definitions.sig.a.value"]);
+  });
+
+  test("a malformed bound is refused, not skipped", () => {
+    const value = tensor("float", "f32", 3);
+    expect(oneDef("sig", { bound: { tensor: { dkind: "float" } }, value })).toEqual([
+      "$definitions.sig.x.bound.tensor.dtype",
+      "$definitions.sig.x.bound.tensor.rank",
+    ]);
+    expect(oneDef("type", { bound: 7, value: { sig: value } })).toEqual(["$definitions.type.x.bound"]);
+    expect(oneDef("sig", { bound: value, value })).toEqual([]);
+  });
+});
