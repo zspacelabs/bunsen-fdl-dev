@@ -141,17 +141,26 @@ $defs:
     additionalProperties: false
   NoFields:
     anyOf: [{type: "null"}, {type: object, maxProperties: 0}]
+  # For now, an i64 or u64 a document holds is within ±(2⁵³ − 1), which
+  # every reader holds exactly; the full 64-bit range needs exact readers.
+  DocumentInt:
+    description: An integer within ±(2⁵³ − 1), which every reader holds exactly.
+    type: integer
+    minimum: -9007199254740991
+    maximum: 9007199254740991
   IntLimits:
     anyOf:
       - {type: "null"}
       - type: object
-        properties: {min: {type: integer}, max: {type: integer}}
+        properties: {min: {$ref: "#/$defs/DocumentInt"}, max: {$ref: "#/$defs/DocumentInt"}}
         additionalProperties: false
   UIntLimits:
     anyOf:
       - {type: "null"}
       - type: object
-        properties: {min: {type: integer, minimum: 0}, max: {type: integer, minimum: 0}}
+        properties:
+          min: {$ref: "#/$defs/DocumentInt", minimum: 0}
+          max: {$ref: "#/$defs/DocumentInt", minimum: 0}
         additionalProperties: false
   FloatLimits:
     anyOf:

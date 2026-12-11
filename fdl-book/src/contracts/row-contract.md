@@ -130,6 +130,7 @@ CheckRef = {
   - `U64`: An unsigned 64-bit integer.
     - `min`: The least value allowed. Absent: no bound.
     - `max`: The greatest value allowed. Absent: no bound.
+  - For now, an `I64` or `U64` limit, or a value written in a document, lies within ±(2⁵³ − 1): integers every reader holds exactly, a JavaScript number included, so no reader rounds one and every implementation compares them alike. Larger ones are refused where they are read ([Type Documents](../documents/type-documents.md)). The full 64-bit range waits on readers that keep integers exact ([Unimplemented](../unimplemented/documents.md)).
   - `F64`: A 64-bit float. NaN, Infinity and -Infinity are values of it unless `finite`. **Limits must be orderable**, on both sides of the comparison: a limit is a number or an infinity, never NaN ([Type Documents](../documents/type-documents.md)), and a value judged by a limit must be one too. NaN lies within no order, so a `min` or a `max` refuses it, `finite` or not; the infinities are ordered, and judged by the limits like any number. So `{f64: {min: -.inf, max: .inf}}` is any number but NaN, and a bare `f64` admits NaN.
     - `min`: The least value allowed. Absent: no bound.
     - `max`: The greatest value allowed. Absent: no bound.
