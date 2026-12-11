@@ -167,7 +167,7 @@ R − S, R ⊎ m    act on R's columns by path; each row's undeclared is kept
 
 - **Identity and reach stop at a value.** Everything inside a list is data: an element, and every part of an element record, has no value id of its own and is reached by no transaction. It is judged only by its contract.
 - **Two kinds of scalar.** `TensorData` of rank 0 is a value-library scalar, with that library's dtypes. `Bool`, `I64`, `U64`, `F64` and `String` are the row's own scalar kinds: one width each, since a dynamic value in a column costs more than a narrower type would save.
-- Two CheckRefs are equal when their names and configs are equal. A check name the check library doesn't have is refused by `init` ([Binding](../semantics/binding.md)).
+- Two CheckRefs are equal when their names are equal and their configs are equal by [ValueNode Equality](terms.md#valuenode-equality): key order plays no part, NaN equals NaN, and `.inf` differs from `-.inf` and from `null`. A check name the check library doesn't have is refused by `init` ([Binding](../semantics/binding.md)).
 - Checks are written on F.accepts, F.yields, and each op's accepts and yields. A derived stage contract carries each value's checks from its origin (the flow's input, or the op output that wrote it). An op's input checks run when a value is selected into it.
 - In a flow, every row root is closed ([RowProcessFlowContract](row-process-flow-contract.md)). Any RowContract may be open elsewhere.
 
@@ -223,7 +223,7 @@ r ↾ R   = { c ↦ r(c) | c ∈ dom(r) ∩ names(R) }
 
 ### Values Have No Equality
 
-No rule compares two values. A value is judged only against a contract (satisfaction), and contracts against each other (fit). A tool that compares values, such as a test or a golden file, chooses its own tolerance.
+No rule compares two values. A value is judged only against a contract (satisfaction), and contracts against each other (fit). A tool that compares values, such as a test or a golden file, chooses its own tolerance. [ValueNode Equality](terms.md#valuenode-equality) is not an exception: it compares contracts' parts (a check's config), never a row's values, even a `value_node` column's.
 
 ## Descriptions
 

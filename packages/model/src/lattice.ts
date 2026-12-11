@@ -18,6 +18,7 @@ import type {
   Value,
   ValueType,
 } from "./types.js";
+import { valueNodeKey } from "./values.js";
 
 // ── fit ──────────────────────────────────────────────────────────────────────
 
@@ -185,7 +186,8 @@ export function sigMeet(a: Sig, b: Sig): Sig | null {
   return scalarSig(a.variant, s);
 }
 
-const checkKey = (k: CheckRef) => JSON.stringify([k.check, k.config]);
+/** Two CheckRefs are equal when their names and configs are equal: configs by ValueNode equality. */
+const checkKey = (k: CheckRef) => JSON.stringify([k.check, valueNodeKey(k.config)]);
 
 /** `cs₁`, then each check of `cs₂` not in `cs₁`. */
 function checksUnion(a: readonly CheckRef[], b: readonly CheckRef[]): CheckRef[] {

@@ -135,6 +135,7 @@ Field rules, checked by `doc_to_ir`:
 - `dkind` and `dtype` name a kind and a dtype of the value library.
 - A `check` is a bound name: snake_case segments joined by `::`.
 - A scalar's `min` is not above its `max`, nor its `min_len` above its `max_len`; an `I64`'s limits are integers, a `U64`'s non-negative integers.
+- An `F64`'s `min` and `max` are numbers, not NaN: NaN lies within no order, so `{f64: {min: .nan}}` would not fit itself. The infinities are limits (`{f64: {min: -.inf}}`), and a quoted `'.inf'` is text, refused like any other string.
 - The writer emits a scalar kind with no limits as its bare tag.
 
 ```text

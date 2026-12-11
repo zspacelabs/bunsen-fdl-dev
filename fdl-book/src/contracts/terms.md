@@ -58,6 +58,23 @@ ConfigValue := ValueNode::Map
 
 `ValueNode` is a restriction of the CBOR data model (RFC 8949): its cases are CBOR's null, booleans, floating-point numbers, text strings, arrays, and maps with text keys. CBOR's other items (integers as such, byte strings, tags, non-text keys) are not `ValueNode`s, and are refused where one is read. Every case also has a YAML form, NaN and the infinities included (`.nan`, `.inf`, `-.inf`), so documents write `ValueNode`s directly; JSON can carry one only when its numbers are finite.
 
+### ValueNode Equality
+
+When two `ValueNode`s are one value. This is what "configs are equal" means in CheckRef equality ([RowContract](row-contract.md)), and what the round-trip laws compare with ([Reading and Writing](../documents/reading-and-writing.md#ir_to_doc-and-write_template)). It is a rule about contracts' parts; row values still have no equality ([Values Have No Equality](row-contract.md#values-have-no-equality)).
+
+```text
+v₁ = v₂ on ValueNodes   ⇔   the same case, and
+  • Null:       always
+  • Bool, Text: the same value
+  • Number:     x₁ = x₂ as doubles,  or both are NaN        (one NaN;  0 = -0)
+  • List:       the same length, equal element by element
+  • Map:        the same keys, equal value by value          (order plays no part)
+```
+
+- It is an equivalence, NaN included, so a set of checks is well defined, and meet and join of checks keep their laws when a config holds NaN.
+- `.inf` and `".inf"` are different values (a `Number` and a `Text`); so are `.inf` and `null`, which JSON would write alike.
+- Why one NaN, and `0 = -0`: a config is compared to merge or keep checks, not to compute with, and no check in sight treats a NaN payload or the sign of zero as a parameter. Equality by bits is the alternative, which a deterministic CBOR encoding would give; it is not taken while no form needs it.
+
 ## Judgements
 
 | Form | Name | Reads |
