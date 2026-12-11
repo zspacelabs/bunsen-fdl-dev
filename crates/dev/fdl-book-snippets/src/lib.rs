@@ -309,19 +309,29 @@ mod tests {
         assert!(problems.is_empty(), "{}", problems.join("\n"));
     }
 
-    /// An f64 written as a non-finite YAML float is an `InfNumber`.
+    /// An f64 limit written as an infinity is an `ExtendedNumber`; NaN,
+    /// which lies within no order, is not a limit. NaN is still a
+    /// `FloatNumber`, in free-form data.
     #[test]
     fn non_finite_floats_are_numbers() {
-        let sig = validator("Sig");
-        for doc in [
-            "{f64: {min: -.inf, max: .inf}}",
-            "{f64: {max: 4}}",
-            "{f64: {min: .nan}}",
-        ] {
+        let read = |doc: &str| -> Value {
             let mut options = serde_saphyr::Options::default();
             options.reject_non_finite_typeless_float = false;
-            let value: Value = serde_saphyr::from_str_with_options(doc, options).unwrap();
+            serde_saphyr::from_str_with_options(doc, options).unwrap()
+        };
+        let sig = validator("Sig");
+        for doc in ["{f64: {min: -.inf, max: .inf}}", "{f64: {max: 4}}"] {
+            let value = read(doc);
             assert!(sig.is_valid(&value), "refused: {doc} read as {value}");
+        }
+        for doc in ["{f64: {min: .nan}}", "{f64: {min: 0, max: .nan}}"] {
+            let value = read(doc);
+            assert!(!sig.is_valid(&value), "accepted: {doc} read as {value}");
+        }
+        let node = validator("ValueNode");
+        for doc in [".nan", "[.inf, -.inf, .nan]"] {
+            let value = read(doc);
+            assert!(node.is_valid(&value), "refused: {doc} read as {value}");
         }
     }
 

@@ -135,9 +135,18 @@ describe("the fdl schema", () => {
     expect(validate(ROOT_DEFINITION, readYaml("flows", file))).toEqual([]);
   });
 
-  test("an f64 written as a non-finite YAML float is an InfNumber", () => {
-    for (const doc of ["{f64: {min: -.inf, max: .inf}}", "{f64: {max: 4}}", "{f64: {min: .nan}}"]) {
+  test("an f64 limit is an ExtendedNumber: an infinity is one, NaN isn't", () => {
+    for (const doc of ["{f64: {min: -.inf, max: .inf}}", "{f64: {max: 4}}"]) {
       expect(isValid("Sig", parseYaml(doc)), doc).toBe(true);
+    }
+    for (const doc of ["{f64: {min: .nan}}", "{f64: {min: 0, max: .nan}}"]) {
+      expect(isValid("Sig", parseYaml(doc)), doc).toBe(false);
+    }
+  });
+
+  test("free-form data may hold any FloatNumber, NaN included", () => {
+    for (const doc of [".nan", "[.inf, -.inf, .nan]", "{fill: .nan}"]) {
+      expect(isValid("ValueNode", parseYaml(doc)), doc).toBe(true);
     }
   });
 

@@ -34,7 +34,8 @@ Sig fit, with each as the sig of a one-column contract:
 - `unfenced ≤ gain's sig` fails: gain's sig requires `finite`, and `unfenced` doesn't promise it.
 - `gain's sig ≤ wide` holds, and so does `unfenced ≤ wide`: `wide` asks for no `finite`.
 
-Limits and configs, by the [ValueNode Equality](../contracts/terms.md#valuenode-equality) rule:
+Limits and configs, by the F64 limits ([RowContract](../contracts/row-contract.md)) and the [ValueNode Equality](../contracts/terms.md#valuenode-equality) rule:
 
-- `{f64: {min: .nan}}` is refused by `doc_to_ir`: a NaN limit would make a sig that doesn't fit itself. `{f64: {min: -.inf}}` is a limit.
+- `.nan` fails `unfenced` at Checks, though `unfenced` asks for no `finite`: NaN lies within no range, so any limit refuses it. A bare `f64` holds it, and `.inf` holds `{f64: {min: 0}}`.
+- `{f64: {min: .nan}}` is refused, by the schema and by `doc_to_ir`: limits must be orderable, and a NaN limit would make a sig that doesn't even fit itself. `{f64: {min: -.inf}}` is a limit.
 - `{check: in_range, config: {hi: .inf}}` and `{check: in_range, config: {hi: -.inf}}` are two checks, and the meet of two leaves carrying one each keeps both. `{lo: 0, hi: 1}` and `{hi: 1, lo: 0}` are one config, so the meet keeps one check.
