@@ -355,6 +355,16 @@ mod tests {
                 "{columns: {a.b: {type: {sig: unit}}}}",
             ),
             ("bad process name", "Op", "{process: Vision.Denoise}"),
+            (
+                "u64 limit above 2^53 - 1",
+                "Sig",
+                "{u64: {max: 9007199254740992}}",
+            ),
+            (
+                "i64 limit below -(2^53 - 1)",
+                "Sig",
+                "{i64: {min: -9007199254740993}}",
+            ),
             ("carry without project", TX, "{carry: true, drop: [a]}"),
             ("project beside op", TX, "{project: {a: a}, op: {}}"),
             (

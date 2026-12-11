@@ -220,6 +220,9 @@ function readLimits(kind: ScalarKind, body: unknown, p: string, errs: ReadError[
     if (!good) {
       err(errs, joinPath(p, k), `${k} has the wrong type for ${kind}`);
       ok = false;
+    } else if ((kind === "i64" || kind === "u64") && !isDocumentInteger(x)) {
+      err(errs, joinPath(p, k), `${k} is outside ±(2⁵³ − 1), the integers a document may hold for now`);
+      ok = false;
     } else if (Number.isNaN(x)) {
       // NaN is within no order, so a NaN limit would make a sig that doesn't fit itself.
       err(errs, joinPath(p, k), `${k} is NaN; an f64 limit is a number or an infinity`);
@@ -241,6 +244,15 @@ function readLimits(kind: ScalarKind, body: unknown, p: string, errs: ReadError[
     }
   }
   return ok ? scalarSig(kind, limits) : null;
+}
+
+/**
+ * Whether an i64 or u64 limit or value can be written in a document: an
+ * integer within ±(2⁵³ − 1), which every reader holds exactly. For now: the
+ * full 64-bit range needs readers that keep integers exact.
+ */
+function isDocumentInteger(x: unknown): boolean {
+  return Number.isSafeInteger(x);
 }
 
 /** A scalar sig of `kind` with `limits`, which must be ones `kind` allows. */
@@ -571,6 +583,15 @@ export function readValue(x: unknown, path: string, errs: ReadError[]): Value | 
           ? "a value_node is null, a boolean, a number, a string, a list or a map of them"
           : "a value is a ValueNode",
       );
+      return null;
+    }
+    if (
+      (v === "i64" || v === "u64") &&
+      typeof body === "number" &&
+      Number.isInteger(body) &&
+      !isDocumentInteger(body)
+    ) {
+      err(errs, p, `${body} is outside ±(2⁵³ − 1), the integers a document may hold for now`);
       return null;
     }
     return { variant: v, value: body };
