@@ -10,7 +10,16 @@
  * a caller's value replaces the definition's own. A value must fit the
  * definition's bound.
  */
-import { fits, isMap, type ReadError, readRowContract } from "@fdl/model";
+import {
+  fits,
+  isMap,
+  type ReadError,
+  type RowContract,
+  readColumn,
+  readRowContract,
+  readSig,
+  readValueType,
+} from "@fdl/model";
 
 /** The definition kinds. */
 export const DEFINITION_KINDS = ["sig", "type", "column", "row", "config"] as const;
@@ -28,6 +37,8 @@ interface Definition {
   readonly body: unknown;
   readonly scope: Scope;
   readonly path: string;
+  /** Where its value was given: `<path>.value`, or the name, for a caller's value. */
+  readonly valuePath: string;
 }
 
 interface Scope {
@@ -212,32 +223,58 @@ function scopeOf(node: unknown, parent: Scope, path: string, errs: ReadError[], 
       const value = pub && name in values ? values[name] : d.value;
       if (value === undefined && pub) err(errs, p, `'${name}' is unbound: give it a value`);
       // An unbound definition still shadows: its uses resolve to it, and give nothing.
-      const def: Definition = { kind, body: value, scope, path: p };
+      const valuePath = pub && name in values ? name : join(p, "value");
+      const def: Definition = { kind, body: value, scope, path: p, valuePath };
       scope.defs.set(name, def);
       if (value !== undefined && "bound" in d && kind !== "config") bounded.push([def, d.bound]);
     }
   }
-  // Every definition is checked, used or not: each reference in it must resolve.
+  // Every definition is checked, used or not: each reference in it must
+  // resolve, and its value must be of its group's kind. A value that is a
+  // reference is checked where its definition is, so its problems are not
+  // reported twice.
+  const read = new Map<Definition, RowContract | null>();
   for (const def of scope.defs.values()) {
-    if (def.body !== undefined) slot(def.kind, def.body, scope, def.path, errs, values);
-  }
-  // value ≤ bound, on the two with their references resolved.
-  for (const [def, bound] of bounded) {
+    if (def.body === undefined) continue;
+    const before = errs.length;
     const v = slot(def.kind, def.body, scope, def.path, errs, values);
-    const b = slot(def.kind, bound, scope, join(def.path, "bound"), errs, values);
-    if (v === null || b === null) continue;
-    const asRow = (x: unknown) => {
-      const doc =
-        def.kind === "row"
-          ? x
-          : { columns: { x: def.kind === "column" ? x : def.kind === "type" ? { type: x } : { type: { sig: x } } } };
-      return readRowContract(doc, "", []);
-    };
-    const rv = asRow(v);
-    const rb = asRow(b);
+    // A value whose references failed is already refused; reading it would only repeat that.
+    if (v === null || def.kind === "config" || errs.length > before) continue;
+    read.set(def, asRow(def.kind, v, def.valuePath, isRef(def.body) ? [] : errs));
+  }
+  // value ≤ bound, on the two with their references resolved. A bound that
+  // isn't of its group's kind is refused, never skipped.
+  for (const [def, bound] of bounded) {
+    if (def.kind === "config") continue;
+    const boundPath = join(def.path, "bound");
+    const b = slot(def.kind, bound, scope, boundPath, errs, values);
+    const rb = b === null ? null : asRow(def.kind, b, boundPath, isRef(bound) ? [] : errs);
+    const rv = read.get(def);
     if (rv && rb && fits(rv, rb).length) err(errs, def.path, "its value doesn't fit its bound");
   }
   return scope;
+}
+
+/**
+ * A definition's value or bound, of `kind`, read as the row fit compares: a
+ * row as itself, anything else as the one column `x` of a closed row. Read
+ * problems are pushed onto `errs` at `path`.
+ */
+function asRow(
+  kind: Exclude<DefinitionKind, "config">,
+  x: unknown,
+  path: string,
+  errs: ReadError[],
+): RowContract | null {
+  if (kind === "row") return readRowContract(x, path, errs);
+  let c: ReturnType<typeof readColumn> = null;
+  if (kind === "column") c = readColumn(x, path, errs);
+  else {
+    const sig = kind === "sig" ? readSig(x, path, errs) : null;
+    const type = kind === "type" ? readValueType(x, path, errs) : sig && { kind: "leaf" as const, sig, checks: [] };
+    c = type && { occurs: "always", type };
+  }
+  return c && { undeclared: "deny", columns: new Map([["x", c]]) };
 }
 
 function lookup(scope: Scope | null, name: string): Definition | null {

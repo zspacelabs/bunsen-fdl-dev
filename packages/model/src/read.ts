@@ -271,7 +271,8 @@ function readChecks(x: unknown, path: string, errs: ReadError[]): CheckRef[] {
 }
 
 /** `Column = {occurs?: always | maybe, type: ValueType}` */
-function readColumn(x: unknown, path: string, errs: ReadError[]): Column | null {
+/** `Column = {occurs?: always | maybe, type}` */
+export function readColumn(x: unknown, path: string, errs: ReadError[]): Column | null {
   if (!isMap(x)) {
     err(errs, path, "a column is {occurs?, type}");
     return null;
