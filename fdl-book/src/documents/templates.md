@@ -104,7 +104,7 @@ stages:
 
 A template is **valid** when its structure is sound. Template validity is about names only; it judges no contract rule.
 
-- every reference resolves, in scope, to a definition of the kind its slot takes;
+- every reference resolves, in scope, to a definition of the kind its slot takes, in every definition, used or not;
 - no name is defined twice in one block;
 - no definition depends on itself;
 - every `value` and `bound` is of its group's kind, and `config` definitions have no `bound`;
