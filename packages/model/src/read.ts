@@ -220,6 +220,10 @@ function readLimits(kind: ScalarKind, body: unknown, p: string, errs: ReadError[
     if (!good) {
       err(errs, joinPath(p, k), `${k} has the wrong type for ${kind}`);
       ok = false;
+    } else if (Number.isNaN(x)) {
+      // NaN is within no order, so a NaN limit would make a sig that doesn't fit itself.
+      err(errs, joinPath(p, k), `${k} is NaN; an f64 limit is a number or an infinity`);
+      ok = false;
     } else if (k === "finite") {
       // Omitted: false. `{f64: {finite: false}}` and `f64` are one sig.
       if (x === true) limits.finite = true;
