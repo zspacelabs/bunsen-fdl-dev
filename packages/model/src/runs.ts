@@ -4,6 +4,7 @@
  * reads. The fdl book's Semantics › Value IDs and Liveness.
  */
 import { fold } from "./flow.js";
+import { exit } from "./lattice.js";
 import { contains, leaves, overlap } from "./paths.js";
 import type { RowContract, Transaction } from "./types.js";
 
@@ -68,4 +69,23 @@ export function valueIds(stages: readonly Transaction[], R: RowContract): ValueI
     sigma.push(next);
   }
   return { sigma, readIds };
+}
+
+/**
+ * `out`: the values a flow hands out, `{ Σₙ(q) | q ∈ leaves(exit(Rₙ)) }`, by
+ * leaf path. Everything the exit keeps is output, including every leaf under
+ * a namespace `yields` declares open; no release mode releases these early.
+ * Empty if a stage was refused.
+ */
+export function outIds(stages: readonly Transaction[], R: RowContract, yields: RowContract): Map<string, ValueId> {
+  const { states, refused } = fold(stages, R);
+  if (refused) return new Map();
+  const sigma = valueIds(stages, R).sigma;
+  const last = sigma[sigma.length - 1] as ReadonlyMap<string, ValueId>;
+  const out = new Map<string, ValueId>();
+  for (const q of leaves(exit(states[states.length - 1] as RowContract, yields))) {
+    const id = last.get(q);
+    if (id) out.set(q, id);
+  }
+  return out;
 }

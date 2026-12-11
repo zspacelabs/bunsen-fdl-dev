@@ -88,6 +88,7 @@ mod tests {
         ("b6-records", List("AppendRefusal")),
         ("b6-edit-failed", List("AppendRefusal")),
         ("b7-rows", Values),
+        ("b7-open-out", Doc(FLOW)),
         (
             "b8-scalars",
             Keys(&[

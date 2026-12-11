@@ -1,0 +1,32 @@
+accepts:
+  columns:
+    state: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 2}}}}
+    meta:                                                        # ①
+      type:
+        row:
+          undeclared: allow
+          columns:
+            run_id: {type: {sig: string}}
+            host:   {type: {sig: string}}
+yields:
+  columns:
+    state: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 2}}}}
+    meta:                                                        # ②
+      type:
+        row:
+          undeclared: allow
+          columns:
+            run_id: {type: {sig: string}}
+    summary: {type: {sig: string}}
+stages:
+  - label: summarize                                             # ③
+    select: {state: state, run_id: meta.run_id}
+    write: {summary: summary}
+    op:
+      accepts:
+        columns:
+          state:  {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 2}}}}
+          run_id: {type: {sig: string}}
+      yields:
+        columns:
+          summary: {type: {sig: string}}
