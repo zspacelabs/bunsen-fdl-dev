@@ -364,9 +364,10 @@ List { τ₁, … } ∨ List { τ₂, … }       = List { of: τ₁ ∨ τ₂, 
 Row(R₁) ∨ Row(R₂)                     = Row(R₁ ∨ R₂)
 Leaf, Row and List join only their own kind
 
-R₁ ∨ R₂   = closed, with every column of either:  the join where both declare it,  Maybe where one does
-                                                               when R₁ and R₂ are both closed
-          = open, with only the columns both declare, joined   otherwise
+R₁ ∨ R₂   = closed if R₁ and R₂ both are,  otherwise open;  with, for every name c:
+  • c ∈ names(R₁) ∩ names(R₂)   ⇒  R₁(c) ∨ R₂(c)
+  • c ∈ names(R₁) − names(R₂)   ⇒  R₁(c) as Maybe,  if closed(R₂);  otherwise not declared
+  • c ∈ names(R₂) − names(R₁)   ⇒  R₂(c) as Maybe,  if closed(R₁);  otherwise not declared
 
 s₁ ∨ s₂   undefined unless s₁ and s₂ are the same kind;  then
   • Tensor, TensorData, Ext:          s₁ if s₁ = s₂;  otherwise undefined
@@ -377,6 +378,7 @@ s₁ ∨ s₂   undefined unless s₁ and s₂ are the same kind;  then
 ```
 
 - `C₁ ≤ C₁ ∨ C₂` and `C₂ ≤ C₁ ∨ C₂`, and `C₁ ∨ C₂` fits every column both fit: it is the strongest contract a value of either satisfies. It is what a list's element type is, when it is found from the elements ([Descriptions](#descriptions)).
-- An open row in a join declares only what both declare, so that the join asks no question of a row that neither side's contract answers (no probing).
+- A column only one side declares is Maybe in the join when the other side is closed, since that side's rows never hold it. When the other side is open, its rows may hold that name with any value, so the join doesn't declare it: it asks no question of a row that neither side's contract answers (no probing).
+- So `closed{a} ∨ open{a, b}` is `open{a, b: Maybe}`, which is stronger than `open{a}`: a row of either holds `b` only as the open side types it.
 
 Document form: [RowContractDoc](../documents/type-documents.md#rowcontractdoc).

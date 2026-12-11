@@ -9,10 +9,12 @@ import {
   exact,
   fits,
   type ReadError,
+  type RowContract,
   readRow,
   readRowContract,
   readTransaction,
   rowContractDoc,
+  rowJoin,
   satisfies,
   transactionDoc,
   verdicts,
@@ -452,6 +454,72 @@ describe("meet and join", () => {
     const l2 = column("{type: {list: {of: {sig: f64}, min_len: 1, max_len: 8}}}");
     expect(doc(columnJoin(l1, l2))).toEqual({ x: { type: { list: { of: { sig: "f64" }, max_len: 8 } } } });
     expect(doc(columnMeet(l1, l2))).toEqual({ x: { type: { list: { of: { sig: "f64" }, min_len: 1, max_len: 3 } } } });
+  });
+
+  test("row join: a column one side declares is kept, as Maybe, when the other side is closed", () => {
+    const join = (a: string, b: string) => {
+      const J = rowJoin(rc(a), rc(b));
+      return J && rowContractDoc(J);
+    };
+    const maybeB = { occurs: "maybe", type: { sig: "string" } };
+    // Closed and open: the closed side's rows never hold b.
+    expect(
+      join(
+        "{columns: {a: {type: {sig: f64}}}}",
+        "{undeclared: allow, columns: {a: {type: {sig: f64}}, b: {type: {sig: string}}}}",
+      ),
+    ).toEqual({
+      undeclared: "allow",
+      columns: { a: { type: { sig: "f64" } }, b: maybeB },
+    });
+    // Open and closed: the open side's rows may hold anything at b.
+    expect(
+      join(
+        "{undeclared: allow, columns: {a: {type: {sig: f64}}}}",
+        "{columns: {a: {type: {sig: f64}}, b: {type: {sig: string}}}}",
+      ),
+    ).toEqual({
+      undeclared: "allow",
+      columns: { a: { type: { sig: "f64" } } },
+    });
+    // Both closed: every column; both open: only the common ones.
+    expect(join("{columns: {a: {type: {sig: f64}}}}", "{columns: {b: {type: {sig: string}}}}")).toEqual({
+      columns: { a: { occurs: "maybe", type: { sig: "f64" } }, b: maybeB },
+    });
+    expect(
+      join(
+        "{undeclared: allow, columns: {a: {type: {sig: f64}}}}",
+        "{undeclared: allow, columns: {b: {type: {sig: string}}}}",
+      ),
+    ).toEqual({
+      undeclared: "allow",
+      columns: {},
+    });
+  });
+
+  test("row join is the least upper bound, across every pair of a family of small contracts", () => {
+    // Columns a and b, each absent, or Always or Maybe with one of two sigs; open or closed.
+    const choices = [null, "f64", "{f64: {min: 0, max: 1}}"].flatMap((s) =>
+      s === null ? [null] : [`{type: {sig: ${s}}}`, `{occurs: maybe, type: {sig: ${s}}}`],
+    );
+    const family: RowContract[] = [];
+    for (const undeclared of ["allow", "deny"])
+      for (const a of choices)
+        for (const b of choices) {
+          const cols = [a && `a: ${a}`, b && `b: ${b}`].filter(Boolean).join(", ");
+          family.push(rc(`{undeclared: ${undeclared}, columns: {${cols}}}`));
+        }
+    const le = (x: RowContract, z: RowContract) => fits(x, z).length === 0;
+    for (const R1 of family)
+      for (const R2 of family) {
+        const J = rowJoin(R1, R2);
+        expect(J).not.toBeNull();
+        if (!J) continue;
+        expect(le(R1, J) && le(R2, J)).toBe(true);
+        for (const U of family) {
+          if (le(R1, U) && le(R2, U)) expect(le(J, U), `${JSON.stringify(rowContractDoc(U))}`).toBe(true);
+        }
+      }
   });
 });
 
