@@ -25,6 +25,7 @@ Each other row is `row` with one change. `r ⊨ contract to d` at each depth:
 | s₆ | `model` is an `ext` named `other` | fails | fails | fails | an Ext's type name is checked with its kind |
 | s₇ | `gain` given as a bare `f64`, no value | holds | holds | unknown | limits need the value |
 | s₈ | `stats` is a `string` | fails | fails | fails | a `value_node` column holds a tree, not a string |
+| s₉ | `name` is eight `𝄞` | holds | holds | holds | length counts code points: 8, though UTF-16 writes it as 16 units |
 
 Sig fit, with each as the sig of a one-column contract:
 
