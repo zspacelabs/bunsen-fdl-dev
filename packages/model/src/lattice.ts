@@ -254,11 +254,14 @@ export function sigJoin(a: Sig, b: Sig): Sig | null {
 }
 
 /**
- * `R₁ ∨ R₂`: closed when both are, with every column, one-sided ones Maybe;
- * otherwise open, with only the columns both declare.
+ * `R₁ ∨ R₂`: closed when both are, otherwise open. The columns both declare,
+ * joined; and a column only one side declares, as Maybe, when the other side
+ * is closed (its rows never hold it). When the other side is open, its rows
+ * may hold that name with any value, so the join can't declare it.
  */
 export function rowJoin(a: RowContract, b: RowContract): RowContract | null {
-  const open = a.undeclared === "allow" || b.undeclared === "allow";
+  const closedA = a.undeclared === "deny";
+  const closedB = b.undeclared === "deny";
   const cols = new Map<string, Column>();
   for (const [c, x] of a.columns) {
     const y = b.columns.get(c);
@@ -266,12 +269,12 @@ export function rowJoin(a: RowContract, b: RowContract): RowContract | null {
       const j = columnJoin(x, y);
       if (!j) return null;
       cols.set(c, j);
-    } else if (!open) cols.set(c, { occurs: "maybe", type: x.type });
+    } else if (closedB) cols.set(c, { occurs: "maybe", type: x.type });
   }
-  if (!open) {
+  if (closedA) {
     for (const [c, y] of b.columns) if (!a.columns.has(c)) cols.set(c, { occurs: "maybe", type: y.type });
   }
-  return { undeclared: open ? "allow" : "deny", columns: cols };
+  return { undeclared: closedA && closedB ? "deny" : "allow", columns: cols };
 }
 
 /** `τ₁ ∨ τ₂`, or null. */
