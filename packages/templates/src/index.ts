@@ -24,6 +24,7 @@ type DocMap = Record<string, unknown>;
 
 interface Definition {
   readonly kind: DefinitionKind;
+  /** Its value; undefined when it is unbound (already reported). */
   readonly body: unknown;
   readonly scope: Scope;
   readonly path: string;
@@ -32,7 +33,8 @@ interface Definition {
 interface Scope {
   readonly parent: Scope | null;
   readonly defs: Map<string, Definition>;
-  readonly isRoot?: true;
+  /** On the outermost scope: the definitions being expanded, to refuse one that depends on itself. */
+  readonly active?: Set<Definition>;
 }
 
 function join(path: string, key: string): string {
@@ -58,8 +60,36 @@ function isRef(x: unknown): x is { $ref: string } {
  * removed. Problems are pushed onto `errs`, with their paths in the template.
  */
 export function templateToDoc(doc: unknown, values: TemplateValues = {}, errs: ReadError[] = []): unknown {
-  const root: Scope = { parent: null, defs: new Map(), isRoot: true };
-  return expandFlow(doc, root, "", errs, values);
+  const from = errs.length;
+  checkValues(doc, values, errs);
+  const outer: Scope = { parent: null, defs: new Map(), active: new Set() };
+  const out = expandFlow(doc, outer, "", errs, values);
+  dedupe(errs, from);
+  return out;
+}
+
+/** Refuses each name of `values` that isn't in the interface of `doc`. */
+function checkValues(doc: unknown, values: TemplateValues, errs: ReadError[]): void {
+  const block = isMap(doc) && isMap(doc.$definitions) ? doc.$definitions : {};
+  for (const name of Object.keys(values)) {
+    const kind = DEFINITION_KINDS.find((k) => isMap(block[k]) && name in block[k]);
+    if (!kind) err(errs, name, `'${name}' is not in the template's interface`);
+    else if ((block[kind] as Record<string, DocMap>)[name]?.public !== true) {
+      err(errs, name, `'${name}' is private: not in the template's interface`);
+    }
+  }
+}
+
+/** Keeps each problem once: a definition reached from several places reports once. */
+function dedupe(errs: ReadError[], from: number): void {
+  const seen = new Set<string>();
+  const kept = errs.slice(from).filter((e) => {
+    const k = `${e.path}\u0000${e.message}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  errs.splice(from, errs.length - from, ...kept);
 }
 
 /** A public root definition: one entry of a template's interface. */
@@ -157,7 +187,8 @@ export function templateSignature(doc: unknown): DocMap {
 /** Reads a node's `$definitions` block into a scope, or returns `parent` if it has none. */
 function scopeOf(node: unknown, parent: Scope, path: string, errs: ReadError[], values: TemplateValues): Scope {
   if (!isMap(node) || !("$definitions" in node)) return parent;
-  const isRoot = parent.isRoot === true;
+  // The document's root block is the one at path "": every other block is nested.
+  const isRoot = path === "";
   const scope: Scope = { parent, defs: new Map() };
   const block = isMap(node.$definitions) ? node.$definitions : {};
   const blockPath = join(path, "$definitions");
@@ -179,23 +210,16 @@ function scopeOf(node: unknown, parent: Scope, path: string, errs: ReadError[], 
       const pub = isRoot && d.public === true;
       if (!pub && !("value" in d)) err(errs, p, "a private definition needs a value: mark it public, or give it one");
       const value = pub && name in values ? values[name] : d.value;
-      if (value === undefined) {
-        err(errs, p, isRoot ? `'${name}' is unbound: give it a value` : "a nested definition needs a value");
-        continue;
-      }
+      if (value === undefined && pub) err(errs, p, `'${name}' is unbound: give it a value`);
+      // An unbound definition still shadows: its uses resolve to it, and give nothing.
       const def: Definition = { kind, body: value, scope, path: p };
       scope.defs.set(name, def);
-      if ("bound" in d && kind !== "config") bounded.push([def, d.bound]);
+      if (value !== undefined && "bound" in d && kind !== "config") bounded.push([def, d.bound]);
     }
   }
-  if (isRoot) {
-    for (const name of Object.keys(values)) {
-      const kind = DEFINITION_KINDS.find((k) => isMap(block[k]) && name in block[k]);
-      if (!kind) err(errs, name, `'${name}' is not in the template's interface`);
-      else if ((block[kind] as Record<string, DocMap>)[name]?.public !== true) {
-        err(errs, name, `'${name}' is private: not in the template's interface`);
-      }
-    }
+  // Every definition is checked, used or not: each reference in it must resolve.
+  for (const def of scope.defs.values()) {
+    if (def.body !== undefined) slot(def.kind, def.body, scope, def.path, errs, values);
   }
   // value ≤ bound, on the two with their references resolved.
   for (const [def, bound] of bounded) {
@@ -245,7 +269,6 @@ function slot(
   path: string,
   errs: ReadError[],
   values: TemplateValues,
-  seen: Set<Definition> = new Set(),
 ): unknown {
   if (kind === "config" && isMap(x) && "$$ref" in x) {
     const { $$ref, ...rest } = x;
@@ -261,14 +284,25 @@ function slot(
     err(errs, join(path, "$ref"), `'${x.$ref}' is a ${def.kind}; this slot takes a ${kind}`);
     return null;
   }
-  if (seen.has(def)) {
+  if (def.body === undefined) return null;
+  // A definition reached again while it is being expanded depends on itself,
+  // directly or through the definitions its value refers to. Its body goes
+  // through `slot`, so a config's `$$ref` escape is undone there too.
+  const active = outermost(scope).active ?? new Set<Definition>();
+  if (active.has(def)) {
     err(errs, def.path, `'${x.$ref}' depends on itself`);
     return null;
   }
-  seen.add(def);
-  return isRef(def.body)
-    ? slot(kind, def.body, def.scope, def.path, errs, values, seen)
-    : EXPAND[kind](def.body, def.scope, def.path, errs, values);
+  active.add(def);
+  const out = slot(kind, def.body, def.scope, def.path, errs, values);
+  active.delete(def);
+  return out;
+}
+
+function outermost(scope: Scope): Scope {
+  let s = scope;
+  while (s.parent) s = s.parent;
+  return s;
 }
 
 function withoutDefs(x: DocMap): DocMap {

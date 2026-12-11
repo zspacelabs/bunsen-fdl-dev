@@ -170,3 +170,32 @@ describe("template_signature", () => {
     expect(sig.stages).toBeUndefined();
   });
 });
+
+describe("template_to_doc, definitions and their scopes", () => {
+  test("a definition that depends on itself through a row is refused, not a stack overflow", () => {
+    const t = parseYaml(
+      "$definitions: {row: {r: {value: {columns: {a: {type: {row: {$ref: r}}}}}}}}\naccepts: {$ref: r}",
+    );
+    expect(expand(t).paths).toEqual(["$definitions.row.r"]);
+  });
+
+  test("an unused definition is still checked: its references must resolve", () => {
+    const t = parseYaml("$definitions: {sig: {spare: {value: {$ref: nowhere}}}}\naccepts: {columns: {}}");
+    expect(expand(t).paths).toEqual(["$definitions.sig.spare.$ref"]);
+  });
+
+  test("a config definition's value takes the $$ref escape, as an inline config does", () => {
+    const t = parseYaml(
+      "$definitions: {config: {k: {value: {$$ref: data, n: 1}}}}\nstages: [{op: {config: {$ref: k}}}]",
+    );
+    const { out, paths } = expand(t);
+    expect(paths).toEqual([]);
+    expect(out.stages[0].op.config).toEqual({ $ref: "data", n: 1 });
+  });
+
+  test("with no root block, a nested definition still can't be public, and values are still checked", () => {
+    const t = parseYaml("stages: [{$definitions: {sig: {s: {public: true, value: f64}}}}]");
+    expect(expand(t).paths).toEqual(["stages[0].$definitions.sig.s.public"]);
+    expect(expand(parseYaml("accepts: {columns: {}}"), { nope: 1 }).paths).toEqual(["nope"]);
+  });
+});
