@@ -5,11 +5,15 @@
 // outcomes rest on. The template examples are checked by @fdl/templates.
 import {
   apply,
+  checkFlow,
   columnMeet,
   exact,
+  exit,
   exitFits,
   fits,
   fold,
+  leaves,
+  outIds,
   processFits as processFitsWhy,
   type RefusalRecord,
   type Row,
@@ -362,9 +366,7 @@ describe("annotated examples", () => {
     expect(table(sigma[2])).toEqual({ image: v.v4, level: v.v2, mask: v.v5, note: v.v3 });
     expect(sigma).toHaveLength(3);
     expect(readIds.map((s) => [...s].sort())).toEqual([[v.v1], [v.v2, v.v4].sort()]);
-    const out = names(F.yields)
-      .map((c) => sigma[2]?.get(c))
-      .sort();
+    const out = [...outIds(F.stages, F.accepts, F.yields).values()].map(valueIdText).sort();
     expect(out).toEqual([v.v3, v.v4, v.v5].sort());
     const last = (id: string) => Math.max(0, ...readIds.map((s, n) => (s.includes(id) ? n + 1 : 0)));
     expect([v.v1, v.v2, v.v4].map(last)).toEqual([1, 2, 2]);
@@ -378,6 +380,28 @@ describe("annotated examples", () => {
     expect(verdicts(moved, R2).checks).toBe("fail");
     expect(verdicts(held, R2)).toEqual(HOLDS);
     expect(holdsReleasing(held, R2, ["level"])).toBe(false);
+  });
+
+  test("Example 7, an open output namespace: what it holds at the end is output", () => {
+    const F = flow(example("b7-open-out"));
+    expect(checkFlow(F).wellFormed).toBe(true);
+    const { sigma, readIds } = valueIds(F);
+    expect(table(sigma[1])).toEqual({
+      "meta.host": "entry/meta.host",
+      "meta.run_id": "entry/meta.run_id",
+      state: "entry/state",
+      summary: "1/summary",
+    });
+    // No stage reads meta.host: last(meta.host) is the entry.
+    expect(readIds[0]?.sort()).toEqual(["entry/meta.run_id", "entry/state"]);
+    // yields declares meta open, so the exit keeps it whole, host included.
+    const R1 = at(folded(F.stages, F.accepts), 1);
+    expect(leaves(exit(R1, F.yields))).toEqual(["state", "meta.run_id", "meta.host", "summary"]);
+    // So meta.host is in out, and no release mode releases it early.
+    const out = outIds(F.stages, F.accepts, F.yields);
+    expect(table(new Map([...out].map(([p, id]) => [p, valueIdText(id)])))).toEqual(table(sigma[1]));
+    // The leaves yields itself names leave meta.host out: the rule out replaces.
+    expect(leaves(F.yields)).not.toContain("meta.host");
   });
 
   test("Example 8: scalar kinds, limits, and sig fit by inclusion", () => {

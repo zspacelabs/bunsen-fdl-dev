@@ -51,6 +51,7 @@ keep(C, C′)   = C with its namespace's columns kept to C′'s:  keep(R′, Y�
 ```
 
 - The exit releases everything `yields` doesn't declare, inside namespaces too: a leaf of a namespace that `yields` declares closed, but without that leaf, is released at the exit. So no stage needs to drop what the output leaves out.
+- A namespace that `yields` declares open is kept whole: every value it holds at the end of the fold is output, whether `yields` names it or not, and no release mode drops it early ([Value IDs and Liveness](../semantics/runs.md)).
 
 ### `F wf` (Flow Well-Formedness: F's Stages Fold from Its Input, and the Result, Kept to F's Output Names, Fits Its Output)
 

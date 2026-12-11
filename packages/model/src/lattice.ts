@@ -149,13 +149,21 @@ function keep(R: RowContract, Y: RowContract): RowContract {
 }
 
 /**
+ * `exit(R)`: a flow's implicit final select, R kept to the paths `yields`
+ * (Y) declares. A namespace Y declares closed is kept to Y's columns; one Y
+ * declares open is kept whole, with everything R declares in it.
+ */
+export function exit(R: RowContract, Y: RowContract): RowContract {
+  return { undeclared: "deny", columns: keep(R, Y).columns };
+}
+
+/**
  * `exit(R) ≤ Y`: a flow's implicit final select keeps its last row state R
  * to the paths `yields` declares, and that must fit `yields`. Returns the
  * reasons it doesn't; empty means it does.
  */
 export function exitFits(R: RowContract, Y: RowContract): FitProblem[] {
-  const kept: RowContract = { undeclared: "deny", columns: keep(R, Y).columns };
-  return fits(kept, Y, "", [], ["exit(Rₙ)", "yields"]);
+  return fits(exit(R, Y), Y, "", [], ["exit(Rₙ)", "yields"]);
 }
 
 /** `R₁ ≤ R₂` and `R₂ ≤ R₁`. */

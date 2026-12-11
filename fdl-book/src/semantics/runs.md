@@ -31,10 +31,12 @@ ValueId = {
 
 read_ids(i)  = { Σᵢ₋₁(q) | q a leaf under a path in reads(Tᵢ) }
 end(v)       = the stage whose drop or update removes v, or the implicit final select if v ∉ out
-out          = { Σₙ(q) | q ∈ leaves(F.yields) }
+out          = { Σₙ(q) | q ∈ leaves(exit(Rₙ)) }
 ```
 
 Here `o.q` ranges over the leaf paths under o, q empty when o is itself a leaf. A value id is per leaf: a namespace has none, and everything said of values here is said of leaves.
+
+`out` is what the exit hands out ([`exit(R)`](../contracts/row-process-flow-contract.md#exitr-implicit-final-select-r-kept-to-the-paths-fyields-declares)), not only the leaves `F.yields` names. A namespace `F.yields` declares open is kept whole by the exit, so every value it holds at the end of the fold is in `out`, and no release mode releases it early, even one no stage reads. Taking `out` from `F.yields`' own leaves would miss these: the exit would still hand them out under Strict, while LastObserver released them after their last read, so the output row would depend on the release mode ([An Open Output Namespace](../examples/value-ids.md#an-open-output-namespace)).
 
 The same fold gives the stage contracts, the origins used by assembly, and liveness.
 

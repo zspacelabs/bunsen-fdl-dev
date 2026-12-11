@@ -56,6 +56,7 @@ const EXAMPLES: Record<string, Shape> = {
   "b6-records": { list: "AppendRefusal" },
   "b6-edit-failed": { list: "AppendRefusal" },
   "b7-rows": "values",
+  "b7-open-out": { doc: FLOW },
   "b8-scalars": { keys: { contract: { doc: ROW }, row: "values", sigs: { map: "Sig" } } },
   "b9-meet": { keys: { needs: { map: "Column" }, contract: { doc: ROW }, row: "values" } },
   "b10-renames": { doc: FLOW },
