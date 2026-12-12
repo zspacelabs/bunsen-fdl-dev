@@ -5,7 +5,13 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ReadError } from "@fdl/model";
-import { type TemplateValues, templateInterface, templateSignature, templateToDoc } from "@fdl/templates";
+import {
+  type DefinitionEnv,
+  type TemplateValues,
+  templateInterface,
+  templateSignature,
+  templateToDoc,
+} from "@fdl/templates";
 import { parseYaml } from "@fdl/yaml";
 import { describe, expect, test } from "vitest";
 
@@ -22,9 +28,13 @@ function example(id: string): Doc {
 }
 
 /** template_to_doc, with the paths of its errors. */
-function expand(doc: unknown, values: TemplateValues = {}): { out: Doc; paths: string[] } {
+function expand(
+  doc: unknown,
+  values: TemplateValues = {},
+  env: DefinitionEnv | null = null,
+): { out: Doc; paths: string[] } {
   const errs: ReadError[] = [];
-  const out = templateToDoc(doc, values, errs);
+  const out = templateToDoc(doc, values, errs, env);
   return { out, paths: errs.map((e) => e.path) };
 }
 
@@ -236,5 +246,80 @@ describe("template validity: every value and bound is of its group's kind", () =
     ]);
     expect(oneDef("type", { bound: 7, value: { sig: value } })).toEqual(["$definitions.type.x.bound"]);
     expect(oneDef("sig", { bound: value, value })).toEqual([]);
+  });
+});
+
+describe("definition environments: a lexical chain of maps, falling through to the parent", () => {
+  const f32 = { tensor: { dkind: "float", dtype: "f32", rank: 3 } };
+  const f16 = { tensor: { dkind: "float", dtype: "f16", rank: 3 } };
+  const env = (defs: DefinitionEnv["defs"], parent: DefinitionEnv | null = null): DefinitionEnv => ({ defs, parent });
+  const uses = (name: string) => parseYaml(`accepts: {columns: {x: {type: {sig: {$ref: ${name}}}}}}`);
+  const sigOf = (out: Doc) => out?.accepts?.columns?.x?.type?.sig;
+
+  test("a reference the template doesn't resolve is looked up in the environment", () => {
+    const { out, paths } = expand(uses("image"), {}, env({ image: { kind: "sig", value: f32 } }));
+    expect(paths).toEqual([]);
+    expect(sigOf(out)).toEqual(f32);
+  });
+
+  test("lookup falls through to the parent; an inner environment shadows an outer one", () => {
+    const outer = env({ image: { kind: "sig", value: f32 }, mask: { kind: "sig", value: "bool" } });
+    const inner = env({ image: { kind: "sig", value: f16 } }, outer);
+    expect(sigOf(expand(uses("image"), {}, inner).out)).toEqual(f16);
+    expect(sigOf(expand(uses("mask"), {}, inner).out)).toBe("bool");
+  });
+
+  test("the template's own definitions shadow the environment, nested ones in their subtree only", () => {
+    const e = env({ image: { kind: "sig", value: f32 } });
+    const root = parseYaml(
+      "$definitions: {sig: {image: {value: unit}}}\naccepts: {columns: {x: {type: {sig: {$ref: image}}}}}",
+    );
+    expect(sigOf(expand(root, {}, e).out)).toBe("unit");
+    const nested = parseYaml(`
+accepts: {columns: {x: {type: {sig: {$ref: image}}}}}
+stages:
+  - $definitions: {sig: {image: {value: unit}}}
+    op: {accepts: {columns: {y: {type: {sig: {$ref: image}}}}}}
+`);
+    const { out, paths } = expand(nested, {}, e);
+    expect(paths).toEqual([]);
+    expect(sigOf(out)).toEqual(f32);
+    expect(out.stages[0].op.accepts.columns.y.type.sig).toBe("unit");
+  });
+
+  test("an entry's references resolve in its own environment, never in the template's", () => {
+    const outer = env({ elem: { kind: "sig", value: f32 } });
+    const inner = env({ image: { kind: "type", value: { sig: { $ref: "elem" } } } }, outer);
+    const t = parseYaml("$definitions: {sig: {elem: {value: unit}}}\naccepts: {columns: {x: {type: {$ref: image}}}}");
+    const { out, paths } = expand(t, {}, inner);
+    expect(paths).toEqual([]);
+    expect(out.accepts.columns.x.type).toEqual({ sig: f32 });
+  });
+
+  test("an entry of the wrong kind refuses the reference; lookup doesn't pass over it", () => {
+    const outer = env({ image: { kind: "sig", value: f32 } });
+    const inner = env({ image: { kind: "row", value: { columns: {} } } }, outer);
+    expect(expand(uses("image"), {}, inner).paths).toEqual(["accepts.columns.x.type.sig.$ref"]);
+  });
+
+  test("values can't set an environment entry: it isn't in the interface", () => {
+    expect(expand(uses("image"), { image: f16 }, env({ image: { kind: "sig", value: f32 } })).paths).toEqual(["image"]);
+  });
+
+  test("an entry is checked when a reference reaches it, and only then", () => {
+    const e = env({ image: { kind: "sig", value: f32 }, broken: { kind: "sig", value: 7 } });
+    expect(expand(uses("image"), {}, e).paths).toEqual([]);
+    expect(expand(uses("broken"), {}, e).paths).toEqual(["$env[0].broken"]);
+  });
+
+  test("an entry that depends on itself is refused", () => {
+    const e = env({ a: { kind: "type", value: { list: { of: { $ref: "a" } } } } });
+    const t = parseYaml("accepts: {columns: {x: {type: {$ref: a}}}}");
+    expect(expand(t, {}, e).paths).toEqual(["$env[0].a"]);
+  });
+
+  test("an entry of no definition kind is refused, at its level", () => {
+    const outer = env({ odd: { kind: "process" as never, value: 1 } });
+    expect(expand(parseYaml("accepts: {columns: {}}"), {}, env({}, outer)).paths).toEqual(["$env[1].odd"]);
   });
 });
