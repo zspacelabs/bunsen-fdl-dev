@@ -14,7 +14,7 @@ description: |
   An optional `label` rides along untouched.
 accepts:
   columns:
-    image: {type: {sig: {tensor_data: {dkind: uint, dtype: u8, rank: 3}}}}
+    image: {type: {sig: {tensor_data: {dkind: int, dtype: u8, rank: 3}}}}
     stats:
       type:
         row:
@@ -47,7 +47,7 @@ stages:
       config: {to: f32, scale: 0.00392156862745098}
       accepts:
         columns:
-          pixels: {type: {sig: {tensor_data: {dkind: uint, dtype: u8, rank: 3}}}}
+          pixels: {type: {sig: {tensor_data: {dkind: int, dtype: u8, rank: 3}}}}
       yields:
         columns:
           x: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}

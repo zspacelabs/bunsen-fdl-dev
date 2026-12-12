@@ -2,4 +2,4 @@ columns:
   image:     {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}   # op.yields(img)
   seed:      {type: {sig: u64}}                         # carried
   note:      {occurs: maybe, type: {sig: string}}       # carried
-  histogram: {type: {sig: {tensor_data: {dkind: uint, dtype: u32, rank: 1}}}}      # op.yields(hist)
+  histogram: {type: {sig: {tensor_data: {dkind: int, dtype: u32, rank: 1}}}}      # op.yields(hist)
