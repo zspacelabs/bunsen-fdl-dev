@@ -15,5 +15,5 @@ op:
   yields:
     columns:
       img:  {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
-      hist: {type: {sig: {tensor_data: {dkind: uint, dtype: u32, rank: 1}}}}
+      hist: {type: {sig: {tensor_data: {dkind: int, dtype: u32, rank: 1}}}}
       peak: {type: {sig: f64}}  # ⑦
