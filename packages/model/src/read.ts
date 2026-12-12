@@ -594,6 +594,11 @@ export function readValue(x: unknown, path: string, errs: ReadError[]): Value | 
       err(errs, p, `${body} is outside ±(2⁵³ − 1), the integers a document may hold for now`);
       return null;
     }
+    const wrong = scalarValueProblem(v, body);
+    if (wrong) {
+      err(errs, p, wrong);
+      return null;
+    }
     return { variant: v, value: body };
   }
   if (v === "row") {
@@ -635,7 +640,64 @@ export function readValue(x: unknown, path: string, errs: ReadError[]): Value | 
     shape = null;
   }
   if (dkind === null || dtype === null || shape === null) return null;
+  if (value !== undefined) {
+    const wrong = tensorValueProblem(value, shape, dkind);
+    if (wrong) {
+      err(errs, joinPath(p, "value"), wrong);
+      return null;
+    }
+  }
   return { variant: v, dkind, dtype, shape, ...withValue };
+}
+
+// The examples' value form stands in for I/O: reading it gives only rows the
+// row data model allows, and never leaves a malformed value for satisfaction
+// to find.
+
+/** Why `x` can't be a value of the scalar kind `kind`, or null if it can. */
+function scalarValueProblem(kind: ScalarKind, x: ValueNode): string | null {
+  switch (kind) {
+    case "bool":
+      return typeof x === "boolean" ? null : "a bool value is true or false";
+    case "i64":
+      return Number.isInteger(x) ? null : "an i64 value is an integer";
+    case "u64":
+      return Number.isInteger(x) && (x as number) >= 0 ? null : "a u64 value is a non-negative integer";
+    case "f64":
+      return typeof x === "number" ? null : "an f64 value is a number, .inf, -.inf or .nan";
+    case "string":
+      return typeof x === "string" ? null : "a string value is text";
+    case "value_node":
+      return null;
+  }
+}
+
+/** The element kinds whose elements the reader knows; other kinds' elements are the value library's. */
+const ELEMENT: Readonly<Record<string, (x: unknown) => boolean>> = {
+  float: (x) => typeof x === "number",
+  int: (x) => Number.isInteger(x),
+  bool: (x) => typeof x === "boolean",
+};
+
+/**
+ * Why `x` can't be the data of a tensor of `shape` and `dkind`, or null if
+ * it can: lists nested to the rank, each of its axis's size, holding
+ * elements of the dkind. Rank 0 is a single element.
+ */
+function tensorValueProblem(x: unknown, shape: readonly number[], dkind: DKind): string | null {
+  const element = ELEMENT[dkind];
+  const at = (y: unknown, axis: number): string | null => {
+    if (axis === shape.length) return !element || element(y) ? null : `an element isn't a ${dkind} value`;
+    if (!Array.isArray(y) || y.length !== shape[axis]) {
+      return `axis ${axis} doesn't hold ${shape[axis]} entries, as the shape says`;
+    }
+    for (const e of y) {
+      const why = at(e, axis + 1);
+      if (why) return why;
+    }
+    return null;
+  };
+  return at(x, 0);
 }
 
 /** `Row = {Name: Value}` */
