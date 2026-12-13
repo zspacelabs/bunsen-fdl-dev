@@ -563,12 +563,32 @@ columns:
 `;
 
 describe("paths", () => {
-  test("an edit inside an open namespace is parent_open", () => {
+  test("edits inside an open namespace apply; a write replaces a hidden value", () => {
     const R = rc(NS_ROW);
     const f64 = "{yields: {columns: {v: {type: {sig: f64}}}}}";
-    expect(cases(apply(tx(`{write: {cfg.extra: v}, op: ${f64}}`), R))).toEqual(["parent_open:cfg.extra"]);
-    expect(cases(apply(tx(`{update: {cfg.gain: v}, op: ${f64}}`), R))).toEqual(["parent_open:cfg.gain"]);
-    expect(cases(apply(tx("{drop: [cfg.gain]}"), R))).toEqual(["parent_open:cfg.gain"]);
+    const str = "{yields: {columns: {v: {type: {sig: string}}}}}";
+    const ns = (res: ApplyResult) => nsRow(col(res.result, "cfg").type);
+    // A write of an undeclared path: whatever cfg held there, of any type, is released.
+    const w = apply(tx(`{write: {cfg.extra: v}, op: ${str}}`), R);
+    expect(w.records).toEqual([]);
+    expect(rowContractDoc(ns(w))).toEqual({
+      undeclared: "allow",
+      columns: { gain: { type: { sig: "f64" } }, extra: { type: { sig: "string" } } },
+    });
+    expect(w.marks.find((m) => m.name === "cfg.extra")?.mark).toBe("written ← v, replacing a hidden value if any");
+    // Update and drop of declared paths: the namespace stays open.
+    const u = apply(tx(`{update: {cfg.gain: v}, op: ${str}}`), R);
+    expect(u.records).toEqual([]);
+    expect(rowContractDoc(ns(u)).columns).toEqual({ gain: { type: { sig: "string" } } });
+    const d = apply(tx("{drop: [cfg.gain]}"), R);
+    expect(d.records).toEqual([]);
+    expect(rowContractDoc(ns(d))).toEqual({ undeclared: "allow", columns: {} });
+    // Still refused: a drop or update of an undeclared name, a write declared, and a write
+    // below an undeclared name (a namespace is created only by writing it whole).
+    expect(cases(apply(tx("{drop: [cfg.extra]}"), R))).toEqual(["drop_undeclared:cfg.extra"]);
+    expect(cases(apply(tx(`{update: {cfg.extra: v}, op: ${f64}}`), R))).toEqual(["update_undeclared:cfg.extra"]);
+    expect(cases(apply(tx(`{write: {cfg.gain: v}, op: ${f64}}`), R))).toEqual(["write_declared:cfg.gain"]);
+    expect(cases(apply(tx(`{write: {cfg.extra.x: v}, op: ${f64}}`), R))).toEqual(["parent_weak:cfg.extra.x"]);
     // Inside a closed namespace the same edits apply; the namespace itself may be edited whole.
     const ok = apply(tx(`{write: {b.z: v}, drop: [b.y], op: ${f64}}`), R);
     expect(ok.records).toEqual([]);

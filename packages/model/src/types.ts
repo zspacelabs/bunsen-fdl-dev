@@ -243,7 +243,6 @@ export type RefusalCase =
   | "update_undeclared"
   | "drop_undeclared"
   | "parent_weak"
-  | "parent_open"
   | "op_mismatch"
   | "target_conflict"
   | "open_row";

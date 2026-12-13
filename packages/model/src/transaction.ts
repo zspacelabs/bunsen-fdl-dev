@@ -284,25 +284,9 @@ export function apply(T: Transaction, R: RowContract): ApplyResult {
     }
   }
 
-  // An edit inside a namespace needs that namespace closed.
-  const parentOpen = (o: string, what: string) => {
-    const par = parentOf(R, o);
-    if (par && par.row.undeclared === "allow") {
-      const ns = o.slice(0, o.lastIndexOf("."));
-      records.push(
-        rec(
-          o,
-          "parent_open",
-          `${what} ${o} inside ${ns}, which is open: it may already hold the name undeclared`,
-          `close ${ns}`,
-        ),
-      );
-    }
-  };
   for (const o of T.drop) {
     if (!columnAt(R, o))
       records.push(rec(o, "drop_undeclared", `drop ${o}, which isn't declared`, "remove it from drop"));
-    else parentOpen(o, "drop");
   }
   for (const o of T.write.keys()) {
     if (columnAt(R, o)) {
@@ -330,7 +314,7 @@ export function apply(T: Transaction, R: RowContract): ApplyResult {
           "make the namespace Always, or write it whole",
         ),
       );
-    } else parentOpen(o, "write");
+    }
   }
   for (const o of T.update.keys()) {
     if (!columnAt(R, o)) {
@@ -347,7 +331,7 @@ export function apply(T: Transaction, R: RowContract): ApplyResult {
           `make ${weak} Always, or update ${weak} whole`,
         ),
       );
-    } else parentOpen(o, "update");
+    }
   }
 
   // R′ = (R − drop − dom(update)) ⊎ write ⊎ update, by path. An update
@@ -390,7 +374,11 @@ export function apply(T: Transaction, R: RowContract): ApplyResult {
     }
   }
   for (const [o, h] of T.write) {
-    if (!columnAt(R, o)) marks.push({ name: o, before: null, after: outCol(h), mark: `written ← ${h}`, read: false });
+    if (!columnAt(R, o)) {
+      // In an open namespace the path may hold a value undeclared: the write releases it.
+      const hidden = parentOf(R, o)?.row.undeclared === "allow" ? ", replacing a hidden value if any" : "";
+      marks.push({ name: o, before: null, after: outCol(h), mark: `written ← ${h}${hidden}`, read: false });
+    }
   }
   return { records, result: records.length ? null : result, marks };
 }

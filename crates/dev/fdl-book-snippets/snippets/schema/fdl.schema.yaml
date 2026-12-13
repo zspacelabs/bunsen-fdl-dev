@@ -375,7 +375,7 @@ $defs:
       column: {$ref: "#/$defs/Path"}
       case:
         enum: [new, gone, weak_input, weak_stage, wrong_type, write_declared, update_undeclared,
-               drop_undeclared, parent_weak, parent_open, op_mismatch, target_conflict, open_row]
+               drop_undeclared, parent_weak, op_mismatch, target_conflict, open_row]
       origin:
         anyOf:
           - const: entry

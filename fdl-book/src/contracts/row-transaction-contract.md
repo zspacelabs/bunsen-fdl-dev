@@ -55,7 +55,7 @@ RowTransactionOp = {
   - `Open`: Binds an op into the row; carries what it doesn't name.
     - `select`: Into the op: op name ← outer path. A path to a namespace selects it whole, as a namespace in the op's row. One outer name may feed several op names: values are immutable, so the op sees the same value under each.
     - `drop`: Outer paths that leave the row: a leaf, or a namespace with everything in it.
-    - `write`: Out of the op, to an undeclared path: outer path ← op name. Its parent must be present: a namespace is created only by writing it whole.
+    - `write`: Out of the op, to an undeclared path: outer path ← op name. Its parent must be present: a namespace is created only by writing it whole. In an open namespace the path may already hold a value undeclared, of any type: the write releases it and binds the new one ([Edits in Open Namespaces](#edits-in-open-namespaces)).
     - `update`: Out of the op, to a declared path: outer path ← op name. Every namespace above it must be Always: on a row where a Maybe namespace is absent, the update would create it holding only the updated column, and the new value is always bound.
     - `op`: The op: its contract, and the process that fills it. Absent: the identity on what `select` builds (below).
   - `Project`: Renames and keeps: out path ← outer path.
@@ -106,10 +106,10 @@ Judged against the declared columns of the one input contract R.
 ```text
 Open T applies at R   ⇔   T wf,  and
   • select(h) = o       ⇒  o ∈ paths(R),  and  R(o) ≤ op.accepts(h)
-  • o ∈ drop            ⇒  o ∈ paths(R),  and  closed(parent(o))
-  • o ∈ dom(write)      ⇒  o ∉ paths(R),  closed(parent(o)),  and parent(o) is R or a namespace declared Always, at every level
+  • o ∈ drop            ⇒  o ∈ paths(R)
+  • o ∈ dom(write)      ⇒  o ∉ paths(R),  and parent(o) is R or a namespace declared Always, at every level
                                                      judged before T's drops
-  • o ∈ dom(update)     ⇒  o ∈ paths(R),  closed(parent(o)),  and every namespace above o is declared Always
+  • o ∈ dom(update)     ⇒  o ∈ paths(R),  and every namespace above o is declared Always
 
 Project(K) applies at R   ⇔   cod(K) ⊆ paths(R),  and no two out paths overlap,
                               and, with carry,  for every out path o:  every path of R overlapping o is under cod(K),
@@ -162,13 +162,21 @@ flowchart LR
   end
 ```
 
+## Edits in Open Namespaces
+
+An open namespace may hold names its contract doesn't declare. A transaction reads, updates and drops the names it does declare, as in a closed one, and may write a name it doesn't: whatever value the namespace held under that name, if any, is released, and the path is bound to the op's output, declared from then on (`− dom(write)` in `put_T`).
+
+- **Why it is sound.** An undeclared value has no contract and no value id ([Value IDs and Liveness](../semantics/runs.md)): no rule promised anything about it, and no stage could read it, so releasing it breaks no promise, and the written column is what `T(R)` says.
+- **What it costs.** A caller's hidden value under that name is overwritten, not refused at entry. Refusing it would need a contract to state what an open namespace does *not* hold, which fit and join would have to carry ([Unimplemented](../unimplemented/rows-and-transactions.md)).
+- **What stays refused.** A drop or update of an undeclared name (`DropUndeclared`, `UpdateUndeclared`), and a write below an undeclared name, which would create a namespace in part (`ParentWeak`).
+
 ## Lens Laws
 
 An Open transaction reads its op row out of the outer row and puts the op's output back. Written as a get and a put:
 
 ```text
 get_T(r)      = { h ↦ r(select(h)) | h ∈ dom(select) }
-put_T(r, y)   = (r − drop − dom(update))  ⊎  { o ↦ y(h) | write(o) = h  or  update(o) = h }
+put_T(r, y)   = (r − drop − dom(update) − dom(write))  ⊎  { o ↦ y(h) | write(o) = h  or  update(o) = h }
 T[P](r)       = put_T(r, P(get_T(r)))
 
 T is a lens   ⇔   select is one-to-one,   update = select⁻¹,   write = ∅,   drop = ∅
