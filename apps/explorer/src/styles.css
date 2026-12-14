@@ -345,3 +345,270 @@ h3 button {
   font-size: 0.9rem;
   font-weight: normal;
 }
+
+/* ── the Append view ─────────────────────────────────────────────────────── */
+
+:root {
+  --ch-added: #1d7a3a;
+  --ch-released: #b3261e;
+  --ch-renamed: #2557c7;
+  --ch-updated: #0f7a80;
+  --ch-type: #8a3ea8;
+  --ch-strengthened: #6b5d00;
+  --ch-weakened: #a14d00;
+  --ch-inside: #4f5b70;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ch-added: #79d197;
+    --ch-released: #ff8a80;
+    --ch-renamed: #8ab4ff;
+    --ch-updated: #6fd6d6;
+    --ch-type: #e0a3f0;
+    --ch-strengthened: #e6d36b;
+    --ch-weakened: #f5ad6b;
+    --ch-inside: #a9b6cc;
+  }
+}
+
+.change-added {
+  --ch: var(--ch-added);
+}
+.change-released {
+  --ch: var(--ch-released);
+}
+.change-renamed {
+  --ch: var(--ch-renamed);
+}
+.change-updated {
+  --ch: var(--ch-updated);
+}
+.change-type_changed {
+  --ch: var(--ch-type);
+}
+.change-strengthened {
+  --ch: var(--ch-strengthened);
+}
+.change-weakened {
+  --ch: var(--ch-weakened);
+}
+.change-edited_inside {
+  --ch: var(--ch-inside);
+}
+.change-unchanged {
+  --ch: var(--muted);
+}
+
+ul.keytree {
+  list-style: none;
+  margin: 0.25rem 0;
+  padding: 0;
+}
+
+ul.keytree li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 1.7rem;
+  padding: 0 0.4rem 0 0.2rem;
+  border-left: 3px solid transparent;
+  border-radius: 3px;
+}
+
+ul.keytree li[data-change]:not([data-change="unchanged"]) {
+  border-left-color: var(--ch);
+  background: color-mix(in srgb, var(--ch) 12%, transparent);
+}
+
+ul.keytree li[data-change="unchanged"] {
+  opacity: 0.7;
+}
+
+ul.keytree .key {
+  font-weight: 600;
+}
+
+ul.keytree li[data-change="released"] .key {
+  text-decoration: line-through;
+}
+
+ul.keytree li.noted {
+  outline: 1px dashed var(--ch);
+}
+
+ul.keytree .guide {
+  align-self: stretch;
+  width: 1rem;
+  margin-right: -0.4rem;
+  border-left: 1px solid var(--border);
+  margin-left: 0.45rem;
+}
+
+ul.keytree .disclosure,
+ul.keytree .disclosure-space {
+  width: 1.2rem;
+  flex: none;
+}
+
+ul.keytree .disclosure {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--muted);
+  line-height: 1;
+}
+
+.change-symbol {
+  display: inline-block;
+  width: 1.1rem;
+  text-align: center;
+  font-weight: 700;
+  color: var(--ch);
+}
+
+ul.keytree .occurs {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+ul.keytree .occurs.maybe {
+  font-style: italic;
+}
+
+ul.keytree .type.ns {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.id-badge {
+  padding: 0 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+ul.keytree .detail {
+  font-size: 0.85rem;
+  color: var(--ch);
+}
+
+ul.keytree .note {
+  font-size: 0.8rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  color: var(--bg);
+  background: var(--ch);
+}
+
+ul.keytree.values .scalar {
+  color: var(--syn-string);
+}
+
+ul.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  list-style: none;
+  margin: 0.5rem 0;
+  padding: 0;
+  font-size: 0.9rem;
+}
+
+ul.legend li {
+  padding: 0 0.4rem;
+  border-left: 3px solid var(--ch);
+}
+
+.card.layer.not_reached {
+  opacity: 0.6;
+}
+
+.card.layer.refused,
+.card.layer.unread {
+  border-color: var(--fail);
+}
+
+.layer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.layer-buttons {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.layer-buttons button,
+.summary-head button {
+  padding: 0.1rem 0.5rem;
+  font-size: 0.85rem;
+}
+
+button[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.summary {
+  margin-top: 0.5rem;
+  padding-top: 0.25rem;
+  border-top: 1px solid var(--border);
+}
+
+.def-group h4 {
+  margin: 0.5rem 0 0.25rem;
+  color: var(--muted);
+}
+
+details.definition summary,
+details.output summary {
+  cursor: pointer;
+}
+
+details.output {
+  margin-top: 0.5rem;
+}
+
+.badge {
+  font-size: 0.8rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+}
+
+.badge.public {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.def-description {
+  color: var(--muted);
+}
+
+.controls .policy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.25rem 0;
+}
+
+.controls select,
+.controls input[type="text"] {
+  font: inherit;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.15rem 0.3rem;
+}

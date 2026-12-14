@@ -1,6 +1,6 @@
-/** Hash routes: `#/rows`, `#/flows`, `#/templates`, each with `?example=<id>`. */
+/** Hash routes: `#/rows`, `#/flows`, `#/templates`, `#/append`, each with `?example=<id>`. */
 
-export const VIEWS = ["rows", "flows", "templates"] as const;
+export const VIEWS = ["rows", "flows", "templates", "append"] as const;
 
 export type View = (typeof VIEWS)[number];
 

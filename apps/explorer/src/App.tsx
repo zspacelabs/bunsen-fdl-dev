@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { parseHash, type Route, routeHash, type View } from "./logic/route";
+import { AppendView } from "./views/AppendView";
 import { FlowsView } from "./views/FlowsView";
 import { RowsView } from "./views/RowsView";
 import { TemplatesView } from "./views/TemplatesView";
@@ -11,6 +12,7 @@ const NAV: readonly { view: View; title: string }[] = [
   { view: "rows", title: "Rows" },
   { view: "flows", title: "Flows" },
   { view: "templates", title: "Templates" },
+  { view: "append", title: "Append" },
 ];
 
 function useRoute(): [Route, (r: Route) => void] {
@@ -62,6 +64,9 @@ export function App() {
           {route.view === "flows" && <FlowsView example={route.example} onSelect={select("flows")} handoff={handoff} />}
           {route.view === "templates" && (
             <TemplatesView example={route.example} onSelect={select("templates")} onOpenFlow={openFlow} />
+          )}
+          {route.view === "append" && (
+            <AppendView example={route.example} onSelect={select("append")} onOpenFlow={openFlow} />
           )}
         </ErrorBoundary>
       </main>

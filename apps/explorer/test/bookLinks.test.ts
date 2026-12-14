@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
+import { appendPreset } from "../src/logic/appendPresets";
 import { flowPreset } from "../src/logic/flowPresets";
 import { parseHash } from "../src/logic/route";
 import { rowsPreset } from "../src/logic/rowPresets";
@@ -34,7 +35,9 @@ describe("the book's links into the explorer", () => {
       expect(hash, page).toMatch(/^#\/(rows|flows|templates)(\?example=[a-z0-9-]+)?$/);
       const r = parseHash(hash);
       if (r.example === null) continue;
-      const found = { rows: rowsPreset, flows: flowPreset, templates: templatePreset }[r.view](r.example);
+      const found = { rows: rowsPreset, flows: flowPreset, templates: templatePreset, append: appendPreset }[r.view](
+        r.example,
+      );
       expect(found, `${page}: ${hash}`).toBeDefined();
     }
   });
