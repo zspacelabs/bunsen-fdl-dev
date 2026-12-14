@@ -11,8 +11,7 @@ yields:
     level0:   {type: {sig: f64}}
 stages:
   - label: rename_seed                       # ①
-    select: {v: seed}
-    drop: [seed]
+    take: {v: seed}
     write: {run_seed: v}
   - label: copy_level                        # ②
     select: {v: level}

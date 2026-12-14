@@ -34,8 +34,8 @@ stages:
           s: {type: {sig: {f64: {finite: true}}}}
   # Scale x; scale is required here, and consumed.
   - label: scale_x
-    select: {x: x, s: scale}
-    drop: [scale]
+    select: {x: x}
+    take: {s: scale}
     update: {x: y}
     op:
       process: scale

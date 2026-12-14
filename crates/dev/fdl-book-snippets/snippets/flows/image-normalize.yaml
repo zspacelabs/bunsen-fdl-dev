@@ -1,8 +1,8 @@
 # Image preprocessing: upload host pixels, normalize, and present a fixed
 # output.
 #
-# Shows: write of a new column, select-and-drop (a move into the op), a
-# namespace of statistics selected whole and dropped whole, update, a
+# Shows: write of a new column, take (a select and a drop of one column: a
+# move into the op), a namespace of statistics taken whole, update, a
 # check written on an op output, an optional column carried through, a
 # closing project that renames and carries the rest, and labels, a
 # description and process bindings with config.
@@ -39,8 +39,7 @@ yields:
 stages:
   # The host image moves into the op; a device tensor x is new.
   - label: upload
-    select: {pixels: image}
-    drop: [image]
+    take: {pixels: image}
     write: {x: x}
     op:
       process: upload_image
@@ -54,8 +53,8 @@ stages:
   # Normalize x in place; the statistics namespace is consumed whole.
   - label: normalize
     description: Per-channel `(x - mean) / std`, channels last.
-    select: {x: x, stats: stats}
-    drop: [stats]
+    select: {x: x}
+    take: {stats: stats}
     update: {x: x}
     op:
       process: normalize

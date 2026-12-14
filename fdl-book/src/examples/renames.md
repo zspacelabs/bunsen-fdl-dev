@@ -6,7 +6,7 @@ Exercises a transaction with no op, a Project that carries, and the value ids bo
 {{#include ../../../crates/dev/fdl-book-snippets/snippets/examples/b10-renames.yaml}}
 ```
 
-- ① No op: the identity on what it selects. `run_seed` is written from `v`, which holds `seed`'s value, so `run_seed` keeps `seed`'s value id: `Σ₁(run_seed) = {birth: Entry, name: seed}`. `seed` leaves the row.
+- ① No op: the identity on what it selects. `take` selects `seed` as `v` and drops it. `run_seed` is written from `v`, which holds `seed`'s value, so `run_seed` keeps `seed`'s value id: `Σ₁(run_seed) = {birth: Entry, name: seed}`. `seed` leaves the row.
 - ② A duplicate: `level0` gets `level`'s value, and its id. `level` stays.
 - ③ A Project with `carry`: `frame` is `image`, renamed, and every column it neither reads nor names is carried. `R₃ = {frame, run_seed, level, level0}`, which is the flow's `yields`.
 
