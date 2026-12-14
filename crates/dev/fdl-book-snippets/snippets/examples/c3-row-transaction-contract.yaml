@@ -1,7 +1,7 @@
 label: blur_image                                               # ①
 description: Blurs the image by blur_sigma, which it consumes, and records when.
-select: {x: image, s: blur_sigma}                                # ②
-drop: [blur_sigma]                                               # ③
+select: {x: image}                                               # ②
+take: {s: blur_sigma}                                            # ③
 update: {image: y}                                               # ④
 write: {blurred_at: t}                                           # ⑤
 op:                                                              # ⑥

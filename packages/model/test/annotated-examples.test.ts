@@ -25,6 +25,7 @@ import {
   rowContractDoc,
   satisfies,
   type Transaction,
+  transactionDoc,
   type Verdicts,
   valueIds as valueIdsOf,
   valueIdText,
@@ -172,9 +173,12 @@ describe("annotated examples", () => {
   test("Example 3: one transaction, its result, a filling process and a project", () => {
     const R = contract(example("b3-row-contract"));
     const tx = example("b3-transaction");
-    expect(Object.keys(tx)).toEqual(["label", "description", "select", "drop", "write", "update", "op"]);
+    expect(Object.keys(tx)).toEqual(["label", "description", "select", "take", "write", "update", "op"]);
     const T = transaction(tx);
     if (T.form !== "open" || !T.op) throw new Error("expected an open transaction with an op");
+    // take is select and drop: written back, it is select and drop.
+    expect(transactionDoc(T)).toMatchObject({ select: { img: "image", g: "gain" }, drop: ["gain"] });
+    expect(transactionDoc(T)).not.toHaveProperty("take");
     expect(wellFormed(T)).toEqual([]);
     const res = apply(T, R);
     expect(res.records).toEqual([]);
@@ -685,6 +689,11 @@ describe("annotated examples", () => {
     const res = apply(T, R0);
     expect(res.records).toEqual([]);
     expect(names(res.result).sort()).toEqual(["blurred_at", "image", "label"]);
+    // ③ take: blur_sigma is selected as s, and dropped.
+    expect(T.form === "open" && [T.select.get("s")?.source.path, T.drop.map((d) => d.path)]).toEqual([
+      "blur_sigma",
+      ["blur_sigma"],
+    ]);
 
     // RowProcessFlowContract: the fold, and the exit releasing what yields leaves out.
     const F = flow(example("c4-row-process-flow-contract"));

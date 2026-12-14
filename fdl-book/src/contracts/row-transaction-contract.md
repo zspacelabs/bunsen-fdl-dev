@@ -9,8 +9,8 @@ A row transaction contract binds a process into a row: which columns go in, unde
 ```
 
 - ① A `label`, a short name for the stage, and a `description`, prose for the reader. No rule reads either.
-- ② **Select**: op path ← outer path. The op sees `image` as `x` and `blur_sigma` as `s`, and nothing else of the row.
-- ③ **Drop**: `blur_sigma` leaves the row. Selected and dropped, it moves into the op.
+- ② **Select**: op path ← outer path. The op sees `image` as `x`, `blur_sigma` as `s` (③), and nothing else of the row.
+- ③ **Take**: a select and a drop of the same path. The op sees `blur_sigma` as `s`, and `blur_sigma` leaves the row: selected and dropped, it moves into the op. `take` is written-form shorthand: `take: {s: blur_sigma}` is `select: {s: blur_sigma}, drop: [blur_sigma]` ([`take`](../documents/type-documents.md#take)).
 - ④ **Update**: `image` gets the op's `y`, a new value in a declared column. The old value is released.
 - ⑤ **Write**: `blurred_at` is new to the row: the op's `t`.
 - ⑥ The **op**: the contract the process must fit, and the process that fills it, by name. An op with no `process` is unbound, and a transaction with no op is the identity on what it selects (used to rename or copy columns).

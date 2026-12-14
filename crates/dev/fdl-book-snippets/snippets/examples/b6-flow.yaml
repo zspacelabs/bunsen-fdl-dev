@@ -11,8 +11,7 @@ yields:
 stages:
   - label: spend_seed                        # ①
     description: Moves seed into its op, and writes b (optional) and tmp.
-    select: {s: seed}
-    drop: [seed]
+    take: {s: seed}
     write: {b?: out?, tmp: scratch}
     op:
       accepts: {columns: {s: {type: {sig: u64}}}}
@@ -22,7 +21,6 @@ stages:
           scratch: {type: {sig: unit}}
   - label: consume_tmp                       # ②
     description: Moves tmp into an op that yields nothing.
-    select: {t: tmp}
-    drop: [tmp]
+    take: {t: tmp}
     op:
       accepts: {columns: {t: {type: {sig: unit}}}}

@@ -22,7 +22,7 @@ Exercises every refusal a transaction earns alone, against [One Transaction, Sta
 | `optional_read_of_optional` | accepted |  |  |
 
 - ① Not well formed: the op and the bindings disagree. These are refused before R is looked at.
-- ② An update releases the old value itself, so dropping the same name is a conflict, not a redundancy. So is writing and updating one name.
+- ② An update releases the old value itself, so dropping the same name is a conflict, not a redundancy. So is writing and updating one name. `update_and_drop` reads `seed` with `take: {s: seed}`, which is `select: {s: seed}, drop: [seed]`: the drop is the shorthand's own, and conflicts the same. The lens form, which reads `seed` and puts the op's `s` back, is `select: {s: seed}, update: {seed: s}` ([Lens Laws](../contracts/row-transaction-contract.md#lens-laws)).
 - ③ An op with an open `accepts`. `F wf` needs every op row of every stage closed ([RowProcessFlowContract](../contracts/row-process-flow-contract.md)).
 - ④ One transaction can't tell `New` from `Gone`, or `WeakInput` from `WeakStage`: the case depends on the flow's history ([Assembly](assembly.md)). `required_read_of_optional` is written unmarked, as the op needs `n`: the refusal is about the row, and the case's fix (Strengthen, or a required output upstream) makes `note` Always.
 - ⑤ The op accepts `n` as optional, so the read is sound, but its text doesn't say so: `note` may be absent in R, and `n` in the op row. Each side's link needs its `?` ([Marks](../contracts/row-transaction-contract.md#marks)).

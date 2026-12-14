@@ -6,8 +6,8 @@ Exercises [Building a Flow](../semantics/building-a-flow.md): every select case,
 {{#include ../../../crates/dev/fdl-book-snippets/snippets/examples/b6-flow.yaml}}
 ```
 
-- ① Stage 1 moves `seed` into its op, and writes `b` as Maybe and `tmp` as Always. `out` may be absent, so `b?` and `out?` are marked: where `out` is absent, `b` is too.
-- ② Stage 2 consumes `tmp`: it moves it into its op, which yields nothing. So `R₂ = {a, hint, b}`, with `hint` from R₀ and `b` from stage 1, and `tmp` is gone.
+- ① Stage 1 takes `seed`, moving it into its op, and writes `b` as Maybe and `tmp` as Always. `out` may be absent, so `b?` and `out?` are marked: where `out` is absent, `b` is too.
+- ② Stage 2 consumes `tmp`: it takes it into its op, which yields nothing. So `R₂ = {a, hint, b}`, with `hint` from R₀ and `b` from stage 1, and `tmp` is gone.
 
 Open in the explorer: [Flows](https://zspacelabs.ai/bunsen-fdl-dev/apps/explorer/#/flows?example=b6-flow), [Append](https://zspacelabs.ai/bunsen-fdl-dev/apps/explorer/#/append?example=b6-flow).
 
@@ -44,13 +44,13 @@ Two of the refusal records, in their serde form:
 {{#include ../../../crates/dev/fdl-book-snippets/snippets/examples/b6-records.yaml}}
 ```
 
-**An edit that fails.** The same flow, with stage 2 written as a Project instead of a drop:
+**An edit that fails.** The same flow, with stage 2 written as a Project instead of a take:
 
 ```yaml
 {{#include ../../../crates/dev/fdl-book-snippets/snippets/examples/b6-project-stage.yaml}}
 ```
 
-- ① It removes `tmp` as the drop did, so R₂ is unchanged, and every candidate above has the same outcome, except one. A Project keeps only what it names. `hint` and `b` may be absent, so each is marked on both sides: in R₁, and in the row the Project makes ([Marks](../contracts/row-transaction-contract.md#marks)).
+- ① It removes `tmp` from the row as the take did, so R₂ is unchanged, and every candidate above has the same outcome, except one. A Project keeps only what it names. `hint` and `b` may be absent, so each is marked on both sides: in R₁, and in the row the Project makes ([Marks](../contracts/row-transaction-contract.md#marks)).
 
 Now `read_c` with `extend: allow`: the edit `R₀′ = R₀ ⊎ {c ↦ op.accepts(x)}` still lets every earlier stage apply, but stage 2 doesn't keep `c`, so `c ∉ names(R₂′)`. The edit doesn't reach R₂, and the append is refused. The case is still `new`; the attempt is under `rule`:
 

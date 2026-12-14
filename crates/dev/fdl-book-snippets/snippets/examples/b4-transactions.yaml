@@ -9,8 +9,7 @@ missing_output:                              # ①
   write: {histogram: hist}
   op: {}
 update_and_drop:                             # ②
-  select: {s: seed}
-  drop: [seed]
+  take: {s: seed}
   update: {seed: s}
   op:
     accepts: {columns: {s: {type: {sig: u64}}}}
