@@ -8,6 +8,7 @@ import {
   columnMeet,
   type ReadError,
   readSig,
+  readValue,
   type Sig,
   sigFits,
   type ValueNode,
@@ -117,6 +118,34 @@ const yamlFiles = (dir: string) =>
     .map((f) => [`${dir}/${f}`, parseYaml(readFileSync(join(SNIPPETS, dir, f), "utf8"))] as const);
 
 const DOCUMENTS = [...yamlFiles("examples"), ...yamlFiles("flows")];
+
+describe("i64 and u64 limits and values lie within ±(2⁵³ − 1), for now", () => {
+  const sig = (text: string) => {
+    const errs: ReadError[] = [];
+    return [readSig(parseYaml(text), "", errs) !== null, errs.map((e) => e.path)] as const;
+  };
+  const value = (text: string) => {
+    const errs: ReadError[] = [];
+    return [readValue(parseYaml(text), "", errs) !== null, errs.map((e) => e.path)] as const;
+  };
+
+  test("a limit outside the range is refused, never rounded", () => {
+    expect(sig("{u64: {max: 9007199254740991}}")).toEqual([true, []]);
+    expect(sig("{i64: {min: -9007199254740991, max: 9007199254740991}}")).toEqual([true, []]);
+    // 2⁵³ itself, and 2⁵³ + 1, which a double rounds to 2⁵³.
+    expect(sig("{u64: {max: 9007199254740992}}")).toEqual([false, ["u64.max"]]);
+    expect(sig("{u64: {max: 9007199254740993}}")).toEqual([false, ["u64.max"]]);
+    expect(sig("{i64: {min: -9007199254740993}}")).toEqual([false, ["i64.min"]]);
+  });
+
+  test("a value written in a document is refused the same way", () => {
+    expect(value("{u64: 9007199254740991}")).toEqual([true, []]);
+    expect(value("{u64: 9007199254740993}")).toEqual([false, ["u64"]]);
+    expect(value("{i64: -9007199254740993}")).toEqual([false, ["i64"]]);
+    // f64 values are doubles: no such limit.
+    expect(value("{f64: 9007199254740993}")).toEqual([true, []]);
+  });
+});
 
 describe("f64 limits", () => {
   const sig = (text: string): [Sig | null, string[]] => {

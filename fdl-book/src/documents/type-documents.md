@@ -134,7 +134,7 @@ Field rules, checked by `doc_to_ir`:
 - Every column name is a `Name`: non-empty, with no `.`. Namespaces are written as nesting, never as dotted keys.
 - `dkind` and `dtype` name a kind and a dtype of the value library.
 - A `check` is a bound name: snake_case segments joined by `::`.
-- A scalar's `min` is not above its `max`, nor its `min_len` above its `max_len`; an `I64`'s limits are integers, a `U64`'s non-negative integers.
+- A scalar's `min` is not above its `max`, nor its `min_len` above its `max_len`; an `I64`'s limits are integers, a `U64`'s non-negative integers, and for now both lie within ±(2⁵³ − 1), as do `i64` and `u64` values written in a document: a larger integer is refused, never rounded. The schema's `DocumentInt` says the same.
 - An `F64`'s `min` and `max` are orderable: numbers or infinities, never NaN, which lies within no order (`{f64: {min: .nan}}` would not even fit itself). The infinities are limits (`{f64: {min: -.inf}}`), and a quoted `'.inf'` is text, refused like any other string. The schema refuses a NaN limit too: a limit is an `ExtendedNumber` (a number, `.inf` or `-.inf`), while free-form data may hold any `FloatNumber`, `.nan` included.
 - The writer emits a scalar kind with no limits as its bare tag.
 

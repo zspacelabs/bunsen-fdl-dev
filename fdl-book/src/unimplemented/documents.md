@@ -3,4 +3,5 @@
 Discussed in [#13](https://github.com/zspacelabs/bunsen-fdl-dev/issues/13).
 
 - **YAML shorthands**: shorter written forms for common cases, such as a column written as its bare sig. `write_template` would still emit the canonical form ([Reading and Writing](../documents/reading-and-writing.md)).
+- **The full 64-bit integer range**: `I64` and `U64` limits and written values lie within ±(2⁵³ − 1) for now, since a JavaScript reader holds numbers as doubles. Lifting it needs readers that keep integers exact (`bigint` in TypeScript), and writers that write them back exactly.
 - **Document versions**: a version or schema tag on a document, and whether one document may hold several flows.
