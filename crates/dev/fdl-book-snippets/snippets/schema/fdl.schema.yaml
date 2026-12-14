@@ -66,22 +66,29 @@ $defs:
     not: {required: [bound]}
 
   # ── numbers ──────────────────────────────────────────────────────────────
-  InfNumber:
+  # JSON has no non-finite numbers, so a YAML reader that hands a document
+  # to a JSON Schema validator keeps them as the canonical strings `.inf`,
+  # `-.inf` and `.nan` (serde-saphyr does).
+  ExtendedNumber:
     description: >-
-      An f64: a number, or a non-finite one in its YAML spelling. JSON has no
-      non-finite numbers, so a YAML reader that hands a document to a JSON
-      Schema validator keeps them as the canonical strings `.inf`, `-.inf`
-      and `.nan` (serde-saphyr does).
+      An ordered f64: a number, or an infinity in its YAML spelling (`.inf`,
+      `-.inf`). Never NaN, which lies within no order. What a limit is.
     anyOf:
       - type: number
-      - enum: [".inf", "-.inf", ".nan"]
+      - enum: [".inf", "-.inf"]
+  FloatNumber:
+    description: >-
+      Any f64: an ExtendedNumber, or NaN in its YAML spelling (`.nan`).
+    anyOf:
+      - {$ref: "#/$defs/ExtendedNumber"}
+      - const: ".nan"
 
   # ── values ───────────────────────────────────────────────────────────────
   ValueNode:
     description: Free-form data. CBOR's null, booleans, floats, text, arrays and text-keyed maps.
     anyOf:
       - type: ["null", boolean, string]
-      - {$ref: "#/$defs/InfNumber"}
+      - {$ref: "#/$defs/FloatNumber"}
       - {type: array, items: {$ref: "#/$defs/ValueNode"}}
       - {type: object, additionalProperties: {$ref: "#/$defs/ValueNode"}}
   ConfigValue:
@@ -150,7 +157,7 @@ $defs:
     anyOf:
       - {type: "null"}
       - type: object
-        properties: {min: {$ref: "#/$defs/InfNumber"}, max: {$ref: "#/$defs/InfNumber"}, finite: {type: boolean}}
+        properties: {min: {$ref: "#/$defs/ExtendedNumber"}, max: {$ref: "#/$defs/ExtendedNumber"}, finite: {type: boolean}}
         additionalProperties: false
   LenLimits:
     anyOf:

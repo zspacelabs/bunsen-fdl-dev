@@ -445,6 +445,13 @@ describe("annotated examples", () => {
     expect(fit(s.unfenced, gain)).toBe(false);
     expect(fit(gain, s.wide)).toBe(true);
     expect(fit(s.unfenced, s.wide)).toBe(true);
+
+    // NaN lies within no range: a limit refuses it without `finite`; a bare f64 holds it.
+    const holdsNaN = (sig: unknown) => verdicts(row({ x: { f64: Number.NaN } }), oneSig(sig)).checks;
+    expect(holdsNaN(s.unfenced)).toBe("fail");
+    expect(holdsNaN({ f64: { min: Number.NEGATIVE_INFINITY, max: Number.POSITIVE_INFINITY } })).toBe("fail");
+    expect(holdsNaN("f64")).toBe("pass");
+    expect(verdicts(row({ x: { f64: Number.POSITIVE_INFINITY } }), oneSig({ f64: { min: 0 } })).checks).toBe("pass");
   });
 
   test("Example 9: meet, restriction and descriptions", () => {

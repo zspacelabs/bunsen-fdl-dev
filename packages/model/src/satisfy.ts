@@ -74,6 +74,8 @@ function limitProblems(s: ScalarSig, value: unknown): string[] {
   const l = limitsOf(s);
   const out: string[] = [];
   if (typeof value === "number") {
+    // NaN lies within no range: any min or max refuses it, `finite` or not.
+    if (Number.isNaN(value) && (l.min !== undefined || l.max !== undefined)) out.push("NaN is within no range");
     if (l.min !== undefined && value < l.min) out.push(`${value} is below min ${l.min}`);
     if (l.max !== undefined && value > l.max) out.push(`${value} is above max ${l.max}`);
   }

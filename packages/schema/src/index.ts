@@ -26,8 +26,9 @@ export interface SchemaError {
 /**
  * A value as the schema sees it. JSON has no non-finite numbers, so a YAML
  * reader handing a document to a JSON Schema validator keeps them as their
- * YAML spellings, `.inf`, `-.inf` and `.nan`, as the schema's `InfNumber`
- * expects (the Rust tests' YAML reader does the same).
+ * YAML spellings, `.inf`, `-.inf` and `.nan`, as the schema's `ExtendedNumber`
+ * (a limit: no `.nan`) and `FloatNumber` expect (the Rust tests' YAML reader
+ * does the same).
  */
 export function toSchemaValue(value: unknown): unknown {
   if (typeof value === "number" && !Number.isFinite(value)) {
