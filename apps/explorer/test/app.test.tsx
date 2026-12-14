@@ -51,3 +51,80 @@ describe("the Templates view", () => {
     expect(screen.getByText("well formed")).toBeTruthy();
   });
 });
+
+describe("the Append view", () => {
+  const layerCards = () => screen.getAllByRole("region", { name: /^Layer \d+$/ });
+
+  test("a preset: definitions and input at the top, then its layers, with what each changed", () => {
+    window.location.hash = "#/append?example=b5-template";
+    render(<App />);
+    expect(screen.getByRole("heading", { name: /Definitions/ })).toBeTruthy();
+    expect(screen.getByText("smoothing")).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Input contract" })).toBeTruthy();
+    expect(layerCards().map((c) => c.dataset.status)).toEqual(["appended", "appended"]);
+    // Stage 2 writes mask: added, and highlighted as such.
+    const after2 = screen.getByRole("list", { name: "Row after stage 2" });
+    const mask = after2.querySelector('[data-path="mask"]');
+    expect(mask?.getAttribute("data-change")).toBe("added");
+    expect(screen.getByText("holds")).toBeTruthy();
+  });
+
+  test("appending a transaction adds a layer card at the bottom", async () => {
+    window.location.hash = "#/append?example=b5-flow";
+    render(<App />);
+    expect(layerCards()).toHaveLength(2);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Append transaction" }));
+    });
+    const cards = layerCards();
+    expect(cards).toHaveLength(3);
+    expect(cards[2]?.getAttribute("aria-label")).toBe("Layer 3");
+    expect(cards[2]?.dataset.status).toBe("appended");
+    expect(cards[2]?.textContent).toContain("new_layer");
+  });
+
+  test("a refused layer shows its records, and the layers below it aren't reached; input edits are shown", () => {
+    window.location.hash = "#/append?example=b6-appends";
+    render(<App />);
+    const cards = layerCards();
+    expect(cards.map((c) => c.dataset.status)).toEqual([
+      "appended",
+      "appended",
+      "appended",
+      "appended",
+      "appended",
+      "refused",
+      "not_reached",
+    ]);
+    expect(cards[5]?.textContent).toContain("weak_stage");
+    expect(cards[5]?.textContent).toContain("make stage 1's op output required, or accept optional here");
+    expect(cards[6]?.textContent).toContain("Not reached");
+    // The input card shows c added by layer 3's Extend.
+    const input = screen.getByRole("list", { name: "Input contract" });
+    const c = input.querySelector('[data-path="c"]');
+    expect(c?.getAttribute("data-change")).toBe("added");
+    expect(c?.textContent).toContain("layer 3: extend");
+  });
+
+  test("removing a layer recomputes the ones below; denying a rule refuses the layer that needs it", async () => {
+    window.location.hash = "#/append?example=b6-appends";
+    render(<App />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Remove layer 6" }));
+    });
+    expect(
+      layerCards()
+        .map((c) => c.dataset.status)
+        .slice(5),
+    ).toEqual(["appended"]);
+    await act(async () => {
+      fireEvent.change(screen.getByRole("combobox", { name: "Extend policy" }), { target: { value: "deny" } });
+    });
+    expect(
+      layerCards()
+        .map((c) => c.dataset.status)
+        .slice(2),
+    ).toEqual(["refused", "not_reached", "not_reached", "not_reached"]);
+    expect(layerCards()[2]?.textContent).toContain("permit c in the extend policy");
+  });
+});

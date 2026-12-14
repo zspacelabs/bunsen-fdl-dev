@@ -5,6 +5,7 @@ describe("routes", () => {
   test("a view, and an example", () => {
     expect(parseHash("#/flows?example=b5-flow")).toEqual({ view: "flows", example: "b5-flow" });
     expect(parseHash("#/templates")).toEqual({ view: "templates", example: null });
+    expect(parseHash("#/append?example=b6-appends")).toEqual({ view: "append", example: "b6-appends" });
   });
 
   test("anything unknown is the Rows view", () => {
