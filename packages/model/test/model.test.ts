@@ -694,3 +694,36 @@ describe("readers follow the book's defaults", () => {
     ).toEqual(["columns.x.type.sig.tensor.dkind"]);
   });
 });
+
+describe("the value form reads only rows the data model allows", () => {
+  const paths = (text: string) => errorPaths(readRow, y(text));
+
+  test("a scalar's value is of its kind", () => {
+    expect(paths("{g: {f64: 1.5}, n: {u64: 3}, i: {i64: -2}, b: {bool: true}, s: {string: x}}")).toEqual([]);
+    expect(paths("{g: {f64: .nan}, h: {f64: -.inf}, v: {value_node: {a: [1, x]}}}")).toEqual([]);
+    expect(paths("{g: {f64: abc}}")).toEqual(["g.f64"]);
+    expect(paths("{n: {u64: -1}}")).toEqual(["n.u64"]);
+    expect(paths("{n: {u64: 1.5}}")).toEqual(["n.u64"]);
+    expect(paths("{i: {i64: x}}")).toEqual(["i.i64"]);
+    expect(paths("{b: {bool: 1}}")).toEqual(["b.bool"]);
+    expect(paths("{s: {string: 7}}")).toEqual(["s.string"]);
+  });
+
+  test("a bare tag gives no value, and is read as before", () => {
+    expect(paths("{g: f64, s: string}")).toEqual([]);
+  });
+
+  test("a tensor's value has its shape, with elements of its dkind", () => {
+    const t = (dkind: string, shape: string, value: string) =>
+      paths(`{x: {tensor_data: {dkind: ${dkind}, dtype: d, shape: ${shape}, value: ${value}}}}`);
+    expect(t("float", "[]", "0.1")).toEqual([]);
+    expect(t("float", "[2, 2]", "[[1, 2], [3, .inf]]")).toEqual([]);
+    expect(t("int", "[3]", "[1, 2, 3]")).toEqual([]);
+    expect(t("bool", "[2]", "[true, false]")).toEqual([]);
+    expect(t("float", "[2, 2]", "[[1, 2], [3]]")).toEqual(["x.tensor_data.value"]);
+    expect(t("float", "[2]", "[[1], [2]]")).toEqual(["x.tensor_data.value"]);
+    expect(t("float", "[]", "[1]")).toEqual(["x.tensor_data.value"]);
+    expect(t("int", "[2]", "[1, 2.5]")).toEqual(["x.tensor_data.value"]);
+    expect(t("bool", "[1]", "[1]")).toEqual(["x.tensor_data.value"]);
+  });
+});
