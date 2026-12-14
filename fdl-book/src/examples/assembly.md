@@ -58,4 +58,13 @@ Now `read_c` with `extend: allow`: the edit `R₀′ = R₀ ⊎ {c ↦ op.accept
 
 With `extend: deny`, the record is the same with `permitted: false`: permitting Extend wouldn't help.
 
+**Extend into an open namespace.** A flow whose input carries an open namespace, and a candidate that reads a name in it the namespace doesn't declare:
+
+```yaml
+{{#include ../../../crates/dev/fdl-book-snippets/snippets/examples/b6-extend-open.yaml}}
+```
+
+- ① `cfg` is open: a row may hold names in it beside `gain`, undeclared.
+- ② `read_bias` reads `cfg.bias`, which no stage state declares: `New`. With Extend permitted, `R₀′` declares `bias` in `cfg`, as an `f64`, and `cfg` stays open. That edits `F.accepts`; no transaction edits inside `cfg`, so `ParentOpen` doesn't arise. Stage 1 still applies, and the read is guaranteed. A caller is then checked at entry: a row whose `cfg` holds `bias` as a string satisfied R₀, and doesn't satisfy R₀′; and a caller whose contract leaves `cfg` open without `bias` fit R₀, and doesn't fit R₀′.
+
 With Gone widened, this is the only way Extend's edit fails: a name no state has held is named by no stage, so no stage stops applying. Strengthen's edit only narrows a column to what every reader needs, which every stage that applied before still accepts.

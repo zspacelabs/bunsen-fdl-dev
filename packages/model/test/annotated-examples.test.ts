@@ -29,6 +29,7 @@ import {
   valueIdText,
   verdicts as verdictsOf,
   wellFormed,
+  withColumn,
 } from "@fdl/model";
 import { describe, expect, test } from "vitest";
 import { col, contract, type Doc, errorPaths, example, flow, names, nsRow, one, row, transaction } from "./support.js";
@@ -351,6 +352,29 @@ describe("annotated examples", () => {
     ).toEqual([["new", "c", true, [2]]]);
     // The attempted edit adds c with the contract its reader needs.
     expect(failed[0].rule.edit).toEqual({ extend: cands.read_c.op.accepts.columns.x });
+
+    // Extend into an open namespace: cfg is open, and declares no bias.
+    const open = example("b6-extend-open");
+    const Fo = flow(open.flow);
+    const read = transaction(open.read_bias);
+    const fo = folded(Fo.stages, Fo.accepts);
+    expect(cases(apply(read, at(fo, 1)).records)).toEqual(["new:cfg.bias"]);
+    // The edit declares bias in cfg, which stays open; every stage still applies, and the read is guaranteed.
+    const q = col(read.form === "open" ? (read.op?.accepts ?? null) : null, "b");
+    const R0o = withColumn(Fo.accepts, "cfg.bias", q);
+    expect(nsRow(col(R0o, "cfg").type).undeclared).toBe("allow");
+    const foo = folded(Fo.stages, R0o);
+    expect(cases(apply(read, at(foo, 1)).records)).toEqual([]);
+    expect(exitFits(at(foo, 1), Fo.yields)).toEqual([]);
+    // The caller is checked at entry: a hidden bias of the wrong kind passes R₀, and not R₀′.
+    const image = { tensor: { dkind: "float", dtype: "f32", shape: [3, 4, 4] } };
+    const hidden = row({ image, cfg: { row: { gain: "f64", bias: "string" } } });
+    expect(verdicts(hidden, Fo.accepts)).toEqual(HOLDS);
+    expect(verdicts(hidden, R0o).variant).toBe("fail");
+    expect(verdicts(row({ image, cfg: { row: { gain: "f64", bias: "f64" } } }), R0o)).toEqual(HOLDS);
+    // No probing: a caller whose cfg is open without bias fits R₀, not R₀′.
+    expect(fits(Fo.accepts, Fo.accepts)).toEqual([]);
+    expect(fits(Fo.accepts, R0o).map((p) => p.path)).toEqual(["cfg.bias"]);
 
     // The refusal records are written in their serde form.
     const recs: Doc[] = example("b6-records");
