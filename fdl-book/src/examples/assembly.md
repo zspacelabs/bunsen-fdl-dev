@@ -9,11 +9,13 @@ Exercises [Building a Flow](../semantics/building-a-flow.md): every select case,
 - ① Stage 1 moves `seed` into its op, and writes `b` as Maybe and `tmp` as Always. `out` may be absent, so `b?` and `out?` are marked: where `out` is absent, `b` is too.
 - ② Stage 2 consumes `tmp`: it moves it into its op, which yields nothing. So `R₂ = {a, hint, b}`, with `hint` from R₀ and `b` from stage 1, and `tmp` is gone.
 
-Open in the explorer: [Flows](https://zspacelabs.ai/bunsen-fdl-dev/apps/explorer/#/flows?example=b6-flow).
+Open in the explorer: [Flows](https://zspacelabs.ai/bunsen-fdl-dev/apps/explorer/#/flows?example=b6-flow), [Append](https://zspacelabs.ai/bunsen-fdl-dev/apps/explorer/#/append?example=b6-flow).
 
 ```yaml
 {{#include ../../../crates/dev/fdl-book-snippets/snippets/examples/b6-appends.yaml}}
 ```
+
+Open in the explorer: [Append](https://zspacelabs.ai/bunsen-fdl-dev/apps/explorer/#/append?example=b6-appends), with `read_c`, `read_hint`, `read_a_unit`, `read_b` and `read_a` appended in turn under both `allow`: each edit to R₀ is shown with the layer that made it, `read_b` is refused, and `read_a` is not reached.
 
 The outcome under four `AssemblyRules`; an omitted policy is `deny`:
 
@@ -63,6 +65,8 @@ With `extend: deny`, the record is the same with `permitted: false`: permitting 
 ```yaml
 {{#include ../../../crates/dev/fdl-book-snippets/snippets/examples/b6-extend-open.yaml}}
 ```
+
+Open in the explorer: [Append](https://zspacelabs.ai/bunsen-fdl-dev/apps/explorer/#/append?example=b6-extend-open).
 
 - ① `cfg` is open: a row may hold names in it beside `gain`, undeclared.
 - ② `read_bias` reads `cfg.bias`, which no stage state declares: `New`. With Extend permitted, `R₀′` declares `bias` in `cfg`, as an `f64`, and `cfg` stays open. That edits `F.accepts`; no transaction edits inside `cfg`, so `ParentOpen` doesn't arise. Stage 1 still applies, and the read is guaranteed. A caller is then checked at entry: a row whose `cfg` holds `bias` as a string satisfied R₀, and doesn't satisfy R₀′; and a caller whose contract leaves `cfg` open without `bias` fit R₀, and doesn't fit R₀′.

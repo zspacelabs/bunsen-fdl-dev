@@ -32,7 +32,7 @@ describe("the book's links into the explorer", () => {
     expect(all.length).toBeGreaterThan(10);
     for (const [page, hash] of all) {
       if (hash === "") continue;
-      expect(hash, page).toMatch(/^#\/(rows|flows|templates)(\?example=[a-z0-9-]+)?$/);
+      expect(hash, page).toMatch(/^#\/(rows|flows|templates|append)(\?example=[a-z0-9-]+)?$/);
       const r = parseHash(hash);
       if (r.example === null) continue;
       const found = { rows: rowsPreset, flows: flowPreset, templates: templatePreset, append: appendPreset }[r.view](

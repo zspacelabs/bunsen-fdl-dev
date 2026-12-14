@@ -76,7 +76,7 @@ Reading the template resolves it into a plain document: every reference replaced
 
 | Part | What it answers |
 | --- | --- |
-| [Web Demos](web-demos.md) | The fdl explorer: a web app that checks rows, flows and templates as you edit them, opening on the examples of this book. |
+| [Web Demos](web-demos.md) | The fdl explorer: a web app that checks rows, flows and templates as you edit them, and builds a flow one transaction at a time, opening on the examples of this book. |
 | [Beyond the Spec](beyond/index.md) | What lies outside the spec's current rules: future work by area, drafts of decisions already taken, and variants deferred or excluded. |
 | [Annotated Examples](examples/index.md) | Worked examples that exercise every rule, each checked by a test. |
 | [Contracts](contracts/index.md) | What a contract means: row, process, transaction and flow contracts, the judgements over them, and the [notation](contracts/notation.md): every formal symbol, with how to read it aloud. |
