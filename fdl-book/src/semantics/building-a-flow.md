@@ -94,7 +94,7 @@ ok(R₀′)   ⇔   Tᵢ applies at Rᵢ₋₁′  for every i ∈ 1..n,   where
 ### Rule Extend (a Read of a Column New to the Flow Joins Its Input)
 
 ```text
-Given     Tₙ₊₁.select(h) = c,   c ∉ paths(Rᵢ)  for every i ∈ 0..n,   parent(c) present, closed and Always in R₀,
+Given     Tₙ₊₁.select(h) = c,   c ∉ paths(Rᵢ)  for every i ∈ 0..n,   parent(c) present and Always in R₀,
           and q = ∧ { op.accepts(h′) | Tₙ₊₁.select(h′) = c } is defined
 Edit      R₀′ = R₀ ⊎ { c ↦ q }
 Reaches   ok(R₀′),  and  c ∈ paths(Rₙ′)
@@ -114,6 +114,9 @@ Accepted  reaches,  and  permits(rules.strengthen, c)
 - Strengthen makes the input column what every reader needs: required if a reader needs it Always, within the tightest limits any reader needs, with every reader's checks. It covers `WeakInput`, and a `WrongType` whose column the flow carried unchanged from its input and whose need has a meet with it. A `WrongType` with no meet (an `f64` read as an `i64`) stays refused.
 - Its edit never fails to reach: the narrower column fits wherever the old one did, so every earlier stage still applies.
 
+- **An open parent.** parent(c) may be open: then c is a name it doesn't declare, which a row of R₀ may hold hidden, and the edit declares it, with the contract its reader needs. From R₀′ on, the caller is checked at entry: a hidden value at c that doesn't satisfy q is refused there, and a caller whose contract leaves that namespace open must declare c, since fit doesn't probe ([Row Fit](../contracts/row-contract.md#r₁--r₂-row-fit-every-row-of-r₁-is-a-row-of-r₂)). This is how a flow reads a name its caller sends, undeclared, in an open namespace. The edit is to the flow's input contract, not to a row: no transaction writes, updates or drops inside the namespace, so `ParentOpen`, which refuses those, doesn't arise, and the namespace stays open. Without the edit, the read stays refused, `New`: no stage reads a name nothing declares.
+  - **Why.** Weighed: refusing every read of an undeclared name (sound, but a flow can't take a setting its caller passes in an open bag without restating the bag); reading it unchecked (probing: the read would trust a value no contract describes); and declaring it on the input, as Extend does for any new column. Chosen: Extend, so the read is checked as every input is, at entry.
+  - **What it costs.** The flow's input states one more column, and a caller that sends the namespace open must now declare it. Nothing earlier in the flow changes: no stage held c, so every stage still applies (`ok`), and an earlier write of c would have declared it, so Extend wouldn't be tried.
 - **Several needs of one new column** (one transaction selecting c into more than one op path) combine by meet ([RowContract](../contracts/row-contract.md#meet)): Extend adds the weakest column that fits them all, once. If they have no meet, Extend's Given fails, and c is refused as `New`.
 
 **Every rule is tried** when its Given holds, whether or not its policy permits it. If the edit reaches Rₙ and is permitted, the column is fine. Otherwise the column is refused with its own case (`New`, `WeakInput` or `WrongType`), and the attempt is recorded under `rule`: the edit, whether it is permitted, and the stages that stop it. So a refusal says whether permitting the rule would help.

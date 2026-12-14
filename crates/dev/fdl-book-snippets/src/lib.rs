@@ -87,6 +87,10 @@ mod tests {
         ("b6-project-stage", Doc(TX)),
         ("b6-records", List("AppendRefusal")),
         ("b6-edit-failed", List("AppendRefusal")),
+        (
+            "b6-extend-open",
+            Keys(&[("flow", Doc(FLOW)), ("read_bias", Doc(TX))]),
+        ),
         ("b7-rows", Values),
         ("b7-open-out", Doc(FLOW)),
         (

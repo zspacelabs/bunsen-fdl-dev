@@ -1,0 +1,28 @@
+flow:
+  accepts:
+    columns:
+      image: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+      cfg:                                                       # ①
+        type:
+          row:
+            undeclared: allow
+            columns:
+              gain: {type: {sig: f64}}
+  yields:
+    columns:
+      image: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+  stages:
+    - label: apply_gain
+      select: {x: image, g: cfg.gain}
+      update: {image: y}
+      op:
+        accepts:
+          columns:
+            x: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+            g: {type: {sig: f64}}
+        yields:
+          columns:
+            y: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+read_bias:                                                       # ②
+  select: {b: cfg.bias}
+  op: {accepts: {columns: {b: {type: {sig: f64}}}}}
