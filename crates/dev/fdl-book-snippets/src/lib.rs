@@ -349,6 +349,20 @@ mod tests {
         }
     }
 
+    /// `take`, the shorthand for a select and a drop of the same path, has
+    /// `select`'s shape, and stands beside every open-transaction field.
+    #[test]
+    fn take_is_an_open_transaction_field() {
+        let tx = validator(TX);
+        for doc in [
+            "{select: {s: sigma}, take: {x: image, h.k?: meta?.k?}, drop: [tmp]}",
+            "{take: {h: {k: a.b}}, update: {image: out}, op: {}}",
+        ] {
+            let value: Value = serde_saphyr::from_str(doc).unwrap();
+            assert!(tx.is_valid(&value), "refused: {doc}");
+        }
+    }
+
     /// Documents `parse_template` refuses: each must fail the schema.
     #[test]
     fn refused_documents_fail_the_schema() {
@@ -381,6 +395,13 @@ mod tests {
             ),
             ("carry without project", TX, "{carry: true, drop: [a]}"),
             ("project beside op", TX, "{project: {a: a}, op: {}}"),
+            ("project beside take", TX, "{project: {a: a}, take: {x: a}}"),
+            ("carry beside take", TX, "{take: {x: a}, carry: true}"),
+            (
+                "a mark above a take op path's leaf",
+                TX,
+                "{take: {x?.a: w}}",
+            ),
             (
                 "unknown occurs",
                 "Column",

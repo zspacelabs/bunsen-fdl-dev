@@ -290,6 +290,11 @@ $defs:
       description: {type: string}
       $definitions: {$ref: "#/$defs/Definitions"}
       select: {$ref: "#/$defs/OutToOuter"}
+      take:
+        description: >-
+          Written-form shorthand: `take: {k: v}` is `select: {k: v}, drop: [v]`,
+          marks and all. doc_to_ir expands it; the writer never emits it.
+        $ref: "#/$defs/OutToOuter"
       drop: {type: array, items: {$ref: "#/$defs/MarkedPath"}, uniqueItems: true}
       write: {$ref: "#/$defs/OuterToOp"}
       update: {$ref: "#/$defs/OuterToOp"}
@@ -301,7 +306,14 @@ $defs:
       carry: [project]
     if: {required: [project]}
     then:
-      not: {anyOf: [{required: [select]}, {required: [drop]}, {required: [write]}, {required: [update]}, {required: [op]}]}
+      not:
+        anyOf:
+          - {required: [select]}
+          - {required: [take]}
+          - {required: [drop]}
+          - {required: [write]}
+          - {required: [update]}
+          - {required: [op]}
   RowProcessFlowContractTemplateDoc:
     type: object
     properties:

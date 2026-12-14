@@ -241,6 +241,8 @@ describe("annotated examples", () => {
 
     expect(errorPaths(readTransaction, { label: "two\nlines", op: {} })).toEqual(["label"]);
     expect(errorPaths(readTransaction, { op: { config: { by: 2 } } })).toEqual(["op.config"]);
+    expect(errorPaths(readTransaction, { project: { a: "a" }, drop: ["b"] })).toEqual(["drop"]);
+    expect(errorPaths(readTransaction, { select: { x: "image" }, take: { x: "gain" } })).toEqual(["take.x"]);
     expect(errorPaths(readRowContract, { columns: { a: { occurs: "sometimes", type: { sig: "unit" } } } })).toEqual([
       "columns.a.occurs",
     ]);

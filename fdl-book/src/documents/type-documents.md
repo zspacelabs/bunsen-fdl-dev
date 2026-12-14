@@ -232,6 +232,7 @@ RowTransactionContractDoc = {
   label: Text?,
   description: Text?,
   select: {Text → OutPathsDoc}?,
+  take: {Text → OutPathsDoc}?,
   drop: [Text]?,
   write: {Text → Text}?,
   update: {Text → Text}?,
@@ -256,12 +257,13 @@ RowTransactionOpDoc = {
   - `label`: Becomes a `Label`.
   - `description`: Becomes `Markdown`.
   - `select`: Op path ← outer path. Omitted: empty.
+  - `take`: Shorthand for a `select` and a `drop` of the same outer paths: op path ← outer path, and each outer path leaves the row, so its value moves into the op. Expanded by `doc_to_ir` ([below](#take)). Omitted: empty.
   - `drop`: Becomes a set. Omitted: empty.
   - `write`: Outer path ← op path. Omitted: empty.
   - `update`: Outer path ← op path. Omitted: empty.
   - `op`: The op. Omitted: no op, the identity on what `select` builds.
   - `project`: Out path ← outer path: a `Project` action's `keys`.
-- `OutPathsDoc`: An entry of `select` or `project`, under its key: a `Text`, the outer path; or a map, which constructs the namespace its key names and holds that namespace's own entries. `{x: {a: w, b: z}}` and `{x.a: w, x.b: z}` are one map.
+- `OutPathsDoc`: An entry of `select`, `take` or `project`, under its key: a `Text`, the outer path; or a map, which constructs the namespace its key names and holds that namespace's own entries. `{x: {a: w, b: z}}` and `{x.a: w, x.b: z}` are one map.
   - `carry`: With `project`: carry the columns it neither reads nor names. Omitted: `false`.
 - `RowTransactionOpDoc`: A written RowTransactionOp.
   - `process`: The bound process's name. Omitted: unbound.
@@ -271,17 +273,17 @@ RowTransactionOpDoc = {
 
 Field rules, checked by `doc_to_ir`:
 
-- `project` stands alone: beside it only `label`, `description` and `carry`. `carry` only with `project`.
+- `project` stands alone: beside it only `label`, `description` and `carry`, so `take` with `project` is refused, as `select` with it is. `carry` only with `project`.
 - A `label` is one non-empty line.
 - `drop` names each path once.
-- Paths (both sides of `select`, `write`, `update` and `project`, and `drop`) are `Name`s joined by `.`. A nested `select` or `project` entry is flattened: its key's path, then each key below it, joined by `.`.
-- A link of any path may be marked: its `Name`, then `?` (`meta?.host`, `n?`), a plain YAML scalar in keys and values, flow and block ([Marks](../contracts/row-transaction-contract.md#marks)). A `select` op path or a `project` out path is marked on its last link only: a key whose value is a map takes no mark.
-- A map's keys, flattened, and `drop`'s paths, are compared unmarked: `a` and `a?` are one path, and may not both appear. A nested map holds at least one entry.
+- Paths (both sides of `select`, `take`, `write`, `update` and `project`, and `drop`) are `Name`s joined by `.`. A nested `select`, `take` or `project` entry is flattened: its key's path, then each key below it, joined by `.`.
+- A link of any path may be marked: its `Name`, then `?` (`meta?.host`, `n?`), a plain YAML scalar in keys and values, flow and block ([Marks](../contracts/row-transaction-contract.md#marks)). A `select` or `take` op path, or a `project` out path, is marked on its last link only: a key whose value is a map takes no mark.
+- A map's keys, flattened, and `drop`'s paths, are compared unmarked: `a` and `a?` are one path, and may not both appear. `select` and `take` are one map of op paths: an op path in both is refused, at its `take` entry. A nested map holds at least one entry.
 - A `config` needs a `process`.
 - A `process` is a bound name: snake_case segments joined by `::`.
 - Every name is non-empty. Then the transaction is well formed (`T wf`, [RowTransactionContract](../contracts/row-transaction-contract.md)).
 
-The writer emits `label, description, select, drop, write, update, op`, or `label, description, project, carry`, and in the op `process, config, accepts, yields`. It writes each path with the marks it was read with, tolerated ones included, and `select` and `project` dotted.
+The writer emits `label, description, select, drop, write, update, op`, or `label, description, project, carry`, and in the op `process, config, accepts, yields`. It writes each path with the marks it was read with, tolerated ones included, and `select` and `project` dotted. It never emits `take`: a take is written as the `select` and `drop` entries it stands for, and is not recovered.
 
 ```text
 label: leapfrog
@@ -301,6 +303,29 @@ op:
     columns:
       e:  {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
       h:  {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+```
+
+### `take` {#take}
+
+`take` names a common case, a column selected and dropped, which moves into the op ([RowTransactionContract](../contracts/row-transaction-contract.md)). `doc_to_ir` expands it before every other rule, and the value has no `take`:
+
+```text
+select(T)   = doc.select ⊎ doc.take
+drop(T)     = doc.drop ∪ cod(doc.take)          as a set of paths
+```
+
+- **Marks pass through, on both sides.** `take: {k?: v?}` is `select: {k?: v?}, drop: [v?]`: the drop's marks and the select's outer marks are both judged against R ([Marks](../contracts/row-transaction-contract.md#marks)).
+- **Op paths work as in `select`**, dotted or nested: `take: {h.k: a.b}` builds `h` in the op row, and drops `a.b`.
+- **One outer path is dropped once.** `take: {a: x, b: x}` selects `x` twice and drops it once. A path `take` drops and `drop` names too is one drop, not a repeat. Written with two different marks (`take: {a: x, b: x?}`, or `take: {n?: x?}, drop: [x]`), it is refused at the `take` entry, as `drop: [x, x?]` is.
+- **No rule changes.** No contract rule, judgement, lens law or value-id rule reads `take`; each reads the `select` and `drop` it expands to. So `take: {x: image}, update: {image: x}` is a drop and an update of one path, refused `TargetConflict`, as the same `select`, `drop` and `update` are: the lens form is `select: {x: image}, update: {image: x}` ([Lens Laws](../contracts/row-transaction-contract.md#lens-laws)).
+- **Written back as select and drop.** `ir_to_doc` writes canonical form, with no shorthand ([Reading and Writing](reading-and-writing.md)).
+- **Why.** A column selected and dropped is how most values enter an op, and written as two fields, its move is split across the text: the reader matches `select`'s outer paths against `drop`'s. Weighed: no shorthand (one form, but the move spelled twice); `take` as a field of the `Open` action (every rule, law and refusal would read a third field); shorthand in the document. Chosen: shorthand, so no rule changes.
+- **What it costs.** Two ways to write one transaction, and a document written back has `select` and `drop` where its author wrote `take`.
+
+```text
+take: {x: image}            ≡   select: {s: blur_sigma, x: image}
+select: {s: blur_sigma}         drop: [scratch, image]
+drop: [scratch]
 ```
 
 ## RowProcessFlowContractDoc {#rowprocessflowcontractdoc}

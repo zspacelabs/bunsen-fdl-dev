@@ -87,6 +87,7 @@ export type AppendAction =
 /** The text a new layer starts from: a transaction that reads nothing and changes nothing, with its shape in comments. */
 export const NEW_LAYER = `# A transaction, appended after every layer above it.
 # select: {x: column}        op path ← outer path
+# take: {x: column}          select it and drop it: it moves into the op
 # drop: [column]
 # write: {new_column: y}     outer path ← op path
 # update: {column: y}
