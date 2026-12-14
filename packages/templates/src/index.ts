@@ -39,6 +39,27 @@ interface Definition {
   readonly path: string;
   /** Where its value was given: `<path>.value`, or the name, for a caller's value. */
   readonly valuePath: string;
+  /** An entry of an environment given from outside: its value is checked when a reference reaches it. */
+  readonly outside?: true;
+}
+
+/** One definition given from outside the template: its kind and its value. */
+export interface EnvEntry {
+  readonly kind: DefinitionKind;
+  readonly value: unknown;
+}
+
+/**
+ * A definition environment: a map of definitions by name, falling through to
+ * its parent. Definition names resolve through a lexical chain of them: a
+ * template's nested blocks are the inner links, its root block the next, and
+ * the environment its user gives the outer ones. An entry's references
+ * resolve in its own environment, never in the template's. Process and check
+ * names are other namespaces, and never looked up here.
+ */
+export interface DefinitionEnv {
+  readonly defs: Readonly<Record<string, EnvEntry>>;
+  readonly parent?: DefinitionEnv | null;
 }
 
 interface Scope {
@@ -70,13 +91,50 @@ function isRef(x: unknown): x is { $ref: string } {
  * reference replaced by what it names and every `$definitions` block
  * removed. Problems are pushed onto `errs`, with their paths in the template.
  */
-export function templateToDoc(doc: unknown, values: TemplateValues = {}, errs: ReadError[] = []): unknown {
+export function templateToDoc(
+  doc: unknown,
+  values: TemplateValues = {},
+  errs: ReadError[] = [],
+  env: DefinitionEnv | null = null,
+): unknown {
   const from = errs.length;
   checkValues(doc, values, errs);
-  const outer: Scope = { parent: null, defs: new Map(), active: new Set() };
-  const out = expandFlow(doc, outer, "", errs, values);
+  const out = expandFlow(doc, envScope(env, errs), "", errs, values);
   dedupe(errs, from);
   return out;
+}
+
+/**
+ * The scope chain an environment makes, outermost last, above an empty root
+ * that holds the definitions being expanded. Level d (0 is the innermost)
+ * reports its entries at `$env[d].<name>`. An entry of no definition kind is
+ * refused; an entry's value is checked only when a reference reaches it.
+ */
+function envScope(env: DefinitionEnv | null, errs: ReadError[]): Scope {
+  const levels: DefinitionEnv[] = [];
+  for (let e = env; e; e = e.parent ?? null) levels.push(e);
+  let scope: Scope = { parent: null, defs: new Map(), active: new Set() };
+  for (let d = levels.length - 1; d >= 0; d--) {
+    const level: Scope = { parent: scope, defs: new Map() };
+    for (const [name, entry] of Object.entries((levels[d] as DefinitionEnv).defs)) {
+      const path = `$env[${d}].${name}`;
+      if (!isMap(entry) || !isKind(entry.kind as string) || !("value" in entry)) {
+        err(errs, path, "an environment entry is {kind, value}, with a definition kind");
+        continue;
+      }
+      const def: Definition = {
+        kind: entry.kind,
+        body: entry.value,
+        scope: level,
+        path,
+        valuePath: path,
+        outside: true,
+      };
+      level.defs.set(name, def);
+    }
+    scope = level;
+  }
+  return scope;
 }
 
 /** Refuses each name of `values` that isn't in the interface of `doc`. */
@@ -331,8 +389,14 @@ function slot(
     return null;
   }
   active.add(def);
+  const before = errs.length;
   const out = slot(kind, def.body, def.scope, def.path, errs, values);
   active.delete(def);
+  // An environment's entry is checked against its kind where it is used, as a
+  // template's own definitions are where they are defined.
+  if (def.outside && out !== null && kind !== "config" && errs.length === before) {
+    asRow(kind, out, def.valuePath, errs);
+  }
   return out;
 }
 
