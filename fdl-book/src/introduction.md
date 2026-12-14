@@ -13,7 +13,7 @@ fdl is a draft: the semantics are still being settled, and anything here may cha
 | Part | Status |
 | --- | --- |
 | The contracts, documents and templates | Specified in this book; the larger open problems are tensor bounds ([#7](https://github.com/zspacelabs/bunsen-fdl-dev/issues/7)), tensor shapes ([#8](https://github.com/zspacelabs/bunsen-fdl-dev/issues/8)) and dependent patterns ([#9](https://github.com/zspacelabs/bunsen-fdl-dev/issues/9)). Every annotated example is checked against the JSON Schema, in Rust and in TypeScript, and every outcome its notes state is checked by the TypeScript implementation. |
-| Run semantics | Drafted only, in [Unimplemented](unimplemented/run-semantics.md) ([#10](https://github.com/zspacelabs/bunsen-fdl-dev/issues/10)): what a run checks, its failure records, monitors, ports. |
+| Run semantics | Drafted only, in [Drafts](beyond/drafts.md#run-semantics) ([#10](https://github.com/zspacelabs/bunsen-fdl-dev/issues/10)): what a run checks, its failure records, monitors, ports. |
 | The Rust implementation | Its foundation, `bunsen-dyn-values` (type-erased values with codecs and a registry), is in the repository. The fdl crate itself is yet to be written against this book; [Rust Implementation](rust/index.md) is its plan ([#14](https://github.com/zspacelabs/bunsen-fdl-dev/issues/14)). |
 | The TypeScript implementation | The `@fdl/*` packages: reading and writing, every judgement, transactions and flows, templates and signatures. |
 | Web demos | Published: the [fdl explorer](https://zspacelabs.ai/bunsen-fdl-dev/apps/explorer/), with views of rows, flows and templates ([Web Demos](web-demos.md), [#15](https://github.com/zspacelabs/bunsen-fdl-dev/issues/15)). |
@@ -77,7 +77,7 @@ Reading the template resolves it into a plain document: every reference replaced
 | Part | What it answers |
 | --- | --- |
 | [Web Demos](web-demos.md) | The fdl explorer: a web app that checks rows, flows and templates as you edit them, opening on the examples of this book. |
-| [Unimplemented](unimplemented/index.md) | What the spec leaves out for now, by area, with drafts of decisions already taken. |
+| [Beyond the Spec](beyond/index.md) | What lies outside the spec's current rules: future work by area, drafts of decisions already taken, and variants deferred or excluded. |
 | [Annotated Examples](examples/index.md) | Worked examples that exercise every rule, each checked by a test. |
 | [Contracts](contracts/index.md) | What a contract means: row, process, transaction and flow contracts, the judgements over them, and the [notation](contracts/notation.md): every formal symbol, with how to read it aloud. |
 | [Semantics](semantics/index.md) | What can be done with a contract, independent of any language or runtime: building a flow, binding, value ids and liveness, and reports. |

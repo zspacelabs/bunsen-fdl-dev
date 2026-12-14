@@ -134,7 +134,7 @@ CheckRef = {
   - `U64`: An unsigned 64-bit integer.
     - `min`: The least value allowed. Absent: no bound.
     - `max`: The greatest value allowed. Absent: no bound.
-  - For now, an `I64` or `U64` limit, or a value written in a document, lies within ±(2⁵³ − 1): integers every reader holds exactly, a JavaScript number included, so no reader rounds one and every implementation compares them alike. Larger ones are refused where they are read ([Type Documents](../documents/type-documents.md)). The full 64-bit range waits on readers that keep integers exact ([Unimplemented](../unimplemented/documents.md)).
+  - For now, an `I64` or `U64` limit, or a value written in a document, lies within ±(2⁵³ − 1): integers every reader holds exactly, a JavaScript number included, so no reader rounds one and every implementation compares them alike. Larger ones are refused where they are read ([Type Documents](../documents/type-documents.md)). The full 64-bit range waits on readers that keep integers exact ([Future Work](../beyond/future/documents.md)).
   - `F64`: A 64-bit float. NaN, Infinity and -Infinity are values of it unless `finite`. **Limits must be orderable**, on both sides of the comparison: a limit is a number or an infinity, never NaN ([Type Documents](../documents/type-documents.md)), and a value judged by a limit must be one too. NaN lies within no order, so a `min` or a `max` refuses it, `finite` or not; the infinities are ordered, and judged by the limits like any number. So `{f64: {min: -.inf, max: .inf}}` is any number but NaN, and a bare `f64` admits NaN.
     - `min`: The least value allowed. Absent: no bound.
     - `max`: The greatest value allowed. Absent: no bound.
@@ -230,7 +230,7 @@ r ↾ R   = { c ↦ r(c) | c ∈ dom(r) ∩ names(R) }
 
 - Restriction keeps a row's declared part and drops the rest, so a row that holds more than R declares (an environment, a stored row) can be judged by `r ↾ R ⊨ R to d`. Satisfaction itself stays strict: `r ⊨ R` still refuses an undeclared name in a closed R.
 - It acts on the top level only. A namespace value is kept whole, and its own contract judges it.
-- Whether a run restricts its input before checking it is part of [Run Semantics](../unimplemented/run-semantics.md).
+- Whether a run restricts its input before checking it is drafted with run semantics ([Drafts](../beyond/drafts.md#a-run)).
 
 ### Values Have No Equality
 
@@ -408,7 +408,7 @@ s₁ ∨ s₂   undefined unless s₁ and s₂ are the same kind;  then
 
 A tensor sig gives each axis a size or `_`, compared one column at a time, and nothing more: no named axes (`[c, h, w]` beside `[h, w]`) and no expressions (`h * w`). This is the smallest form that puts shapes in contracts and judges them statically, at depth `Sig`, on descriptions too; and it changes the form of no rule: only the order on a tensor leaf, from equality to an inclusion axis by axis. `rank: 3` already meant `[_, _, _]`.
 
-Its cost: a size does not pass through a process whose contract doesn't name it. A process of `[_, _, _] → [_, _, _]` can't fill an op whose `yields` promises `[3, _, _]`, so a size survives a flow only along carried columns, or through processes that state it, as a scalar's limits do today. Named axes, scoped to a row or to a process contract, would lift that; they change row fit, process fit, meet and the fold, and are [Unimplemented](../unimplemented/types-and-presence.md). Nothing written here is withdrawn when they come: `AxisSize` gains a case.
+Its cost: a size does not pass through a process whose contract doesn't name it. A process of `[_, _, _] → [_, _, _]` can't fill an op whose `yields` promises `[3, _, _]`, so a size survives a flow only along carried columns, or through processes that state it, as a scalar's limits do today. Named axes, scoped to a row or to a process contract, would lift that; they change row fit, process fit, meet and the fold, and are [Future Work](../beyond/future/types-and-presence.md). Nothing written here is withdrawn when they come: `AxisSize` gains a case.
 
 The form is the static part of bunsen's [shape contracts](https://docs.rs/bunsen/0.46.0/bunsen/contracts/index.html), written the same way: `_` for an axis of any size, and an integer for a fixed one, so `[3, _, _]` means one thing in both. bunsen's fuller pattern language also has named params and labels (`"h" = _`), expressions over them (`"h_wins" * "size"`) and `...`, and solves them against each shape at run time. In a contract those are relations between sizes, or a rank left open, so they wait with named axes; when they come, they take bunsen's syntax.
 

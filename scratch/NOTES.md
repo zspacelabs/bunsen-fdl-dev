@@ -31,13 +31,16 @@ never moved or changed, until fdl is settled.
 
 ## Open in the specification
 
-The book's Unimplemented section is the list; the larger items:
+The book's Beyond the Spec chapter is the list (Future Work, Drafts,
+Deferred, Excluded); the larger items:
 
 - **Run semantics**: what a run checks and exposes, monitors, early exit,
   run failure records, ports. Drafts are in the book.
 - **Weak sigs**: wildcards in sigs, which would make a definition's `bound`
   useful for tensors and external types.
-- **Edits inside open namespaces**, guarded edits, composing selects.
+- **Edits inside open namespaces**, composing selects. Guard keywords are
+  excluded; namespace creation and writes into open namespaces are
+  deferred.
 - **Reference libraries**: definitions shared across documents.
 - **YAML shorthands** and **document versions**.
 
