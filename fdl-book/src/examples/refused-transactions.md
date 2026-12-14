@@ -8,8 +8,8 @@ Exercises every refusal a transaction earns alone, against [One Transaction, Sta
 
 | Transaction | Refused as | Column | Rule broken |
 |----|----|----|----|
-| `unfed_input` | `OpMismatch` | `g` | `dom(select) = names(op.accepts)` |
-| `missing_output` | `OpMismatch` | `histogram` | `cod(write) ∪ cod(update) ⊆ names(op.yields)` |
+| `unfed_input` | `OpMismatch` | `g` | every path of `op.accepts` is fed by an op path |
+| `missing_output` | `OpMismatch` | `histogram` | `cod(write) ∪ cod(update) ⊆ paths(op.yields)` |
 | `update_and_drop` | `TargetConflict` | `seed` | `dom(update) ∩ drop = ∅` |
 | `open_op_row` | `OpenRow` | `op.accepts` | every op row of a flow is closed |
 | `write_declared` | `WriteDeclared` | `seed` | `o ∈ dom(write) ⇒ o ∉ paths(R)` |

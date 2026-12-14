@@ -11,7 +11,7 @@ Exercises [RowTransactionContract](../contracts/row-transaction-contract.md): ev
 ```
 
 - ① `label` and `description` are for readers; no rule reads them. The keys are in writer order: `label, description, select, drop, write, update, op`.
-- ② `select` maps op name ← outer name. `T wf` needs `dom(select) = names(op.accepts)`: here `{img, g}` both times. `T applies at R` needs each `R(o) ≤ op.accepts(h)`: `R(image) ≤ op.accepts(img)` and `R(gain) ≤ op.accepts(g)`.
+- ② `select` maps op path ← outer path. `T wf` needs the op paths to be what `op.accepts` declares: here `{img, g}` both times. `T applies at R` needs each `R(o) ≤ op.accepts(h)`: `R(image) ≤ op.accepts(img)` and `R(gain) ≤ op.accepts(g)`.
 - ③ `gain` is selected and dropped: it moves into the op, and leaves the row.
 - ④ `histogram` isn't in R, so it is written. A write to a declared name is refused (`WriteDeclared`, [Refused Transactions](refused-transactions.md)).
 - ⑤ `image` is in R, so it is updated. The old value is released before the new one is bound.

@@ -31,7 +31,7 @@ import {
   wellFormed,
 } from "@fdl/model";
 import { describe, expect, test } from "vitest";
-import { col, contract, type Doc, errorPaths, example, flow, names, one, row, transaction } from "./support.js";
+import { col, contract, type Doc, errorPaths, example, flow, names, nsRow, one, row, transaction } from "./support.js";
 
 const plain = rowContractDoc;
 
@@ -579,6 +579,32 @@ describe("annotated examples", () => {
     const atAccepts = (k: string) => cases(apply(transaction(txs[k]), F.accepts).records);
     expect(atAccepts("overlapping")).toEqual(["target_conflict:bundle"]);
     expect(atAccepts("into_maybe")).toEqual(["parent_weak:meta.note"]);
+
+    // Op paths: two spellings of one select, a namespace it constructs, and op paths on both sides.
+    const ops = example("b12-op-paths");
+    const dotted = transaction(ops.dotted);
+    expect(transaction(ops.nested)).toStrictEqual(dotted);
+    const copied = apply(dotted, F.accepts);
+    expect(copied.records).toEqual([]);
+    const copy = col(copied.result, "copy");
+    expect(copy.occurs).toBe("always");
+    expect(plain(nsRow(copy.type))).toEqual({
+      columns: {
+        image: { type: { sig: { tensor: { dkind: "float", dtype: "f32", rank: 3 } } } },
+        host: { occurs: "maybe", type: { sig: "string" } },
+      },
+    });
+    expect(table(valueIds({ ...F, stages: [dotted] }).sigma[1])).toMatchObject({
+      "copy.image": "entry/bundle.image",
+      "copy.host": "entry/meta.host",
+    });
+    const fromOps = apply(transaction(ops.from_op_paths), F.accepts);
+    expect(fromOps.records).toEqual([]);
+    expect(fromOps.marks.find((m) => m.name === "bundle.image")?.mark).toBe("updated ← out.image");
+    expect(atOps("overlapping_op_paths")).toEqual(["target_conflict:pair"]);
+    function atOps(k: string) {
+      return cases(apply(transaction(ops[k]), F.accepts).records);
+    }
   });
 
   test("Contract overviews: what each chapter's opening example states", () => {

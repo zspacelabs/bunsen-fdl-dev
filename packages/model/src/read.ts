@@ -121,26 +121,18 @@ function oneKey<K extends string>(x: unknown, variants: readonly K[], path: stri
 }
 
 /**
- * How one side of a transaction's entry is written: a single link (an op
- * name) or a path, and which of its links may be marked `?` (`why`: the
+ * Which links of a path in a transaction may be marked `?` (`why`: the
  * message when a mark stands where it may not).
  */
 interface PathForm {
-  readonly single: boolean;
   readonly marks: "any" | "last" | "none";
   readonly why?: string;
 }
 
 function readMarkedPath(x: unknown, path: string, errs: ReadError[], form: PathForm): MarkedPath | null {
   const p = parseMarkedPath(x);
-  if (!p || (form.single && p.links.length !== 1)) {
-    err(
-      errs,
-      path,
-      form.single
-        ? "expected an op name: a name (non-empty, with no '.' or '?'), marked name? if it may be absent"
-        : "expected a path: non-empty names joined by '.', each marked name? if it may be absent",
-    );
+  if (!p) {
+    err(errs, path, "expected a path: non-empty names joined by '.', each marked name? if it may be absent");
     return null;
   }
   const marked = (form.marks === "last" ? p.links.slice(0, -1) : form.marks === "none" ? p.links : []).some(
@@ -484,17 +476,71 @@ export function readProcessContract(x: unknown, path: string, errs: ReadError[])
 }
 
 /** An outer path, read or dropped: any link may be marked. */
-const OUTER: PathForm = { single: false, marks: "any" };
-/** An op name, selected into: a single link, which may be marked. */
-const OP_NAME: PathForm = { single: true, marks: "any" };
-/** A path written or updated, and the op name written from: no marks. */
-const PUT_PATH: PathForm = { single: false, marks: "none", why: "a write or update target takes no ? mark" };
-const PUT_NAME: PathForm = { single: true, marks: "none", why: "a write or update source takes no ? mark" };
-/** A project's out path: only its last link may be marked; the namespaces above it are Always. */
+const OUTER: PathForm = { marks: "any" };
+/** A path written or updated, and the op path written from: no marks. */
+const PUT_PATH: PathForm = { marks: "none", why: "a write or update target takes no ? mark" };
+const PUT_OP_PATH: PathForm = { marks: "none", why: "a write or update source takes no ? mark" };
+/**
+ * An out path: an op path select builds, or a project's out path. Only its
+ * last link may be marked: the namespaces above it are constructed, Always
+ * (or, for a project with carry, carried Always).
+ */
 const OUT_PATH: PathForm = {
-  single: false,
   marks: "last",
-  why: "only an out path's last link takes ?: the namespaces above it are created Always, or carried Always",
+  why: "only an out path's last link takes ?: a namespace it constructs is Always, and its key takes no ?",
+};
+
+/**
+ * An out path's map, `select` or `project`: `target: source`, in either
+ * spelling. A string is a source path; a map constructs the namespace its key
+ * names, and holds that namespace's own entries (`{x: {a: w}}` is `{x.a: w}`).
+ * Flattened to dotted out paths, keyed unmarked.
+ */
+function readOutBindings(x: unknown, path: string, errs: ReadError[]): Map<string, Binding> | null {
+  if (x === undefined || x === null) return new Map();
+  const m = new Map<string, Binding>();
+  let ok = true;
+  const walk = (y: unknown, p: string, above: MarkedPath | null): void => {
+    if (!isMap(y)) {
+      err(errs, p, "expected a map, out path: source path, or out path: {a namespace's entries}");
+      ok = false;
+      return;
+    }
+    if (above && Object.keys(y).length === 0) {
+      // Out paths are written dotted: an empty namespace has no out path.
+      err(errs, p, "a namespace an out path constructs holds an entry");
+      ok = false;
+    }
+    for (const [t, s] of Object.entries(y)) {
+      const at = joinPath(p, t);
+      const key = readMarkedPath(t, at, errs, isMap(s) ? NAMESPACE_KEY : OUT_PATH);
+      if (key === null) {
+        ok = false;
+        continue;
+      }
+      const target: MarkedPath = above
+        ? { path: `${above.path}.${key.path}`, links: [...above.links, ...key.links] }
+        : key;
+      if (isMap(s)) {
+        walk(s, at, target);
+        continue;
+      }
+      const source = readMarkedPath(s, at, errs, OUTER);
+      if (m.has(target.path)) {
+        err(errs, at, `'${t}' names the same path as another key: ${target.path}`);
+        ok = false;
+      } else if (source === null) ok = false;
+      else m.set(target.path, { target, source });
+    }
+  };
+  walk(x, path, null);
+  return ok ? m : null;
+}
+
+/** A key whose value is a map: the namespace it constructs, Always, so no link is marked. */
+const NAMESPACE_KEY: PathForm = {
+  marks: "none",
+  why: "a namespace an out path constructs is Always: its key takes no ?",
 };
 
 /**
@@ -588,7 +634,7 @@ export function readTransaction(x: unknown, path: string, errs: ReadError[]): Tr
         err(errs, joinPath(path, k), `'${k}' can't stand beside project`);
       }
     }
-    const project = readBindings(x.project, joinPath(path, "project"), errs, [OUT_PATH, OUTER]);
+    const project = readOutBindings(x.project, joinPath(path, "project"), errs);
     let carry = false;
     if (x.carry !== undefined) {
       if (typeof x.carry !== "boolean") err(errs, joinPath(path, "carry"), "carry is true or false");
@@ -597,9 +643,9 @@ export function readTransaction(x: unknown, path: string, errs: ReadError[]): Tr
     return project ? { ...doc, form: "project", project, carry } : null;
   }
   onlyKeys(x, [...DOC_KEYS, "select", "drop", "write", "update", "op"], path, errs);
-  const select = readBindings(x.select, joinPath(path, "select"), errs, [OP_NAME, OUTER]);
-  const write = readBindings(x.write, joinPath(path, "write"), errs, [PUT_PATH, PUT_NAME]);
-  const update = readBindings(x.update, joinPath(path, "update"), errs, [PUT_PATH, PUT_NAME]);
+  const select = readOutBindings(x.select, joinPath(path, "select"), errs);
+  const write = readBindings(x.write, joinPath(path, "write"), errs, [PUT_PATH, PUT_OP_PATH]);
+  const update = readBindings(x.update, joinPath(path, "update"), errs, [PUT_PATH, PUT_OP_PATH]);
   const drop: MarkedPath[] = [];
   if (x.drop !== undefined && x.drop !== null) {
     if (!Array.isArray(x.drop)) err(errs, joinPath(path, "drop"), "drop is a list of paths");

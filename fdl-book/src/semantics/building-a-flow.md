@@ -51,7 +51,7 @@ For each path c that Tₙ₊₁ writes, updates or drops, judged against Rₙ's 
 
 Tₙ₊₁ is also refused if it is not well formed (`OpMismatch`, `TargetConflict`), or if an op row is open (`OpenRow`).
 
-Each path Tₙ₊₁ names is judged for its marks, on its own side ([Marks](../contracts/row-transaction-contract.md#marks)): a link Maybe there, written without `?`, is refused, `Unmarked`. Marks are judged at Rₙ′, after the coercion rules' edits: a column Extend adds is marked as it is added, and one Strengthen makes Always needs no mark. A read refused `WeakInput` or `WeakStage` is not also refused `Unmarked` for its own link or its op name: the case's fix makes the column Always, and the unmarked text right.
+Each path Tₙ₊₁ names is judged for its marks, on its own side ([Marks](../contracts/row-transaction-contract.md#marks)): a link Maybe there, written without `?`, is refused, `Unmarked`. Marks are judged at Rₙ′, after the coercion rules' edits: a column Extend adds is marked as it is added, and one Strengthen makes Always needs no mark. A read refused `WeakInput` or `WeakStage` is not also refused `Unmarked` for its own link or its op path: the case's fix makes the column Always, and the unmarked text right.
 
 ## Coercion Rules
 
@@ -114,7 +114,7 @@ Accepted  reaches,  and  permits(rules.strengthen, c)
 - Strengthen makes the input column what every reader needs: required if a reader needs it Always, within the tightest limits any reader needs, with every reader's checks. It covers `WeakInput`, and a `WrongType` whose column the flow carried unchanged from its input and whose need has a meet with it. A `WrongType` with no meet (an `f64` read as an `i64`) stays refused.
 - Its edit never fails to reach: the narrower column fits wherever the old one did, so every earlier stage still applies.
 
-- **Several needs of one new column** (one transaction selecting c into more than one op name) combine by meet ([RowContract](../contracts/row-contract.md#meet)): Extend adds the weakest column that fits them all, once. If they have no meet, Extend's Given fails, and c is refused as `New`.
+- **Several needs of one new column** (one transaction selecting c into more than one op path) combine by meet ([RowContract](../contracts/row-contract.md#meet)): Extend adds the weakest column that fits them all, once. If they have no meet, Extend's Given fails, and c is refused as `New`.
 
 **Every rule is tried** when its Given holds, whether or not its policy permits it. If the edit reaches Rₙ and is permitted, the column is fine. Otherwise the column is refused with its own case (`New`, `WeakInput` or `WrongType`), and the attempt is recorded under `rule`: the edit, whether it is permitted, and the stages that stop it. So a refusal says whether permitting the rule would help.
 
@@ -198,7 +198,7 @@ Blocked = {
   - `ParentWeak`: An edit that would create a namespace in part: a write into a namespace that may be absent or isn't declared, an update inside a namespace that may be absent, or an out path of a Project with carry written into a carried namespace that may be absent. On a row without that namespace, the edit would leave it holding only what was written, short of its contract. A namespace is created only by writing it whole.
   - `ParentOpen`: An edit inside an open namespace, which may already hold the name undeclared.
   - `OpMismatch`: Not well formed: select or its targets disagree with the op.
-  - `TargetConflict`: Not well formed: two paths of write, update and drop overlap (the same path, or one inside the other).
+  - `TargetConflict`: Not well formed: two paths of write, update and drop overlap (the same path, or one inside the other), or two op paths of select do.
   - `OpenRow`: An op row is open.
   - `Unmarked`: A link of a path that is Maybe on its side, written without `?`. `column` is the path; one record per link.
 - `Origin`: Where a value was born.
@@ -230,6 +230,6 @@ Blocked = {
 | `ParentWeak` | stage n+1 writes, updates or projects c into a namespace that may be absent | make the namespace Always, or write, update or project it whole |
 | `ParentOpen` | stage n+1 edits c inside an open namespace | close the namespace |
 | `OpMismatch` | select or a target of Tₙ₊₁ disagrees with its op | per the mismatch |
-| `TargetConflict` | Tₙ₊₁'s edits name c and a path overlapping it (c itself, or inside it), in two of write, update and drop; `column` is the containing path | keep one, or edit inside c without editing c |
+| `TargetConflict` | Tₙ₊₁'s edits name c and a path overlapping it (c itself, or inside it), in two of write, update and drop, or two of its op paths overlap; `column` is the containing path | keep one, or edit inside c without editing c |
 | `OpenRow` | an op row of Tₙ₊₁ is open | set `undeclared: deny` |
 | `Unmarked` | stage n+1 names c, and its link l may be absent there, but isn't marked | write c with every Maybe link marked: `l?` |

@@ -52,3 +52,14 @@ Transactions refused at `R₀`:
 
 - ⑤ `TargetConflict`: `bundle` is updated and `bundle.mask` dropped, and the two overlap. Paths in one transaction's edits may not overlap.
 - ⑥ `ParentWeak`: `meta` may be absent, so there may be nowhere to put `meta.note`. A namespace is created only by writing it whole.
+
+Op paths, at `R₀` ([Op Paths](../contracts/row-transaction-contract.md#op-paths)):
+
+```yaml
+{{#include ../../../crates/dev/fdl-book-snippets/snippets/examples/b12-op-paths.yaml}}
+```
+
+- ⑦ With no op, select constructs the namespace `pair` in its row, Always and closed, and the identity writes it whole: `copy` holds `image`, Always, and `host`, Maybe, as each was read. `pair` takes no `?`; `host` takes one, as `meta` and `host` do in R₀. Each leaf keeps its value id: `copy.image` is Entry/`bundle.image`.
+- ⑧ The same transaction, nested: a map value constructs the namespace its key names. It reads as ⑦, and is written as ⑦.
+- ⑨ Op paths on both sides: select builds the namespace `in`, as `op.accepts` declares it, and the update reads `out.image` out of `op.yields`.
+- ⑩ `TargetConflict`: `pair` and `pair.image` overlap. Each op path names one column of the op row.

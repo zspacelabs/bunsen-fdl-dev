@@ -113,6 +113,7 @@ mod tests {
         ("b12-template", Doc(FLOW)),
         ("b12-flow", Doc(FLOW)),
         ("b12-refused", Map(TX)),
+        ("b12-op-paths", Map(TX)),
         (
             "b13-shapes",
             Keys(&[
@@ -388,7 +389,6 @@ mod tests {
                 FLOW,
                 "{$definitions: {flow: {}}}",
             ),
-            ("dotted op name", TX, "{select: {a.b: c}}"),
             ("u64 below zero", "Sig", "{u64: {min: -1}}"),
             (
                 "private (unmarked) definition with no value",
@@ -431,6 +431,14 @@ mod tests {
                 TX,
                 "{project: {a?.b: c}}",
             ),
+            ("a mark above an op path's leaf", TX, "{select: {x?.a: w}}"),
+            ("a marked namespace key", TX, "{select: {x?: {a: w}}}"),
+            (
+                "a nested entry that is no path",
+                TX,
+                "{project: {x: {a: 1}}}",
+            ),
+            ("an empty constructed namespace", TX, "{select: {x: {}}}"),
         ];
         let accepted: Vec<&str> = cases
             .iter()

@@ -64,6 +64,7 @@ const EXAMPLES: Record<string, Shape> = {
   "b12-template": { doc: FLOW },
   "b12-flow": { doc: FLOW },
   "b12-refused": { map: TX },
+  "b12-op-paths": { map: TX },
   "b13-shapes": { keys: { contract: { doc: ROW }, row: "values", sigs: { map: "Sig" }, flow: { doc: FLOW } } },
 };
 
@@ -151,11 +152,14 @@ describe("the fdl schema", () => {
     }
   });
 
-  test("a path link may be marked ?, a plain scalar in keys and values", () => {
+  test("a path link may be marked ?, a plain scalar in keys and values; out paths in either spelling", () => {
     for (const doc of [
       "{select: {n?: meta?.note?}, drop: [meta?.scratch?]}",
       "{project: {out.h?: meta?.host}}",
       "select:\n  n?: note?\ndrop:\n  - note?\n",
+      "{select: {x.a: w, x.b?: z?}, update: {w: out.y}}",
+      "{select: {x: {a: w, b?: z?}}}",
+      "{project: {o: {p: {q?: r?}}}}",
     ]) {
       expect(validate(TX, parseYaml(doc)), doc).toEqual([]);
     }
@@ -175,7 +179,6 @@ describe("the fdl schema", () => {
       ["unknown key", FLOW, "{stages: [], steps: []}"],
       ["config not a map", "Op", "{process: p, config: 2}"],
       ["unknown definition kind", FLOW, "{$definitions: {flow: {}}}"],
-      ["dotted op name", TX, "{select: {a.b: c}}"],
       ["u64 below zero", "Sig", "{u64: {min: -1}}"],
       ["private (unmarked) definition with no value", FLOW, "{$definitions: {sig: {x: {description: d}}}}"],
       ["bound on a config", FLOW, "{$definitions: {config: {k: {value: {a: 1}, bound: {a: 1}}}}}"],
@@ -195,6 +198,10 @@ describe("the fdl schema", () => {
       ["a marked write target", TX, "{write: {a?: b}}"],
       ["a marked update source", TX, "{update: {a: b?}}"],
       ["a mark above a project's out leaf", TX, "{project: {a?.b: c}}"],
+      ["a mark above an op path's leaf", TX, "{select: {x?.a: w}}"],
+      ["a marked namespace key", TX, "{select: {x?: {a: w}}}"],
+      ["a nested entry that is no path", TX, "{project: {x: {a: 1}}}"],
+      ["an empty constructed namespace", TX, "{select: {x: {}}}"],
     ];
     const accepted = cases.filter(([, d, doc]) => isValid(d, parseYaml(doc))).map(([label]) => label);
     expect(accepted).toEqual([]);

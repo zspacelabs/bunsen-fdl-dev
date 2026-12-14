@@ -23,7 +23,7 @@ ValueId = {
                ⊎ { o.q ↦ {birth: Stage(i), name: o.q} | o ∈ writes(Tᵢ) ∪ updates(Tᵢ),  o.q a leaf of Rᵢ under o }
                                                         for Tᵢ Open, with an op
 Σᵢ           = (Σᵢ₋₁ − leaves under drops(Tᵢ) and updates(Tᵢ))
-               ⊎ { o.q ↦ Σᵢ₋₁(select(h).q) | write(o) = h  or  update(o) = h }
+               ⊎ { o.q ↦ Σᵢ₋₁(select(p).q′) | write(o) = h  or  update(o) = h,   h.q = p.q′,  p ∈ dom(select) }
                                                         for Tᵢ Open, with no op: the identity keeps ids
 Σᵢ           = { o.q ↦ Σᵢ₋₁(K(o).q) | o ∈ dom(K) }      for Tᵢ = Project(K), each leaf moved with its id
 Σᵢ           = { o.q ↦ Σᵢ₋₁(K(o).q) | o ∈ dom(K) }  ⊎  (Σᵢ₋₁ restricted to the carried paths)
@@ -34,7 +34,7 @@ end(v)       = the stage whose drop or update removes v, or the implicit final s
 out          = { Σₙ(q) | q ∈ leaves(exit(Rₙ)) }
 ```
 
-Here `o.q` ranges over the leaf paths under o, q empty when o is itself a leaf. A value id is per leaf: a namespace has none, and everything said of values here is said of leaves.
+Here `o.q` ranges over the leaf paths under o, q empty when o is itself a leaf. For the identity, `h.q` is a leaf of the row select builds, and `p` the op path it lies at or under: an op output `h` inside a namespace selected whole, or a namespace select constructed, holds the values select read there. A value id is per leaf: a namespace has none, and everything said of values here is said of leaves.
 
 `out` is what the exit hands out ([`exit(R)`](../contracts/row-process-flow-contract.md#exitr-implicit-final-select-r-kept-to-the-paths-fyields-declares)), not only the leaves `F.yields` names. A namespace `F.yields` declares open is kept whole by the exit, so every value it holds at the end of the fold is in `out`, and no release mode releases it early, even one no stage reads. Taking `out` from `F.yields`' own leaves would miss these: the exit would still hand them out under Strict, while LastObserver released them after their last read, so the output row would depend on the release mode ([An Open Output Namespace](../examples/value-ids.md#an-open-output-namespace)).
 
