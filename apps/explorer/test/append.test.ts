@@ -271,6 +271,18 @@ describe("the state", () => {
     expect(appendView(t).layers.map((l) => l.status)).toEqual(["appended", "refused"]);
   });
 
+  test("a take layer appends with its reads and drops; the flow document keeps it as written", () => {
+    const s = state({ input: "columns: {a: {type: {sig: f64}}}", layers: layers("{take: {v: a}, write: {b: v}}") });
+    const v = appendView(s);
+    expect(v.layers.map((l) => l.status)).toEqual(["appended"]);
+    expect([v.layers[0]?.actions?.reads, v.layers[0]?.actions?.drops]).toEqual([["a"], ["a"]]);
+    expect(flowDocument(s, v)).toContain("take:");
+    // Resolved, it is the canonical form: select and drop.
+    const resolved = resolvedDocument(v) ?? "";
+    expect(resolved).not.toContain("take");
+    expect(readTemplate(resolved).stages).toEqual(v.flow?.stages);
+  });
+
   test("policy names split on commas and spaces", () => {
     expect(policyNames(" a, b c,,d ")).toEqual(["a", "b", "c", "d"]);
     expect(

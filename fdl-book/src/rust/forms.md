@@ -5,7 +5,7 @@ Each concept `X` of the contract spec has four Rust types:
 | Type | What it is | Checked | Used by |
 |----|----|----|----|
 | `XTemplateDoc` | The written form ([Templates](../documents/templates.md)): `XDoc` with definitions and references. | shape, then template validity | serde: reading and writing text; template builders |
-| `XDoc` | The document form ([Type Documents](../documents/type-documents.md)): no definitions or references. It may carry other document-only mechanics, such as shorthand. | shape only | `doc_to_ir`; doc builders |
+| `XDoc` | The document form ([Type Documents](../documents/type-documents.md)): no definitions or references. It may carry other document-only mechanics, such as shorthand (`take`). | shape only | `doc_to_ir`; doc builders |
 | `XIr` | The data model: plain data, with every document mechanic resolved away and defaults filled in. It may hold an illegal state partway through an edit. It has no identity: two equal IRs are interchangeable. | by a validator, which makes no new value | editors, incremental tools, validation |
 | `X` | The runtime form, made only by `init`, which validates first. It may be little more than a wrapper around the IR and its resolved bindings. | validated, then bound | runs |
 

@@ -1,10 +1,14 @@
 // Every example flow in the snippets crate's flows/: it reads, every stage
 // applies at the row state before it, and the exit fits `yields` (`F wf`); and
-// it round-trips through its canonical document.
+// it round-trips through its canonical document. Every flow of the examples
+// reads the same with its select-and-drop pairs written as take, or back.
+
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { checkFlow, exitFits, type Flow, flowDoc, fold, type ReadError, readFlow } from "@fdl/model";
 import { parseYaml, stringifyYaml } from "@fdl/yaml";
 import { expect, test } from "vitest";
-import { errorPaths, flow, flowFile, flowFiles, y } from "./support.js";
+import { type Doc, errorPaths, flow, flowFile, flowFiles, SNIPPETS, y } from "./support.js";
 
 /** Reads a flow, keeping its errors. */
 function readFlowDoc(x: unknown): { F: Flow | null; errs: ReadError[] } {
@@ -184,4 +188,87 @@ yields:  {columns: {x: {type: {sig: unit}}, y: {type: {sig: f64}}}}
       .map((w) => w.path)
       .sort(),
   ).toEqual(["x", "y"]);
+});
+
+// `take: {k: v}` is shorthand for `select: {k: v}, drop: [v]`. Over every
+// example flow, writing each stage's select-and-drop pairs as take, or each
+// take as select and drop, reads to the same flow.
+
+/** A stage with each select entry whose path it also drops, marks and all, moved into take. */
+function withTake(stage: Doc): Doc {
+  if (!isPlain(stage) || !isPlain(stage.select) || !Array.isArray(stage.drop)) return stage;
+  const dropped = new Set(stage.drop.filter((d: unknown) => typeof d === "string"));
+  const moved = Object.entries(stage.select).filter(([, v]) => typeof v === "string" && dropped.has(v));
+  if (!moved.length) return stage;
+  const taken = new Set(moved.map(([, v]) => v));
+  const { select, drop, ...rest } = stage;
+  const kept = Object.fromEntries(Object.entries(select).filter(([k]) => !moved.some(([m]) => m === k)));
+  const left = drop.filter((d: unknown) => !taken.has(d));
+  return {
+    ...rest,
+    ...(Object.keys(kept).length ? { select: kept } : {}),
+    take: { ...stage.take, ...Object.fromEntries(moved) },
+    ...(left.length ? { drop: left } : {}),
+  };
+}
+
+/** A stage with its take written as select and drop. */
+function withoutTake(stage: Doc): Doc {
+  if (!isPlain(stage) || stage.take === undefined) return stage;
+  const { take, ...rest } = stage;
+  const drop: string[] = [...(stage.drop ?? [])];
+  const walk = (m: Doc) => {
+    for (const v of Object.values(m)) {
+      if (isPlain(v)) walk(v);
+      else if (!drop.includes(v as string)) drop.push(v as string);
+    }
+  };
+  walk(take);
+  return { ...rest, select: { ...stage.select, ...take }, drop };
+}
+
+const isPlain = (x: unknown): x is Doc => x !== null && typeof x === "object" && !Array.isArray(x);
+
+/** A flow's value with each stage's drops sorted: drop is a set, its order is the text's. */
+function unordered(F: Flow): unknown {
+  return {
+    ...F,
+    stages: F.stages.map((T) =>
+      T.form === "open" ? { ...T, drop: [...T.drop].sort((a, b) => a.path.localeCompare(b.path)) } : T,
+    ),
+  };
+}
+
+/** Every flow in the example flows and the annotated examples: each map with stages that reads cleanly as a flow. */
+function everyFlow(): [string, Doc][] {
+  const out: [string, Doc][] = files.map((f) => [f, flowFile(f)]);
+  const visit = (x: unknown, at: string) => {
+    if (Array.isArray(x)) {
+      for (const [i, v] of x.entries()) visit(v, `${at}[${i}]`);
+    }
+    if (!isPlain(x)) return;
+    if (Array.isArray(x.stages) && readFlowDoc(x).errs.length === 0) out.push([at, x]);
+    for (const [k, v] of Object.entries(x)) visit(v, `${at}.${k}`);
+  };
+  for (const f of readdirSync(join(SNIPPETS, "examples"))
+    .filter((f) => f.endsWith(".yaml"))
+    .sort()) {
+    visit(parseYaml(readFileSync(join(SNIPPETS, "examples", f), "utf8")), f);
+  }
+  return out;
+}
+
+test("take is select and drop: every example flow reads the same with its pairs written either way", () => {
+  let rewritten = 0;
+  const flows = everyFlow();
+  expect(flows.length).toBeGreaterThan(files.length);
+  for (const [at, doc] of flows) {
+    const F = flow(doc);
+    for (const rewrite of [withTake, withoutTake]) {
+      const stages = doc.stages.map(rewrite);
+      rewritten += stages.filter((s: Doc, i: number) => s !== doc.stages[i]).length;
+      expect(unordered(flow({ ...doc, stages })), `${at} ${rewrite.name}`).toEqual(unordered(F));
+    }
+  }
+  expect(rewritten).toBeGreaterThan(0);
 });

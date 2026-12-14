@@ -75,6 +75,18 @@ stages: [{drop: [a]}]
     expect(unmarked.stages[0]?.records.map((r) => `${r.case}:${r.column}`)).toEqual(["unmarked:a"]);
   });
 
+  test("a take stage shows what it reads and what it drops, as select and drop would", () => {
+    const v = view(`
+accepts: {columns: {a: {occurs: maybe, type: {sig: f64}}, b: {type: {sig: f64}}}}
+stages:
+  - {select: {w: b}, take: {v?: a?}, write: {c?: v?}}
+`);
+    expect(v.document.schema).toEqual([]);
+    expect(v.stages[0]?.actions.reads).toEqual(["b", "a?"]);
+    expect(v.stages[0]?.actions.drops).toEqual(["a?"]);
+    expect(v.wellFormed).toBe(true);
+  });
+
   test("an exit that doesn't fit yields, with the misses", () => {
     const v = view(`
 accepts: {columns: {a: {type: {sig: f64}}}}

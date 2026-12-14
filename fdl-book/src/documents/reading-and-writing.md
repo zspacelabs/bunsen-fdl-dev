@@ -41,15 +41,15 @@ It applies no contract rule. It doesn't check a label's single line, a `config` 
 
 ## `doc_to_ir`
 
-`doc_to_ir(d)` maps a document to its semantic value. It resolves document-only mechanics, applies the defaults, and checks each Doc type's field rules ([Type Documents](type-documents.md)): for example, a label is one non-empty line, a `config` needs a `process`, and a column's type has exactly one of `sig` and `row`. It checks no contract rule. The semantic value may be illegal; it is what an editor works on. A flow under construction and a finished flow share one document form, `RowProcessFlowContractDoc`, and one semantic value.
+`doc_to_ir(d)` maps a document to its semantic value. It resolves document-only mechanics, such as `take`, which it expands into the `select` and `drop` it stands for ([RowTransactionContractDoc](type-documents.md#take)), applies the defaults, and checks each Doc type's field rules ([Type Documents](type-documents.md)): for example, a label is one non-empty line, a `config` needs a `process`, and a column's type has exactly one of `sig` and `row`. It checks no contract rule. The semantic value may be illegal; it is what an editor works on. A flow under construction and a finished flow share one document form, `RowProcessFlowContractDoc`, and one semantic value.
 
 ## `ir_to_doc` and `write_template`
 
-The way back, for editors and tools that save their work. `ir_to_doc(x)` writes a semantic value as a document in canonical form: defaults omitted, keys in the order the Doc types list them, no shorthand. `write_template` renders a template as text; a document is written as `doc_to_template` of it. Neither refuses: an illegal value is written as it is.
+The way back, for editors and tools that save their work. `ir_to_doc(x)` writes a semantic value as a document in canonical form: defaults omitted, keys in the order the Doc types list them, no shorthand. A transaction is written with `select` and `drop`, never `take`. `write_template` renders a template as text; a document is written as `doc_to_template` of it. Neither refuses: an illegal value is written as it is.
 
 ```text
 doc_to_ir(ir_to_doc(x))     = x        for every semantic value x, legal or not
 parse_template(write_template(t)) = t   for every template t
 ```
 
-- **Lossless for what the value holds.** YAML syntax (comments, anchors and aliases) is gone after `parse_template`, and document-only mechanics (a reference by name, shorthand, key order) are resolved away by `doc_to_ir`; neither is recovered: `ir_to_doc(doc_to_ir(d))` is `d`'s canonical form, not `d`.
+- **Lossless for what the value holds.** YAML syntax (comments, anchors and aliases) is gone after `parse_template`, and document-only mechanics (a reference by name, shorthand such as `take`, key order) are resolved away by `doc_to_ir`; neither is recovered: `ir_to_doc(doc_to_ir(d))` is `d`'s canonical form, not `d`.

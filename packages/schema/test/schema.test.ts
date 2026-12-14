@@ -153,7 +153,7 @@ describe("the fdl schema", () => {
     }
   });
 
-  test("a path link may be marked ?, a plain scalar in keys and values; out paths in either spelling", () => {
+  test("a path link may be marked ?, a plain scalar in keys and values; out paths in either spelling, in select, take and project", () => {
     for (const doc of [
       "{select: {n?: meta?.note?}, drop: [meta?.scratch?]}",
       "{project: {out.h?: meta?.host}}",
@@ -162,6 +162,8 @@ describe("the fdl schema", () => {
       "{write: {mask?: m?, meta.seen: t}, update: {image?: out?.y?}}",
       "{select: {x: {a: w, b?: z?}}}",
       "{project: {o: {p: {q?: r?}}}}",
+      "{select: {s: sigma}, take: {x: image, h.k?: meta?.k?}, drop: [tmp]}",
+      "{take: {h: {k: a.b}}, update: {image: out}}",
     ]) {
       expect(validate(TX, parseYaml(doc)), doc).toEqual([]);
     }
@@ -177,6 +179,9 @@ describe("the fdl schema", () => {
       ["i64 limit below -(2^53 - 1)", "Sig", "{i64: {min: -9007199254740993}}"],
       ["carry without project", TX, "{carry: true, drop: [a]}"],
       ["project beside op", TX, "{project: {a: a}, op: {}}"],
+      ["project beside take", TX, "{project: {a: a}, take: {x: a}}"],
+      ["carry beside take", TX, "{take: {x: a}, carry: true}"],
+      ["a mark above a take op path's leaf", TX, "{take: {x?.a: w}}"],
       ["unknown occurs", "Column", "{occurs: sometimes, type: {sig: unit}}"],
       ["unknown key", FLOW, "{stages: [], steps: []}"],
       ["config not a map", "Op", "{process: p, config: 2}"],

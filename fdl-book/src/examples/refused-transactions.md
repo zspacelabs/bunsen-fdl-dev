@@ -33,5 +33,6 @@ Exercises every refusal a transaction earns alone, against [One Transaction, Sta
 - `label: "two\nlines"`: `doc_to_ir`; a label is one line.
 - `op: {config: {by: 2}}`: `doc_to_ir`; a config configures a process, and there is none.
 - `{project: {a: a}, drop: [b]}`: `doc_to_ir`; `project` stands alone, with only `label` and `description`.
+- `{select: {x: image}, take: {x: gain}}`: `doc_to_ir`, at `take.x`; `take` is shorthand for `select` and `drop`, and `x` names one op path twice ([RowTransactionContractDoc](../documents/type-documents.md#take)).
 - `{occurs: sometimes, type: {sig: unit}}`: `parse_template`; `Occurs` is `always` or `maybe`.
 - `{presence: maybe, type: {sig: unit}}`: `parse_template`; an unknown key.

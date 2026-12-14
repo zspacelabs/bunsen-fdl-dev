@@ -8,6 +8,7 @@ import {
   columnMeet,
   exact,
   fits,
+  fold,
   type ReadError,
   type RowContract,
   readRow,
@@ -24,7 +25,18 @@ import {
 } from "@fdl/model";
 import { parseYaml } from "@fdl/yaml";
 import { describe, expect, test } from "vitest";
-import { col, errorPaths, names, nsRow, one, contract as rc, row, transaction as tx, y } from "./support.js";
+import {
+  col,
+  errorPaths,
+  flow as flowOf,
+  names,
+  nsRow,
+  one,
+  contract as rc,
+  row,
+  transaction as tx,
+  y,
+} from "./support.js";
 
 const cases = (res: ApplyResult) => res.records.map((r) => `${r.case}:${r.column}`).sort();
 
@@ -889,6 +901,91 @@ describe("op paths", () => {
   });
 
   const at = (doc: string) => cases(apply(tx(doc), R));
+});
+
+describe("take", () => {
+  // `take: {k: v}` is `select: {k: v}, drop: [v]`: shorthand, expanded by the
+  // reader. The value read has no take, and the writer writes select and drop.
+  const R = rc(FLOW_ROW);
+  const M = rc(MARKS_ROW);
+  const same = (taken: string, written: string, at = R) => {
+    const T = tx(taken);
+    const U = tx(written);
+    expect(T).toStrictEqual(U);
+    expect(apply(T, at)).toEqual(apply(U, at));
+    expect(transactionDoc(T)).toEqual(transactionDoc(U));
+    expect(transactionDoc(T)).not.toHaveProperty("take");
+    return T;
+  };
+  const f64Op = `{accepts: {columns: {e: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}, dt: {type: {sig: f64}}}},
+    yields: {columns: {f: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}}}}`;
+  const refused = (doc: string) => errorPaths(readTransaction, doc);
+
+  test("take is a select and a drop of the same path: one value, one result, one written form", () => {
+    // The identity: a rename.
+    const rename = same("{take: {v: seed}, write: {s: v}}", "{select: {v: seed}, drop: [seed], write: {s: v}}");
+    expect(transactionDoc(rename)).toEqual({ select: { v: "seed" }, drop: ["seed"], write: { s: "v" } });
+    // Beside select and drop: select's entries, then take's; drop's paths, then take's.
+    const T = same(
+      `{select: {dt: dt}, take: {e: E}, drop: [seed], write: {F: f}, op: ${f64Op}}`,
+      `{select: {dt: dt, e: E}, drop: [seed, E], write: {F: f}, op: ${f64Op}}`,
+    );
+    expect(apply(T, R).records).toEqual([]);
+    expect(names(apply(T, R).result).sort()).toEqual(["F", "H", "dt"]);
+    // And in a flow: the same fold.
+    const F = (stage: string) => flowOf({ accepts: y(FLOW_ROW), stages: [y(stage)] });
+    expect(fold(F("{take: {v: seed}, write: {s: v}}").stages, R)).toEqual(
+      fold(F("{select: {v: seed}, drop: [seed], write: {s: v}}").stages, R),
+    );
+  });
+
+  test("marks pass through on both sides", () => {
+    const T = same("{take: {n?: note?}}", "{select: {n?: note?}, drop: [note?]}", M);
+    expect(apply(T, M).records).toEqual([]);
+    same("{take: {n: note}}", "{select: {n: note}, drop: [note]}", M);
+    expect(cases(apply(tx("{take: {n: note}}"), M))).toEqual(["unmarked:n", "unmarked:note", "unmarked:note"]);
+    same("{take: {t?: meta?.tag?}}", "{select: {t?: meta?.tag?}, drop: [meta?.tag?]}", M);
+  });
+
+  test("op paths work as in select, in either spelling", () => {
+    same("{take: {x.a: seed, x.b?: note?}}", "{select: {x.a: seed, x.b?: note?}, drop: [seed, note?]}", M);
+    same("{take: {x: {a: seed, b?: note?}}}", "{select: {x.a: seed, x.b?: note?}, drop: [seed, note?]}", M);
+    expect(refused("{take: {x?: {a: seed}}}")).toEqual(["take.x?"]);
+    expect(refused("{take: {x.y?.a: seed}}")).toEqual(["take.x.y?.a"]);
+  });
+
+  test("a path several op names read is dropped once; an explicit drop of it is the same drop", () => {
+    same("{take: {a: seed, b: seed}}", "{select: {a: seed, b: seed}, drop: [seed]}");
+    same("{take: {v: seed}, drop: [seed, dt]}", "{select: {v: seed}, drop: [seed, dt]}");
+    same("{select: {w: seed}, take: {v: seed}}", "{select: {w: seed, v: seed}, drop: [seed]}");
+    // One path, two marks: refused at the take entry, as drop: [a, a?] is.
+    expect(refused("{take: {a: note, b: note?}}")).toEqual(["take.b"]);
+    expect(refused("{take: {n?: note?}, drop: [note]}")).toEqual(["take.n?"]);
+    expect(refused("{drop: [note, note?]}")).toEqual(["drop[1]"]);
+  });
+
+  test("an op name in both select and take is a duplicate, refused at the take entry", () => {
+    expect(refused("{select: {v: seed}, take: {v: dt}}")).toEqual(["take.v"]);
+    expect(refused("{select: {v?: seed}, take: {v: dt}}")).toEqual(["take.v"]);
+    expect(refused("{select: {x.a: seed}, take: {x: {a: dt}}}")).toEqual(["take.x.a"]);
+    expect(refused("{take: {v: seed, v?: dt}}")).toEqual(["take.v?"]);
+  });
+
+  test("take is an open transaction's field: refused beside project, and carry is refused beside it", () => {
+    expect(refused("{project: {a: seed}, take: {v: seed}}")).toEqual(["take"]);
+    expect(refused("{take: {v: seed}, carry: true}")).toEqual(["carry"]);
+    expect(refused("{take: [seed]}")).toEqual(["take"]);
+  });
+
+  test("take and update of the same path conflict, as select, drop and update do: the lens is select and update", () => {
+    const op = `{accepts: {columns: {x: {type: {sig: u64}}}}, yields: {columns: {x: {type: {sig: u64}}}}}`;
+    const T = same(
+      `{take: {x: seed}, update: {seed: x}, op: ${op}}`,
+      `{select: {x: seed}, drop: [seed], update: {seed: x}, op: ${op}}`,
+    );
+    expect(cases(apply(T, R))).toEqual(["target_conflict:seed"]);
+    expect(apply(tx(`{select: {x: seed}, update: {seed: x}, op: ${op}}`), R).records).toEqual([]);
+  });
 });
 
 describe("marks on the put side", () => {

@@ -89,6 +89,11 @@ export function parseMarkedPath(x: unknown): MarkedPath | null {
   return { path: links.map((l) => l.name).join("."), links };
 }
 
+/** A marked path as written: `a?.b`. */
+function written(p: MarkedPath): string {
+  return p.links.map((l) => (l.maybe ? `${l.name}?` : l.name)).join(".");
+}
+
 /** `path.key`, or `key` at the root. */
 export function joinPath(path: string, key: string | number): string {
   return path ? `${path}.${key}` : String(key);
@@ -488,12 +493,18 @@ const OUT_PATH: PathForm = {
 };
 
 /**
- * An out path's map, `select` or `project`: `target: source`, in either
- * spelling. A string is a source path; a map constructs the namespace its key
- * names, and holds that namespace's own entries (`{x: {a: w}}` is `{x.a: w}`).
- * Flattened to dotted out paths, keyed unmarked.
+ * An out path's map, `select`, `take` or `project`: `target: source`, in
+ * either spelling. A string is a source path; a map constructs the namespace
+ * its key names, and holds that namespace's own entries (`{x: {a: w}}` is
+ * `{x.a: w}`). Flattened to dotted out paths, keyed unmarked. A key that
+ * `beside` already holds (`select`'s, for `take`) is refused as a duplicate.
  */
-function readOutBindings(x: unknown, path: string, errs: ReadError[]): Map<string, Binding> | null {
+function readOutBindings(
+  x: unknown,
+  path: string,
+  errs: ReadError[],
+  beside: ReadonlyMap<string, Binding> = new Map(),
+): Map<string, Binding> | null {
   if (x === undefined || x === null) return new Map();
   const m = new Map<string, Binding>();
   let ok = true;
@@ -523,7 +534,7 @@ function readOutBindings(x: unknown, path: string, errs: ReadError[]): Map<strin
         continue;
       }
       const source = readMarkedPath(s, at, errs, OUTER);
-      if (m.has(target.path)) {
+      if (m.has(target.path) || beside.has(target.path)) {
         err(errs, at, `'${t}' names the same path as another key: ${target.path}`);
         ok = false;
       } else if (source === null) ok = false;
@@ -616,12 +627,15 @@ function readOp(input: unknown, path: string, errs: ReadError[]): Op | null {
 }
 
 /**
- * `RowTransactionContract = {label?, description?, select?, drop?, write?, update?, op?}`  (open)
- *                         `| {label?, description?, project: {OutPath: Path}, carry?}`     (project)
+ * `RowTransactionContract = {label?, description?, select?, take?, drop?, write?, update?, op?}`  (open)
+ *                         `| {label?, description?, project: {OutPath: Path}, carry?}`            (project)
+ *
+ * `take` is written-form shorthand, expanded here: `take: {k: v}` is
+ * `select: {k: v}, drop: [v]`, marks and all. The value read has no `take`.
  */
 export function readTransaction(x: unknown, path: string, errs: ReadError[]): Transaction | null {
   if (!isMap(x)) {
-    err(errs, path, "a transaction is {select?, drop?, write?, update?, op} or {project}");
+    err(errs, path, "a transaction is {select?, take?, drop?, write?, update?, op?} or {project, carry?}");
     return null;
   }
   const doc = readDoc(x, path, errs);
@@ -639,8 +653,9 @@ export function readTransaction(x: unknown, path: string, errs: ReadError[]): Tr
     }
     return project ? { ...doc, form: "project", project, carry } : null;
   }
-  onlyKeys(x, [...DOC_KEYS, "select", "drop", "write", "update", "op"], path, errs);
-  const select = readOutBindings(x.select, joinPath(path, "select"), errs);
+  onlyKeys(x, [...DOC_KEYS, "select", "take", "drop", "write", "update", "op"], path, errs);
+  const selected = readOutBindings(x.select, joinPath(path, "select"), errs);
+  const take = readOutBindings(x.take, joinPath(path, "take"), errs, selected ?? new Map());
   const write = readBindings(x.write, joinPath(path, "write"), errs, [OUTER, OUTER]);
   const update = readBindings(x.update, joinPath(path, "update"), errs, [OUTER, OUTER]);
   const drop: MarkedPath[] = [];
@@ -656,9 +671,25 @@ export function readTransaction(x: unknown, path: string, errs: ReadError[]): Tr
       });
     }
   }
+  // Each path take reads is dropped once: one already dropped, by drop or by
+  // an earlier entry, is the same drop when its marks agree.
+  let takeOk = take !== null;
+  for (const b of take?.values() ?? []) {
+    const same = drop.find((q) => q.path === b.source.path);
+    if (!same) drop.push(b.source);
+    else if (written(same) !== written(b.source)) {
+      err(
+        errs,
+        joinPath(joinPath(path, "take"), written(b.target)),
+        `take drops ${written(b.source)}, which is also dropped as ${written(same)}: one path, two marks`,
+      );
+      takeOk = false;
+    }
+  }
   // An absent op is the identity on the selected columns.
   const op = "op" in x ? readOp(x.op, joinPath(path, "op"), errs) : null;
-  if (!select || !write || !update || ("op" in x && !op)) return null;
+  if (!selected || !takeOk || !write || !update || ("op" in x && !op)) return null;
+  const select = new Map([...selected, ...(take as Map<string, Binding>)]);
   const T: OpenTransaction = { ...doc, form: "open", select, drop, write, update, op };
   return T;
 }
