@@ -231,14 +231,18 @@ The writer emits `label, description, accepts, yields`. Its template form adds `
 RowTransactionContractDoc = {
   label: Text?,
   description: Text?,
-  select: {Text → Text}?,
+  select: {Text → OutPathsDoc}?,
   drop: [Text]?,
   write: {Text → Text}?,
   update: {Text → Text}?,
   op: RowTransactionOpDoc?,
-  project: {Text → Text}?,
+  project: {Text → OutPathsDoc}?,
   carry: Bool?,
 }
+
+OutPathsDoc
+  = Text
+  | {Text → OutPathsDoc}
 
 RowTransactionOpDoc = {
   process: Text?,
@@ -251,12 +255,13 @@ RowTransactionOpDoc = {
 - `RowTransactionContractDoc`: A written RowTransactionContract, with its action flattened beside `label` and `description`. With `project` it becomes a `Project` action; otherwise to an `Open` one.
   - `label`: Becomes a `Label`.
   - `description`: Becomes `Markdown`.
-  - `select`: Op name ← outer path. Omitted: empty.
+  - `select`: Op path ← outer path. Omitted: empty.
   - `drop`: Becomes a set. Omitted: empty.
-  - `write`: Outer path ← op name. Omitted: empty.
-  - `update`: Outer path ← op name. Omitted: empty.
+  - `write`: Outer path ← op path. Omitted: empty.
+  - `update`: Outer path ← op path. Omitted: empty.
   - `op`: The op. Omitted: no op, the identity on what `select` builds.
   - `project`: Out path ← outer path: a `Project` action's `keys`.
+- `OutPathsDoc`: An entry of `select` or `project`, under its key: a `Text`, the outer path; or a map, which constructs the namespace its key names and holds that namespace's own entries. `{x: {a: w, b: z}}` and `{x.a: w, x.b: z}` are one map.
   - `carry`: With `project`: carry the columns it neither reads nor names. Omitted: `false`.
 - `RowTransactionOpDoc`: A written RowTransactionOp.
   - `process`: The bound process's name. Omitted: unbound.
@@ -269,14 +274,14 @@ Field rules, checked by `doc_to_ir`:
 - `project` stands alone: beside it only `label`, `description` and `carry`. `carry` only with `project`.
 - A `label` is one non-empty line.
 - `drop` names each path once.
-- Outer paths (`select`'s values, `drop`, the keys of `write` and `update`, both sides of `project`) are `Name`s joined by `.`; op names are single `Name`s.
-- A link of a path in `select` (either side), `drop` or `project` may be marked: its `Name`, then `?` (`meta?.host`, `n?`), a plain YAML scalar in keys and values, flow and block ([Marks](../contracts/row-transaction-contract.md#marks)). A `project` out path is marked on its last link only. The paths and op names of `write` and `update` take no mark.
-- A map's keys, and `drop`'s paths, are compared unmarked: `a` and `a?` are one path, and may not both appear.
+- Paths (both sides of `select`, `write`, `update` and `project`, and `drop`) are `Name`s joined by `.`. A nested `select` or `project` entry is flattened: its key's path, then each key below it, joined by `.`.
+- A link of a path in `select` (either side), `drop` or `project` may be marked: its `Name`, then `?` (`meta?.host`, `n?`), a plain YAML scalar in keys and values, flow and block ([Marks](../contracts/row-transaction-contract.md#marks)). An op path or out path is marked on its last link only: a key whose value is a map takes no mark. The paths of `write` and `update` take no mark.
+- A map's keys, flattened, and `drop`'s paths, are compared unmarked: `a` and `a?` are one path, and may not both appear. A nested map holds at least one entry.
 - A `config` needs a `process`.
 - A `process` is a bound name: snake_case segments joined by `::`.
 - Every name is non-empty. Then the transaction is well formed (`T wf`, [RowTransactionContract](../contracts/row-transaction-contract.md)).
 
-The writer emits `label, description, select, drop, write, update, op`, or `label, description, project, carry`, and in the op `process, config, accepts, yields`. It writes each path with the marks it was read with, tolerated ones included.
+The writer emits `label, description, select, drop, write, update, op`, or `label, description, project, carry`, and in the op `process, config, accepts, yields`. It writes each path with the marks it was read with, tolerated ones included, and `select` and `project` dotted.
 
 ```text
 label: leapfrog

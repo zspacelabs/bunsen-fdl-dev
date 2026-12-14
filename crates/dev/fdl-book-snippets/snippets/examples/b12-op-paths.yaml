@@ -1,0 +1,27 @@
+dotted:                                                          # ⑦
+  select: {pair.image: bundle.image, pair.host?: meta?.host?}
+  write: {copy: pair}
+nested:                                                          # ⑧
+  select:
+    pair:
+      image: bundle.image
+      host?: meta?.host?
+  write: {copy: pair}
+from_op_paths:                                                   # ⑨
+  select: {in: {image: bundle.image, mask: bundle.mask}}
+  update: {bundle.image: out.image}
+  op:
+    accepts:
+      columns:
+        in:
+          type:
+            row:
+              columns:
+                image: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+                mask:  {type: {sig: {tensor: {dkind: bool, dtype: bool, rank: 2}}}}
+    yields:
+      columns:
+        out: {type: {row: {columns: {image: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}}}}}
+overlapping_op_paths:                                            # ⑩
+  select: {pair: bundle, pair.image: bundle.image}
+  write: {copy: pair}

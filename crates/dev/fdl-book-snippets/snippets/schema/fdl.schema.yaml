@@ -19,16 +19,14 @@ $defs:
     description: Names joined by `.`.
     type: string
     pattern: "^[^.?]+(\\.[^.?]+)*$"
-  MarkedName:
-    description: A Name, marked `name?` when its column may be absent.
-    type: string
-    pattern: "^[^.?]+\\??$"
   MarkedPath:
     description: A path whose links may each be marked `name?`, where its column may be absent.
     type: string
     pattern: "^[^.?]+\\??(\\.[^.?]+\\??)*$"
   OutPath:
-    description: A project's out path. Only its last link may be marked.
+    description: >-
+      An out path: an op path select builds, or a project's out path. Only its
+      last link may be marked; a namespace above it is constructed Always.
     type: string
     pattern: "^[^.?]+(\\.[^.?]+)*\\??$"
   BoundName:
@@ -268,29 +266,34 @@ $defs:
       accepts: {$ref: "#/$defs/RowSlot"}
       yields: {$ref: "#/$defs/RowSlot"}
     additionalProperties: false
-  OpToOuter:
+  OutToOuter:
+    description: >-
+      out path ← outer path, for select (op paths) and project (out paths). A
+      string value is the outer path. A map value constructs the namespace its
+      key names, Always (its key takes no `?`), and holds that namespace's
+      entries: `{x: {a: w}}` is `{x.a: w}`.
     type: object
-    propertyNames: {$ref: "#/$defs/MarkedName"}
-    additionalProperties: {$ref: "#/$defs/MarkedPath"}
+    propertyNames: {$ref: "#/$defs/OutPath"}
+    patternProperties:
+      "\\?$": {$ref: "#/$defs/MarkedPath"}
+    additionalProperties:
+      anyOf: [{$ref: "#/$defs/MarkedPath"}, {$ref: "#/$defs/OutToOuter", minProperties: 1}]
   OuterToOp:
     type: object
     propertyNames: {$ref: "#/$defs/Path"}
-    additionalProperties: {$ref: "#/$defs/Name"}
+    additionalProperties: {$ref: "#/$defs/Path"}
   RowTransactionContractTemplateDoc:
     type: object
     properties:
       label: {$ref: "#/$defs/Label"}
       description: {type: string}
       $definitions: {$ref: "#/$defs/Definitions"}
-      select: {$ref: "#/$defs/OpToOuter"}
+      select: {$ref: "#/$defs/OutToOuter"}
       drop: {type: array, items: {$ref: "#/$defs/MarkedPath"}, uniqueItems: true}
       write: {$ref: "#/$defs/OuterToOp"}
       update: {$ref: "#/$defs/OuterToOp"}
       op: {$ref: "#/$defs/Op"}
-      project:
-        type: object
-        propertyNames: {$ref: "#/$defs/OutPath"}
-        additionalProperties: {$ref: "#/$defs/MarkedPath"}
+      project: {$ref: "#/$defs/OutToOuter"}
       carry: {type: boolean}
     additionalProperties: false
     dependentRequired:

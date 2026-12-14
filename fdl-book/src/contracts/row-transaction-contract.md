@@ -9,7 +9,7 @@ A row transaction contract binds a process into a row: which columns go in, unde
 ```
 
 - ① A `label`, a short name for the stage, and a `description`, prose for the reader. No rule reads either.
-- ② **Select**: op name ← outer path. The op sees `image` as `x` and `blur_sigma` as `s`, and nothing else of the row.
+- ② **Select**: op path ← outer path. The op sees `image` as `x` and `blur_sigma` as `s`, and nothing else of the row.
 - ③ **Drop**: `blur_sigma` leaves the row. Selected and dropped, it moves into the op.
 - ④ **Update**: `image` gets the op's `y`, a new value in a declared column. The old value is released.
 - ⑤ **Write**: `blurred_at` is new to the row: the op's `t`.
@@ -28,10 +28,10 @@ RowTransactionContract = {
 
 RowTransactionAction
   = Open {
-      select: {OpName → OuterPath},
+      select: {OpPath → OuterPath},
       drop: Set(OuterPath),
-      write: {OuterPath → OpName},
-      update: {OuterPath → OpName},
+      write: {OuterPath → OpPath},
+      update: {OuterPath → OpPath},
       op: RowTransactionOp?,
     }
   | Project {
@@ -58,10 +58,10 @@ Link = {
   - `action`: What it does to the row.
 - `RowTransactionAction`: What a transaction does to a row.
   - `Open`: Binds an op into the row; carries what it doesn't name.
-    - `select`: Into the op: op name ← outer path. A path to a namespace selects it whole, as a namespace in the op's row. One outer name may feed several op names: values are immutable, so the op sees the same value under each. Both sides are marked, each by its own row ([Marks](#marks)).
+    - `select`: Into the op: op path ← outer path. A path to a namespace selects it whole, as a namespace in the op's row. A nested op path constructs the namespaces above it in the op row, each Always and closed, as a Project's out path does; no two op paths overlap ([Op Paths](#op-paths)). One outer path may feed several op paths: values are immutable, so the op sees the same value under each. Both sides are marked, each by its own row ([Marks](#marks)).
     - `drop`: Outer paths that leave the row: a leaf, or a namespace with everything in it. Marked by R.
-    - `write`: Out of the op, to an undeclared path: outer path ← op name. Its parent must be present: a namespace is created only by writing it whole.
-    - `update`: Out of the op, to a declared path: outer path ← op name. Every namespace above it must be Always: on a row where a Maybe namespace is absent, the update would create it holding only the updated column, and the new value is always bound.
+    - `write`: Out of the op, to an undeclared path: outer path ← op path. Its parent must be present: a namespace is created only by writing it whole.
+    - `update`: Out of the op, to a declared path: outer path ← op path. Every namespace above it must be Always: on a row where a Maybe namespace is absent, the update would create it holding only the updated column, and the new value is always bound.
     - `op`: The op: its contract, and the process that fills it. Absent: the identity on what `select` builds (below).
   - `Project`: Renames and keeps: out path ← outer path.
     - `keys`: What it keeps, under which paths: out path ← outer path. A nested out path creates the namespaces above it that don't exist, each Always and closed. The outer path is marked by R; the out path, on its last link, by the row the Project makes.
@@ -71,7 +71,7 @@ Link = {
   - `config`: The process's parameters. Only with a process.
   - `accepts`: The rows the op accepts.
   - `yields`: The rows the op yields.
-- `Link`: One link of a path as a transaction writes it: `name`, or `name?`. In `select`, `drop` and `project`, each op name and path is a list of links ([Marks](#marks)); a path is keyed and judged by its names alone, so `a.b` and `a?.b` are one path. Where a rule writes a path, it means its names.
+- `Link`: One link of a path as a transaction writes it: `name`, or `name?`. In `select`, `drop` and `project`, each path is a list of links ([Marks](#marks)); a path is keyed and judged by its names alone, so `a.b` and `a?.b` are one path. Where a rule writes a path, it means its names.
   - `name`: The column the link names.
   - `maybe`: Marked `?`: the column may be absent, on the path's own side.
 
@@ -79,11 +79,14 @@ The rules below read only T's action: `Open T` and `Project(K)` name T by its ac
 
 ```text
 op_at(T, R)   = T.op                                    when T has an op
-              = { accepts: A,  yields: A }               when it has none: the identity
-                where  A = { undeclared: Deny,  columns: { h ↦ R(select(h)) | h ∈ dom(select) } }
+              = { accepts: B,  yields: B }               when it has none: the identity
+                where  B = built(T, R)
+
+built(T, R)   = { h ↦ R(select(h)) | h ∈ dom(select) }   the op row select builds, by path: each namespace above
+                                                          an op path constructed, Always and closed
 ```
 
-- **An absent op is the identity** on the row `select` builds: its contract is derived from R, never written, and what it yields is what it selected. So a transaction with no op renames (`select: {v: a}, drop: [a], write: {b: v}`) or duplicates (`select: {v: a}, write: {b: v}`) a column and carries the rest, and its writes keep the selected values' ids ([Value IDs and Liveness](../semantics/runs.md)).
+- **An absent op is the identity** on the row `select` builds, `built(T, R)`: its contract is derived from R, never written, and what it yields is what it selected. So a transaction with no op renames (`select: {v: a}, drop: [a], write: {b: v}`) or duplicates (`select: {v: a}, write: {b: v}`) a column and carries the rest, and its writes keep the selected values' ids ([Value IDs and Liveness](../semantics/runs.md)).
 
 - **Binding.** `op.process` names the process that fills the op; it is not part of the contract. A bound process P must satisfy `P ≤ op` (T\[P\], below); the library that binds the name gives P's contract. Two bindings are equal when their names and configs are equal.
 - **Running** needs every op that is present bound. An absent op needs no binding: it is the identity. An op that is present with no `process` is unbound: it passes validation and `init`, and refuses to run. A process name the process library doesn't have is refused by `init` ([Binding](../semantics/binding.md)).
@@ -100,9 +103,12 @@ drops(T)    = drop
 ### `T wf` (Transaction Well-Formedness: T's Parts Agree with Its Op)
 
 ```text
-Open T wf   ⇔   dom(select)              = names(op.accepts)        when T has an op
-                cod(write) ∪ cod(update) ⊆ names(op.yields)        when T has an op
-                cod(write) ∪ cod(update) ⊆ dom(select)             when it has none
+Open T wf   ⇔   dom(select) ⊆ paths(op.accepts),  and every q ∈ paths(op.accepts) overlaps some h ∈ dom(select)
+                                                                   when T has an op: select builds op.accepts' shape
+                cod(write) ∪ cod(update) ⊆ paths(op.yields)        when T has an op
+                every h ∈ cod(write) ∪ cod(update) overlaps some op path
+                                                                   when it has none; applying at R, h ∈ paths(built(T, R))
+                no two op paths overlap
                 no two of dom(write), dom(update) and drop overlap:  for distinct p, q among them,  not overlap(p, q)
 Project(K) wf   always
 ```
@@ -149,7 +155,7 @@ drops at R      = the leaves of R not under cod(K)          without carry
 
 - An outer column T does not name is carried, unchanged.
 - An op output T does not write or update is discarded.
-- The op sees only the selected values, under its op names.
+- The op sees only the selected values, under its op paths.
 
 ### `T[P]` (Filled Transaction: The Row Process T Makes Around a Process P)
 
@@ -177,7 +183,7 @@ flowchart LR
 
 A link of a path may end in `?`: `note?`, `meta?.host`. The mark states presence on its own side of the arrow: the column there may be absent. It is never a guard: no read or edit is tested, skipped or changed by a mark. It says in the text what the contract already says.
 
-- **Which side.** A source path's marks describe the input: R, for `select`'s outer paths, `drop`'s paths and a Project's outer paths. A destination's marks describe the output: the op row `select` builds, `{ h ↦ R(select(h)) }`, for `select`'s op names; `Project(K)(R)`, for a Project's out paths, whose namespaces above the last link are built Always, or carried Always, and take no mark.
+- **Which side.** A source path's marks describe the input: R, for `select`'s outer paths, `drop`'s paths and a Project's outer paths. A destination's marks describe the output: the op row `select` builds, `built(T, R)`, for `select`'s op paths; `Project(K)(R)`, for a Project's out paths. Above an out path's last link, each namespace is constructed Always, or carried Always, and takes no mark.
 - **Agreement.** A `?` is required on every link that is Maybe on its side, by the link's own `occurs`: a column is only as present as its namespaces, so each Maybe link up the path needs its own mark. It is tolerated on an Always link. A missing mark is refused, `Unmarked`, naming the path and the link ([Building a Flow](../semantics/building-a-flow.md)).
 
 ```text
@@ -185,22 +191,33 @@ p marked at R   ⇔   for each link pᵢ of p:   own(R, p₁.….pᵢ) = Maybe  
 own(R, q)       =   the occurs q's column is declared with, in its namespace's row: not as read through the namespaces above it
 ```
 
-- **A required read is judged by its case.** A read of a Maybe column that the op needs Always is `WeakInput` or `WeakStage`, and its text is unmarked, as the op needs it. The case stands for the missing marks on the column's own link and on the op name: its fix (Strengthen, or a required output upstream) makes the column Always, and the text right. A Maybe namespace above the column still needs its mark: Strengthen narrows the column, not the namespace.
+- **A required read is judged by its case.** A read of a Maybe column that the op needs Always is `WeakInput` or `WeakStage`, and its text is unmarked, as the op needs it. The case stands for the missing marks on the column's own link and on the op path: its fix (Strengthen, or a required output upstream) makes the column Always, and the text right. A Maybe namespace above the column still needs its mark: Strengthen narrows the column, not the namespace.
 - **In a document**, `?` is the last character of a plain YAML scalar, in keys and values, flow and block (`select: {n?: note?}`). Like `.`, it is reserved: no `Name` holds it.
 - **Why.** Unmarked, `select: {n: note}` reads a value or nothing, on a fact its text doesn't show, and so does every path through a Maybe namespace. Weighed: the text as it was, with the contract alone saying it (shortest, but a reader needs the contract at hand to see the branch); a mark on the last link only (shorter, but a path through a Maybe namespace still hides one); a mark that is a guard, acting only where the column is present (it adds behaviour, and a second branch, to every edit). Chosen: a mark per Maybe link, stating presence and nothing else, so each expression reads correctly on its own and no judgement but `Unmarked` changes.
 - **What it costs.** Longer text where columns are optional, and when a contract makes a column Maybe, every unmarked path through it is refused until its text says so. That is the point, but it is churn. A builder that writes transactions for a program can infer every mark from the contracts; the marks are for the reader of the text.
+
+## Op Paths
+
+An op path is a path in the op row, as an out path is in the row a Project makes: `select: {x.a: w, x.b: z}` constructs the namespace `x` in the op row, holding `a` and `b`. Two spellings read the same, for `select` and for `project`: dotted, `{x.a: w, x.b: z}`, and nested, `{x: {a: w, b: z}}`, where a map value constructs the namespace its key names, and a string is an outer path. The writer's canonical form is dotted ([Type Documents](../documents/type-documents.md#rowtransactioncontractdoc)).
+
+- **Construction.** A namespace an op path constructs is Always and closed, so its key takes no `?`; the columns in it are marked by what they hold ([Marks](#marks)). Op paths don't overlap: each names one column of the op row, and a path can't be both a column and the namespace above another.
+- **Shape.** With an op, `select` must build what `op.accepts` declares: every op path is a path of `op.accepts`, and every path `op.accepts` declares is an op path, a namespace above one, or inside a namespace selected whole. `write` and `update` read op paths out of `op.yields` (`update: {image: out.y}`); with no op, out of `built(T, R)`.
+- **Why.** Weighed: op names as single names, so op rows are flat but for namespaces selected whole (one form, but an op whose process declares a namespace gets one only if the outer row already has it, so a transaction can't gather scattered columns into it); and paths on the op side, built as a Project builds its out paths. Chosen: paths, so `select` and Project make rows by one rule, and the op row can have the structure its process declares.
+- **What it costs.** Two spellings of one map, which the reader must flatten and the writer must choose between; a `T wf` that compares shapes, not name sets; and the lens laws and value ids are stated by path.
 
 ## Lens Laws
 
 An Open transaction reads its op row out of the outer row and puts the op's output back. Written as a get and a put:
 
 ```text
-get_T(r)      = { h ↦ r(select(h)) | h ∈ dom(select) }
+get_T(r)      = { h ↦ r(select(h)) | h ∈ dom(select) }        by op path: the op row's namespaces constructed
 put_T(r, y)   = (r − drop − dom(update))  ⊎  { o ↦ y(h) | write(o) = h  or  update(o) = h }
 T[P](r)       = put_T(r, P(get_T(r)))
 
 T is a lens   ⇔   select is one-to-one,   update = select⁻¹,   write = ∅,   drop = ∅
 ```
+
+`select⁻¹` maps each outer path back to the op path it was read into, so `update = select⁻¹` updates every path it reads from the op path it read it into: `select: {x.a: w}, update: {w: x.a}`.
 
 For a lens T, every r where T applies, and all op rows y, y′ of `op.yields`:
 
@@ -211,8 +228,8 @@ PutPut    put_T(put_T(r, y), y′)     = put_T(r, y′)
 ```
 
 - `=` here is identity of values: the same values, under the same names. It compares no two values ([Values Have No Equality](row-contract.md#values-have-no-equality)).
-- A lens updates each column it reads from the op name it read it into, and touches nothing else.
-- **Every Open transaction factors into a lens and the two other kinds of edit**: a removal (its drops), the lens on the columns it selects and updates back under the same op name, and an insertion (its writes, and its updates from any other op name). The laws hold for the lens part; the removal and the insertion are what break them, by design.
+- A lens updates each column it reads from the op path it read it into, and touches nothing else.
+- **Every Open transaction factors into a lens and the two other kinds of edit**: a removal (its drops), the lens on the columns it selects and updates back under the same op path, and an insertion (its writes, and its updates from any other op path). The laws hold for the lens part; the removal and the insertion are what break them, by design.
 - With no op, `P` is the identity, so `T[P](r) = put_T(r, get_T(r))`: a lens with no op changes nothing, which is GetPut.
 
 Document form: [RowTransactionContractDoc](../documents/type-documents.md#rowtransactioncontractdoc).

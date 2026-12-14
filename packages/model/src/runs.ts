@@ -6,6 +6,7 @@
 import { fold } from "./flow.js";
 import { exit } from "./lattice.js";
 import { contains, leaves, overlap } from "./paths.js";
+import { identitySources } from "./transaction.js";
 import type { RowContract, Transaction } from "./types.js";
 
 /** One value, named by where it was born: at the entry, or by stage i (from 1), and the name it was born under. */
@@ -59,9 +60,11 @@ export function valueIds(stages: readonly Transaction[], R: RowContract): ValueI
       const gone = [...T.drop.map((d) => d.path), ...T.update.keys()];
       next = new Map([...prev].filter(([p]) => !gone.some((g) => contains(g, p))));
       for (const [o, { source }] of [...T.write, ...T.update]) {
-        const k = T.select.get(source.path)?.source.path;
-        if (T.op === null && k !== undefined) moved(next, o, k);
-        else for (const p of leaves(states[i] as RowContract, o)) next.set(p, { birth: i, name: p });
+        if (T.op === null) {
+          // The identity keeps ids: each op-row path it writes from holds what select read.
+          for (const { at, outer } of identitySources(T, source.path))
+            moved(next, o + at.slice(source.path.length), outer);
+        } else for (const p of leaves(states[i] as RowContract, o)) next.set(p, { birth: i, name: p });
       }
       const reads = [...T.select.values()].map((b) => b.source.path);
       readIds.push([...prev].filter(([p]) => reads.some((o) => contains(o, p))).map(([, id]) => id));

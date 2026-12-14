@@ -22,7 +22,7 @@ These base types participate in correctness: the judgements and the validity of 
 ```text
 Name         a non-empty string with no '.' and no '?', which paths reserve
 Path         Names joined by '.': a column of a row, or of a namespace inside it (bundle.image)
-             OpName is a Name, in an op's row; OuterPath and OutPath are Paths, in the row the context gives.
+             OpPath is a Path in an op's row; OuterPath and OutPath are Paths, in the row the context gives.
              In a transaction a path's links may be marked '?' (meta?.host): see Marks, in RowTransactionContract.
 TypeName     an external type's name, registered with the value library
 DKind        the value library's element kinds (float, int, …)

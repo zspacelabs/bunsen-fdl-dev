@@ -369,7 +369,7 @@ s₁ ∧ s₂   undefined unless s₁ and s₂ are the same kind;  then
 
 - `C₁ ∧ C₂ ≤ C₁` and `C₁ ∧ C₂ ≤ C₂`, and any column that fits both fits `C₁ ∧ C₂`: it is the weakest column every reader of either can accept. It is commutative, associative and idempotent, up to the order of checks.
 - Meet narrows; it never invents. Two tensors meet axis by axis: `[3, _, _] ∧ [_, 64, _] = [3, 64, _]`, and `[3, _, _] ∧ [4, _, _]` is undefined. Two Ext types or two namespaces meet only when they are equal.
-- It combines several needs of one column, as when one transaction selects a new input column into two op names with different needs ([Building a Flow](../semantics/building-a-flow.md)).
+- It combines several needs of one column, as when one transaction selects a new input column into two op paths with different needs ([Building a Flow](../semantics/building-a-flow.md)).
 
 ## Join
 

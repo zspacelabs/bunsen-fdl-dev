@@ -22,7 +22,7 @@ The type definitions of [Contracts](index.md) and [Semantics](../semantics/index
 - `x.f` *“x’s f”*: Field f of record x. e.g. `R.undeclared`
 - `m(k)` *“m at k”*: The value map m holds at key k. Defined only when k is a key of m. e.g. `R(c) = R.columns(c)`
 - `xs[i]` *“the i-th of xs”*: Element i of a list, counting from 1. e.g. `Tᵢ = F.stages[i]`
-- `dom(m)` *“domain of m”*: The set of m’s keys. e.g. `dom(select) = names(op.accepts)`
+- `dom(m)` *“domain of m”*: The set of m’s keys. e.g. `dom(select) ⊆ paths(op.accepts)`
 - `cod(m)` *“values of m”*: The set of values m holds (its image, not its value type). For a binding map like `select`, the names on its source side. e.g. `reads(T) = cod(select)`
 - `paths(R)` *“paths of R”*: Every column R declares, by path, namespaces' columns included ([RowContract](row-contract.md)). e.g. `bundle.image ∈ paths(R)`
 - `p ⊑ q` *“p contains q”*: Path p is q, or a prefix of it. e.g. `bundle ⊑ bundle.image`
@@ -38,7 +38,7 @@ The type definitions of [Contracts](index.md) and [Semantics](../semantics/index
 - `m ⊎ m′` *“m joined with m′”*: The union of two maps whose keys don’t overlap. Used only where the keys are known to be disjoint. e.g. `R₀ ⊎ { c ↦ q }`
 - `x ↦ y` *“x goes to y”*: Outside a map literal: a function, taking x to y. e.g. `T[P] : r ↦ r′`
 - `x : A` *“x has type A”*: States the type of a name. e.g. `Σᵢ : {Name → ValueId}`
-- `a ← b` *“a gets b”*: In comments on binding maps: the target takes its value from the source. e.g. `outer name ← op name`
+- `a ← b` *“a gets b”*: In comments on binding maps: the target takes its value from the source. e.g. `outer path ← op path`
 
 ## Sets
 
@@ -47,7 +47,7 @@ The type definitions of [Contracts](index.md) and [Semantics](../semantics/index
 - `x ∉ S` *“x not in S”*: x is not a member of S. e.g. `o ∉ names(R)`
 - `S ∪ S′` *“S union S′”*: Everything in either set. e.g. `writes(T) ∪ updates(T)`
 - `S ∩ S′` *“S intersect S′”*: Everything in both sets. e.g. `dom(update) ∩ drop = ∅`
-- `S ⊆ S′` *“S is a subset of S′”*: Everything in S is in S′. e.g. `cod(write) ⊆ names(op.yields)`
+- `S ⊆ S′` *“S is a subset of S′”*: Everything in S is in S′. e.g. `cod(write) ⊆ paths(op.yields)`
 - `∅` *“empty”*: The empty set. e.g. `M ∩ dom(r) = ∅`
 
 ## Logic
@@ -86,6 +86,6 @@ Single letters stand for the same kind of thing throughout:
 | `τ` | a value type | `v` | a value |
 | `P` | a RowProcessContract | `T` | a RowTransactionContract |
 | `F` | a RowProcessFlowContract | `K` | a Project's map |
-| `o` | an outer name (in the flow's row) | `h` | an op name (in the op's row) |
+| `o` | an outer path (in the flow's row) | `h` | an op path (in the op's row) |
 | `d` | a validation depth | `M`, `S` | sets of names |
 | `m` | a map | `q` | the column contract a stage needs |

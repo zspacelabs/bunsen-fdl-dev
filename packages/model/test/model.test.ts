@@ -17,6 +17,8 @@ import {
   rowJoin,
   satisfies,
   transactionDoc,
+  valueIds,
+  valueIdText,
   verdicts,
   wellFormed,
 } from "@fdl/model";
@@ -664,12 +666,13 @@ columns:
     expect(cases(apply(tx("{project: {o?: n?, n.z: a}, carry: true}"), R))).toEqual([]);
   });
 
-  test("a column name is a Name; op names are Names, outer paths are paths", () => {
+  test("a column name is a Name; op paths and outer paths are paths", () => {
     expect(errorPaths(readRowContract, "{columns: {a.b: {type: {sig: f64}}}}")).toEqual(["columns.a.b"]);
     expect(errorPaths(readRow, "{a.b: f64}")).toEqual(["a.b"]);
-    expect(errorPaths(readTransaction, "{select: {h.k: b.x}, write: {b.z: h.k}, drop: [b..y]}").sort()).toEqual([
+    expect(errorPaths(readTransaction, "{select: {h.k: b.x}, write: {b.z: h.k}}")).toEqual([]);
+    expect(errorPaths(readTransaction, "{select: {h..k: b.x}, write: {b.z: h..k}, drop: [b..y]}").sort()).toEqual([
       "drop[0]",
-      "select.h.k",
+      "select.h..k",
       "write.b.z",
     ]);
     // A namespace selected whole is a namespace column in the identity's row.
@@ -804,6 +807,88 @@ describe("marks", () => {
     expect(at("{project: {note?: note?}, carry: true}")).toEqual([]);
     expect(at("{project: {note: note}, carry: true}")).toEqual(["unmarked:note", "unmarked:note"]);
   });
+});
+
+describe("op paths", () => {
+  const R = rc(MARKS_ROW);
+  const f64 = "{type: {sig: f64}}";
+  const str = "{type: {sig: string}}";
+  const maybeStr = "{occurs: maybe, type: {sig: string}}";
+
+  test("an out path's map is dotted or nested; both read the same, and the writer writes dotted", () => {
+    const dotted = tx("{select: {x.a: seed, x.b?: note?}}");
+    const nested = tx("{select: {x: {a: seed, b?: note?}}}");
+    expect(nested).toStrictEqual(dotted);
+    expect(transactionDoc(nested)).toEqual({ select: { "x.a": "seed", "x.b?": "note?" } });
+    expect(tx("{project: {o: {p: {q?: note?}}, s: seed}}")).toStrictEqual(tx("{project: {o.p.q?: note?, s: seed}}"));
+    const refused = (doc: string) => errorPaths(readTransaction, doc);
+    // A namespace an out path constructs is Always: its key takes no ?.
+    expect(refused("{select: {x?: {a: seed}}}")).toEqual(["select.x?"]);
+    expect(refused("{select: {x.y?.a: seed}}")).toEqual(["select.x.y?.a"]);
+    expect(refused("{select: {x: {a: seed}, x.a: note}}")).toEqual(["select.x.a"]);
+    expect(refused("{select: {x: 3}}")).toEqual(["select.x"]);
+    expect(refused("{select: {x: {}}}")).toEqual(["select.x"]);
+    expect(refused("{project: {x: {a: [b]}}}")).toEqual(["project.x.a"]);
+    // A write or update source is an op path, unmarked.
+    expect(refused("{update: {seed: out.y}}")).toEqual([]);
+  });
+
+  test("the row select builds has op.accepts' shape: nested op paths construct namespaces, Always and closed", () => {
+    const accepts = (cols: string) => `{accepts: {columns: {x: {occurs: maybe, type: {row: {columns: ${cols}}}}}}}`;
+    const both = accepts(`{a: {type: {sig: u64}}, b: ${maybeStr}}`);
+    expect(at(`{select: {x.a: seed, x.b?: note?}, op: ${both}}`)).toEqual([]);
+    expect(at(`{select: {x: {a: seed, b?: note?}}, op: ${both}}`)).toEqual([]);
+    // Every path op.accepts declares is fed; every op path is declared there.
+    expect(at(`{select: {x.a: seed}, op: ${both}}`)).toEqual(["op_mismatch:x.b"]);
+    expect(at(`{select: {x.a: seed, x.b?: note?, x.c: seed}, op: ${both}}`)).toEqual(["op_mismatch:x.c"]);
+    expect(at(`{select: {x.a.z: seed, x.b?: note?}, op: ${both}}`)).toEqual(["op_mismatch:x.a.z"]);
+    // Op paths don't overlap: each is one column of the op row.
+    expect(at(`{select: {x: cfg, x.a: seed}, op: ${both}}`)).toContain("target_conflict:x");
+    // Each op path is judged as an op name was: fit, and marks on its side.
+    expect(at(`{select: {x.a: seed, x.b: note}, op: ${both}}`)).toEqual(["unmarked:note", "unmarked:x.b"]);
+    const needB = accepts(`{a: {type: {sig: u64}}, b: ${str}}`);
+    expect(at(`{select: {x.a: seed, x.b: note}, op: ${needB}}`)).toEqual(["weak_input:note"]);
+  });
+
+  test("write and update read op paths out of op.yields", () => {
+    const op = `{yields: {columns: {out: {type: {row: {columns: {y: ${f64}, z: ${str}}}}}}}}`;
+    const res = apply(tx(`{update: {seed: out.y}, write: {label: out.z}, op: ${op}}`), R);
+    expect(res.records).toEqual([]);
+    expect(col(res.result, "seed")).toEqual({
+      occurs: "always",
+      type: { kind: "leaf", sig: { variant: "f64" }, checks: [] },
+    });
+    expect(col(res.result, "label").type).toEqual({ kind: "leaf", sig: { variant: "string" }, checks: [] });
+    expect(at(`{write: {w: out.q}, op: ${op}}`)).toEqual(["op_mismatch:w"]);
+    // An output inside a Maybe namespace of op.yields is read as Maybe.
+    const maybeOut = `{yields: {columns: {out: {occurs: maybe, type: {row: {columns: {y: ${f64}}}}}}}}`;
+    expect(col(apply(tx(`{write: {w: out.y}, op: ${maybeOut}}`), R).result, "w").occurs).toBe("maybe");
+    expect(at(`{write: {w: out}, op: ${op}}`)).toEqual([]);
+  });
+
+  test("the identity yields the row select builds, and keeps ids through it", () => {
+    // A constructed namespace, written whole.
+    const T = tx("{select: {pair.s: seed, pair.h?: meta?.host}, write: {copy: pair}}");
+    const res = apply(T, R);
+    expect(res.records).toEqual([]);
+    expect(rowContractDoc(nsRow(col(res.result, "copy").type))).toEqual({
+      columns: { s: { type: { sig: "u64" } }, h: { occurs: "maybe", type: { sig: "string" } } },
+    });
+    expect(col(res.result, "copy").occurs).toBe("always");
+    const ids = valueIds([T], R).sigma[1];
+    expect(ids && valueIdText(ids.get("copy.s") ?? { birth: 0, name: "" })).toBe("entry/seed");
+    expect(ids && valueIdText(ids.get("copy.h") ?? { birth: 0, name: "" })).toBe("entry/meta.host");
+    // A path inside a namespace selected whole.
+    const inner = tx("{select: {m?: meta?}, write: {h: m.host}}");
+    const r2 = apply(inner, R);
+    expect(r2.records).toEqual([]);
+    expect(valueIds([inner], R).sigma[1]?.get("h")).toEqual({ birth: "entry", name: "meta.host" });
+    // What select doesn't build, the identity can't yield.
+    expect(at("{select: {m?: meta?}, write: {h: m.nope}}")).toEqual(["op_mismatch:h"]);
+    expect(at("{select: {m?: meta?}, write: {h: q}}")).toEqual(["op_mismatch:h"]);
+  });
+
+  const at = (doc: string) => cases(apply(tx(doc), R));
 });
 
 describe("readers follow the book's defaults", () => {

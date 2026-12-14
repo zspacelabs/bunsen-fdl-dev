@@ -189,13 +189,13 @@ export interface Binding {
 /** `{select?, drop?, write?, update?, op?}`: edits the row through an op (absent: the identity). */
 export interface OpenTransaction extends DocFields {
   readonly form: "open";
-  /** op name → outer path, keyed by the unmarked op name. */
+  /** op path → outer path, keyed by the unmarked op path. */
   readonly select: ReadonlyMap<string, Binding>;
   /** Outer paths, each once by its unmarked path. */
   readonly drop: readonly MarkedPath[];
-  /** outer path → op name, keyed by the unmarked outer path. */
+  /** outer path → op path, keyed by the unmarked outer path. */
   readonly write: ReadonlyMap<string, Binding>;
-  /** outer path → op name, keyed by the unmarked outer path. */
+  /** outer path → op path, keyed by the unmarked outer path. */
   readonly update: ReadonlyMap<string, Binding>;
   readonly op: Op | null;
 }

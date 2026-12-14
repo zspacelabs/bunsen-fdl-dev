@@ -55,10 +55,48 @@ function unmarked(R: RowContract, p: MarkedPath, what: string, skip: readonly st
   );
 }
 
-/** The op name of a select entry, if it lacks a mark its built column needs (Maybe at R). */
-function unmarkedOpName(h: string, b: Binding, have: Column, what: string): RefusalRecord[] {
-  if (have.occurs !== "maybe" || b.target.links.some((l) => l.maybe)) return [];
-  return [rec(h, "unmarked", `${what}: ${h} may be absent in the op's row, and isn't marked`, `write ${h}?`)];
+/** The op path of a select entry, if its last link lacks a mark its built column needs (Maybe at R). */
+function unmarkedOpPath(h: string, b: Binding, have: Column, what: string): RefusalRecord[] {
+  if (have.occurs !== "maybe" || b.target.links[b.target.links.length - 1]?.maybe) return [];
+  return [
+    rec(
+      h,
+      "unmarked",
+      `${what}: ${h} may be absent in the op's row, and isn't marked`,
+      `write ${markedText(withMarks(b.target, [h]))}`,
+    ),
+  ];
+}
+
+/** No two op paths of select overlap: each is one column of the op row. One record per pair, on the containing path. */
+function opPathConflicts(T: OpenTransaction): RefusalRecord[] {
+  const out: RefusalRecord[] = [];
+  const hs = [...T.select.keys()];
+  hs.forEach((p, i) => {
+    for (const q of hs.slice(i + 1)) {
+      if (!overlap(p, q)) continue;
+      const outer = contains(p, q) ? p : q;
+      out.push(
+        rec(outer, "target_conflict", `op paths ${p} and ${q} overlap`, "select to op paths that don't overlap"),
+      );
+    }
+  });
+  return out;
+}
+
+/**
+ * The op-row paths an identity's output `h` stands for, each with the outer
+ * path its value is read from: `h` inside a path select builds (`v.x`, with
+ * `v ← b`: `b.x`), or a namespace select constructs (`pair`, with `pair.i ←
+ * a`: `pair.i ← a`). Empty when `h` overlaps no op path.
+ */
+export function identitySources(T: OpenTransaction, h: string): { readonly at: string; readonly outer: string }[] {
+  const out: { at: string; outer: string }[] = [];
+  for (const [p, b] of T.select) {
+    if (contains(p, h)) out.push({ at: h, outer: b.source.path + h.slice(p.length) });
+    else if (contains(h, p)) out.push({ at: p, outer: b.source.path });
+  }
+  return out;
 }
 
 /** No two paths of write, update and drop overlap. One record per overlapping pair, on the containing path. */
@@ -99,7 +137,7 @@ export function wellFormed(T: Transaction): RefusalRecord[] {
     for (const [what, m] of outputs) {
       for (const [o, { source }] of m) {
         const h = source.path;
-        if (!T.select.has(h)) {
+        if (identitySources(T, h).length === 0) {
           out.push(
             rec(
               o,
@@ -111,19 +149,21 @@ export function wellFormed(T: Transaction): RefusalRecord[] {
         }
       }
     }
-    return [...out, ...targetConflicts(T)];
+    return [...out, ...opPathConflicts(T), ...targetConflicts(T)];
   }
-  const opIn = T.op.accepts.columns;
-  const opOut = T.op.yields.columns;
-  for (const h of opIn.keys()) {
-    if (!T.select.has(h)) {
+  // The row select builds has op.accepts' shape: each op path is declared
+  // there, and each path op.accepts declares is fed (an op path, a namespace
+  // above one, or inside a namespace selected whole).
+  const hs = [...T.select.keys()];
+  for (const q of paths(T.op.accepts)) {
+    if (!hs.some((h) => overlap(h, q))) {
       out.push(
-        rec(h, "op_mismatch", `op.accepts declares ${h}, but no select feeds it`, `add select ${h}: <outer path>`),
+        rec(q, "op_mismatch", `op.accepts declares ${q}, but no select feeds it`, `add select ${q}: <outer path>`),
       );
     }
   }
-  for (const h of T.select.keys()) {
-    if (!opIn.has(h)) {
+  for (const h of hs) {
+    if (!columnAt(T.op.accepts, h)) {
       out.push(
         rec(
           h,
@@ -137,14 +177,14 @@ export function wellFormed(T: Transaction): RefusalRecord[] {
   for (const [what, m] of outputs) {
     for (const [o, { source }] of m) {
       const h = source.path;
-      if (!opOut.has(h)) {
+      if (!columnAt(T.op.yields, h)) {
         out.push(
           rec(o, "op_mismatch", `${what} ${o} ← ${h}, but op.yields doesn't declare ${h}`, `declare ${h} on op.yields`),
         );
       }
     }
   }
-  out.push(...targetConflicts(T));
+  out.push(...opPathConflicts(T), ...targetConflicts(T));
   if (T.op.accepts.undeclared === "allow") {
     out.push(
       rec(
@@ -168,14 +208,22 @@ export function wellFormed(T: Transaction): RefusalRecord[] {
   return out;
 }
 
-/** The op an absent op stands for at R: the identity on the selected columns, `R(select(h))` for each h. */
-export function identityOp(T: OpenTransaction, R: RowContract): Op {
-  const cols = new Map<string, Column>();
+/**
+ * The row select builds at R, `R(select(h))` at each op path h; a nested op
+ * path constructs the namespaces above it, Always and closed.
+ */
+export function selectedRow(T: OpenTransaction, R: RowContract): RowContract {
+  let row = emptyRow();
   for (const [h, b] of T.select) {
     const c = readColumnAt(R, b.source.path);
-    if (c) cols.set(h, c);
+    if (c) row = withColumn(row, h, c, true);
   }
-  const row: RowContract = { undeclared: "deny", columns: cols };
+  return row;
+}
+
+/** The op an absent op stands for at R: the identity on the row select builds. */
+export function identityOp(T: OpenTransaction, R: RowContract): Op {
+  const row = selectedRow(T, R);
   return { process: null, config: {}, accepts: row, yields: row, identity: true };
 }
 
@@ -298,6 +346,24 @@ export function apply(T: Transaction, R: RowContract): ApplyResult {
   }
   if (T.form === "project") return applyProject(T, R, records);
   const op = T.op ?? identityOp(T, R);
+  if (T.op === null) {
+    // The identity yields the row select builds: an output inside a
+    // namespace selected whole must be in what R holds there.
+    for (const [what, m] of [
+      ["write", T.write],
+      ["update", T.update],
+    ] as const) {
+      for (const [o, { source }] of m) {
+        const h = source.path;
+        const feeds = [...T.select].filter(([p]) => overlap(p, h));
+        if (feeds.length && feeds.every(([, b]) => columnAt(R, b.source.path)) && !columnAt(op.yields, h)) {
+          records.push(
+            rec(o, "op_mismatch", `${what} ${o} ← ${h}, but the row select builds has no ${h}`, `select ${h}'s column`),
+          );
+        }
+      }
+    }
+  }
   const marks: ColumnMark[] = [];
 
   // Select: the op's input row, built from R, must fit op.accepts.
@@ -305,18 +371,18 @@ export function apply(T: Transaction, R: RowContract): ApplyResult {
   const isRead = (p: string) => reads.some((o) => overlap(o, p));
   for (const [h, b] of T.select) {
     const o = b.source.path;
-    const need = op.accepts.columns.get(h);
+    const need = columnAt(op.accepts, h);
     const have = readColumnAt(R, o);
     if (!have) {
       records.push(rec(o, "new", `select ${h} ← ${o}, but ${o} isn't in R`, `declare ${o} on R`));
       continue;
     }
     // Marks. A required read of a Maybe column is WeakInput, which stands for
-    // the missing marks on the column itself and on the op name.
+    // the missing marks on the column itself and on the op path.
     const weak = need?.occurs === "always" && have.occurs !== "always";
     const what = `select ${markedText(b.target)} ← ${markedText(b.source)}`;
     records.push(...unmarked(R, b.source, what, weak ? [o] : []));
-    if (!weak) records.push(...unmarkedOpName(h, b, have, what));
+    if (!weak) records.push(...unmarkedOpPath(h, b, have, what));
     if (!need) continue; // a well-formedness record
     if (weak) {
       records.push(
@@ -418,7 +484,8 @@ export function apply(T: Transaction, R: RowContract): ApplyResult {
   // replaces the column in place; a write adds it to its (present) parent.
   let result: RowContract = { undeclared: "deny", columns: R.columns };
   for (const o of drops) result = withColumn(result, o, null);
-  const outCol = (h: string) => op.yields.columns.get(h) ?? null;
+  // An op output as read: Maybe if a namespace above it in op.yields is.
+  const outCol = (h: string) => readColumnAt(op.yields, h) ?? null;
   for (const [o, { source }] of T.update) {
     if (columnAt(R, o)) result = withColumn(result, o, outCol(source.path));
   }
