@@ -8,6 +8,7 @@
 export * from "./checks.js";
 export * from "./flow.js";
 export * from "./lattice.js";
+export * from "./lens.js";
 export * from "./paths.js";
 export * from "./read.js";
 export * from "./runs.js";

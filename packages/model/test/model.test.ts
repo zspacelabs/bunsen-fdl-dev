@@ -296,7 +296,7 @@ op:
   test("a write makes a new column with op.yields's contract", () => {
     const T = tx(`
 select: {e: E}
-write: {energy: u}
+write: {energy?: u?}
 op:
   accepts: {columns: {e: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}}}
   yields: {columns: {u: {occurs: maybe, type: {sig: {tensor_data: {dkind: float, dtype: f64, rank: 0}}}}}}
@@ -661,7 +661,7 @@ columns:
     const whole =
       "{accepts: {columns: {v: {occurs: maybe, type: {sig: f64}}}}, yields: {columns: {v: {type: {sig: f64}}}}}";
     expect(cases(apply(tx(`{select: {v?: s.w?}, update: {s.w: v}, op: ${whole}}`), R))).toEqual([]);
-    expect(cases(apply(tx("{select: {v?: n?}, update: {n: v}}"), R))).toEqual([]);
+    expect(cases(apply(tx("{select: {v?: n?}, update: {n?: v?}}"), R))).toEqual([]);
     expect(cases(apply(tx("{project: {n.z: a}}"), R))).toEqual([]);
     expect(cases(apply(tx("{project: {o?: n?, n.z: a}, carry: true}"), R))).toEqual([]);
   });
@@ -738,8 +738,8 @@ describe("marks", () => {
     expect(refused("{select: {a?.b: c}}")).toEqual(["select.a?.b"]);
     expect(refused("{select: {n: a, n?: b}}")).toEqual(["select.n?"]);
     expect(refused("{drop: [a, a?]}")).toEqual(["drop[1]"]);
-    expect(refused("{write: {a?: x}}")).toEqual(["write.a?"]);
-    expect(refused("{update: {a: x?}}")).toEqual(["update.a"]);
+    expect(refused("{write: {a?: x?}, update: {b.c?: y.z?}}")).toEqual([]);
+    expect(refused("{write: {a??: x}}")).toEqual(["write.a??"]);
     expect(refused("{project: {a?.b: c}}")).toEqual(["project.a?.b"]);
     expect(refused("{project: {a.b?: c?.d?}}")).toEqual([]);
   });
@@ -862,7 +862,7 @@ describe("op paths", () => {
     expect(at(`{write: {w: out.q}, op: ${op}}`)).toEqual(["op_mismatch:w"]);
     // An output inside a Maybe namespace of op.yields is read as Maybe.
     const maybeOut = `{yields: {columns: {out: {occurs: maybe, type: {row: {columns: {y: ${f64}}}}}}}}`;
-    expect(col(apply(tx(`{write: {w: out.y}, op: ${maybeOut}}`), R).result, "w").occurs).toBe("maybe");
+    expect(col(apply(tx(`{write: {w?: out?.y}, op: ${maybeOut}}`), R).result, "w").occurs).toBe("maybe");
     expect(at(`{write: {w: out}, op: ${op}}`)).toEqual([]);
   });
 
@@ -879,16 +879,62 @@ describe("op paths", () => {
     expect(ids && valueIdText(ids.get("copy.s") ?? { birth: 0, name: "" })).toBe("entry/seed");
     expect(ids && valueIdText(ids.get("copy.h") ?? { birth: 0, name: "" })).toBe("entry/meta.host");
     // A path inside a namespace selected whole.
-    const inner = tx("{select: {m?: meta?}, write: {h: m.host}}");
+    const inner = tx("{select: {m?: meta?}, write: {h?: m?.host}}");
     const r2 = apply(inner, R);
     expect(r2.records).toEqual([]);
     expect(valueIds([inner], R).sigma[1]?.get("h")).toEqual({ birth: "entry", name: "meta.host" });
     // What select doesn't build, the identity can't yield.
-    expect(at("{select: {m?: meta?}, write: {h: m.nope}}")).toEqual(["op_mismatch:h"]);
+    expect(at("{select: {m?: meta?}, write: {h?: m?.nope}}")).toEqual(["op_mismatch:h"]);
     expect(at("{select: {m?: meta?}, write: {h: q}}")).toEqual(["op_mismatch:h"]);
   });
 
   const at = (doc: string) => cases(apply(tx(doc), R));
+});
+
+describe("marks on the put side", () => {
+  const R = rc(MARKS_ROW);
+  const at = (doc: string) => cases(apply(tx(doc), R));
+  const yields = (cols: string) => `{yields: {columns: ${cols}}}`;
+  const maybeY = yields("{y: {occurs: maybe, type: {sig: string}}}");
+  const alwaysY = yields("{y: {type: {sig: string}}}");
+
+  test("a source is marked by op.yields, a target by T(R): a Maybe output makes a Maybe column", () => {
+    // The honest text of an update from a Maybe output; where y is absent, note is too.
+    expect(at(`{update: {note?: y?}, op: ${maybeY}}`)).toEqual([]);
+    expect(col(apply(tx(`{update: {note?: y?}, op: ${maybeY}}`), R).result, "note").occurs).toBe("maybe");
+    expect(at(`{update: {seed: y}, op: ${maybeY}}`)).toEqual(["unmarked:seed", "unmarked:y"]);
+    expect(at(`{update: {seed?: y}, op: ${maybeY}}`)).toEqual(["unmarked:y"]);
+    expect(at(`{update: {seed: y?}, op: ${maybeY}}`)).toEqual(["unmarked:seed"]);
+    expect(at(`{write: {mask?: y?}, op: ${maybeY}}`)).toEqual([]);
+    expect(at(`{write: {mask: y}, op: ${maybeY}}`)).toEqual(["unmarked:mask", "unmarked:y"]);
+    const r = apply(tx(`{write: {mask: y?}, op: ${maybeY}}`), R).records[0];
+    expect([r?.message, r?.fix]).toEqual([
+      "write mask ← y?: y may be absent, so mask may be absent in the result, and isn't marked",
+      "write mask?",
+    ]);
+  });
+
+  test("an Always output makes an Always column: an update of a Maybe column needs no mark", () => {
+    expect(at(`{update: {note: y}, op: ${alwaysY}}`)).toEqual([]);
+    expect(col(apply(tx(`{update: {note: y}, op: ${alwaysY}}`), R).result, "note").occurs).toBe("always");
+    // Tolerated on an Always link, on either side.
+    expect(at(`{update: {note?: y?, cfg?.k?: y}, op: ${alwaysY}}`)).toEqual([]);
+  });
+
+  test("an op path through a Maybe namespace of op.yields needs each link's mark", () => {
+    const op = yields("{out: {occurs: maybe, type: {row: {columns: {y: {type: {sig: f64}}}}}}}");
+    expect(at(`{update: {seed?: out?.y}, op: ${op}}`)).toEqual([]);
+    expect(at(`{write: {w?: out?.y}, op: ${op}}`)).toEqual([]);
+    expect(at(`{write: {w?: out.y}, op: ${op}}`)).toEqual(["unmarked:out.y"]);
+    expect(at(`{write: {w: out?.y}, op: ${op}}`)).toEqual(["unmarked:w"]);
+  });
+
+  test("the identity's outputs are marked by the row select builds", () => {
+    expect(at("{select: {v?: note?}, update: {note?: v?}}")).toEqual([]);
+    expect(at("{select: {v?: note?}, update: {note: v}}")).toEqual(["unmarked:note", "unmarked:v"]);
+    expect(at("{select: {p.s: seed, p.n?: note?}, write: {q: p}}")).toEqual([]);
+    expect(at("{select: {p.s: seed, p.n?: note?}, write: {q?: p.n}}")).toEqual(["unmarked:p.n"]);
+  });
 });
 
 describe("readers follow the book's defaults", () => {

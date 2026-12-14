@@ -6,7 +6,7 @@ Exercises [Building a Flow](../semantics/building-a-flow.md): every select case,
 {{#include ../../../crates/dev/fdl-book-snippets/snippets/examples/b6-flow.yaml}}
 ```
 
-- ① Stage 1 moves `seed` into its op, and writes `b` as Maybe and `tmp` as Always.
+- ① Stage 1 moves `seed` into its op, and writes `b` as Maybe and `tmp` as Always. `out` may be absent, so `b?` and `out?` are marked: where `out` is absent, `b` is too.
 - ② Stage 2 consumes `tmp`: it moves it into its op, which yields nothing. So `R₂ = {a, hint, b}`, with `hint` from R₀ and `b` from stage 1, and `tmp` is gone.
 
 Open in the explorer: [Flows](https://zspacelabs.ai/bunsen-fdl-dev/apps/explorer/#/flows?example=b6-flow).

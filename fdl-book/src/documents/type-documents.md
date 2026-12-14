@@ -275,7 +275,7 @@ Field rules, checked by `doc_to_ir`:
 - A `label` is one non-empty line.
 - `drop` names each path once.
 - Paths (both sides of `select`, `write`, `update` and `project`, and `drop`) are `Name`s joined by `.`. A nested `select` or `project` entry is flattened: its key's path, then each key below it, joined by `.`.
-- A link of a path in `select` (either side), `drop` or `project` may be marked: its `Name`, then `?` (`meta?.host`, `n?`), a plain YAML scalar in keys and values, flow and block ([Marks](../contracts/row-transaction-contract.md#marks)). An op path or out path is marked on its last link only: a key whose value is a map takes no mark. The paths of `write` and `update` take no mark.
+- A link of any path may be marked: its `Name`, then `?` (`meta?.host`, `n?`), a plain YAML scalar in keys and values, flow and block ([Marks](../contracts/row-transaction-contract.md#marks)). A `select` op path or a `project` out path is marked on its last link only: a key whose value is a map takes no mark.
 - A map's keys, flattened, and `drop`'s paths, are compared unmarked: `a` and `a?` are one path, and may not both appear. A nested map holds at least one entry.
 - A `config` needs a `process`.
 - A `process` is a bound name: snake_case segments joined by `::`.

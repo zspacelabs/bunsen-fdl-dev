@@ -475,11 +475,8 @@ export function readProcessContract(x: unknown, path: string, errs: ReadError[])
   return accepts && yields ? { accepts, yields } : null;
 }
 
-/** An outer path, read or dropped: any link may be marked. */
+/** An outer path read, dropped, written or updated, or an op path written from: any link may be marked. */
 const OUTER: PathForm = { marks: "any" };
-/** A path written or updated, and the op path written from: no marks. */
-const PUT_PATH: PathForm = { marks: "none", why: "a write or update target takes no ? mark" };
-const PUT_OP_PATH: PathForm = { marks: "none", why: "a write or update source takes no ? mark" };
 /**
  * An out path: an op path select builds, or a project's out path. Only its
  * last link may be marked: the namespaces above it are constructed, Always
@@ -644,8 +641,8 @@ export function readTransaction(x: unknown, path: string, errs: ReadError[]): Tr
   }
   onlyKeys(x, [...DOC_KEYS, "select", "drop", "write", "update", "op"], path, errs);
   const select = readOutBindings(x.select, joinPath(path, "select"), errs);
-  const write = readBindings(x.write, joinPath(path, "write"), errs, [PUT_PATH, PUT_OP_PATH]);
-  const update = readBindings(x.update, joinPath(path, "update"), errs, [PUT_PATH, PUT_OP_PATH]);
+  const write = readBindings(x.write, joinPath(path, "write"), errs, [OUTER, OUTER]);
+  const update = readBindings(x.update, joinPath(path, "update"), errs, [OUTER, OUTER]);
   const drop: MarkedPath[] = [];
   if (x.drop !== undefined && x.drop !== null) {
     if (!Array.isArray(x.drop)) err(errs, joinPath(path, "drop"), "drop is a list of paths");

@@ -13,7 +13,7 @@ stages:
     description: Moves seed into its op, and writes b (optional) and tmp.
     select: {s: seed}
     drop: [seed]
-    write: {b: out, tmp: scratch}
+    write: {b?: out?, tmp: scratch}
     op:
       accepts: {columns: {s: {type: {sig: u64}}}}
       yields:
