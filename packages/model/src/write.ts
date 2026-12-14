@@ -8,6 +8,7 @@ import { limitsOf } from "./text.js";
 import type {
   Binding,
   CheckRef,
+  Column,
   ConfigValue,
   DocFields,
   Flow,
@@ -74,16 +75,19 @@ export function typeDoc(t: ValueType): Doc {
   }
 }
 
+/** A column's canonical document: `{occurs?, type}`, `occurs` omitted when Always. */
+export function columnDoc(c: Column): Doc {
+  const x: Doc = {};
+  if (c.occurs === "maybe") x.occurs = "maybe";
+  x.type = typeDoc(c.type);
+  return x;
+}
+
 export function rowContractDoc(R: RowContract): Doc {
   const o: Doc = {};
   if (R.undeclared === "allow") o.undeclared = "allow";
   const cols: Doc = {};
-  for (const [name, c] of R.columns) {
-    const x: Doc = {};
-    if (c.occurs === "maybe") x.occurs = "maybe";
-    x.type = typeDoc(c.type);
-    cols[name] = x;
-  }
+  for (const [name, c] of R.columns) cols[name] = columnDoc(c);
   o.columns = cols;
   return o;
 }

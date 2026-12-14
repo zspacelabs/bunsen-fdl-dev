@@ -1,8 +1,9 @@
 // The fdl book's annotated examples: every example file of the snippets
 // crate (which the book includes) is read, and each outcome its notes state is
-// checked with the model. The model has no assembly rules and no liveness;
-// for examples 6 and 7 this checks the folds and value ids the stated
-// outcomes rest on. The template examples are checked by @fdl/templates.
+// checked with the model. The model has no liveness; for example 7 this
+// checks the value ids its stated outcomes rest on, and for example 6 the
+// folds its appends rest on (assembly.test.ts appends its candidates). The
+// template examples are checked by @fdl/templates.
 import {
   apply,
   checkFlow,
