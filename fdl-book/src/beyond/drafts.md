@@ -1,10 +1,12 @@
-# Run Semantics
+# Drafts
 
-**Status: not modeled yet.** Discussed in [#10](https://github.com/zspacelabs/bunsen-fdl-dev/issues/10). A run's semantics bring in what monitors see and how a run exits early, and neither is designed. What follows are drafts: decisions taken so far, kept here so they aren't lost, and not part of the spec until run semantics are taken up as a whole.
+Decisions already taken in an area that isn't taken up yet, kept here so they aren't lost. None is part of the spec until its area is taken up as a whole. Where a draft is only a shape considered, it says so. Today only [Run Semantics](future/run-semantics.md) holds drafts.
 
-The static parts runs depend on are specified: [Value IDs and Liveness](../semantics/runs.md) (the plan, `ReleaseMode`, `Mᵢ`), satisfaction and `ValidationDepth` ([RowContract](../contracts/row-contract.md)), and `init` ([Binding](../semantics/binding.md)).
+## Run Semantics
 
-## Draft: a Run
+Discussed in [#10](https://github.com/zspacelabs/bunsen-fdl-dev/issues/10); what is still open is in [Future Work](future/run-semantics.md).
+
+### A Run
 
 | Operation | Takes | Gives | Refuses |
 |----|----|----|----|
@@ -14,7 +16,7 @@ The static parts runs depend on are specified: [Value IDs and Liveness](../seman
 - **Entry may restrict.** A run may take its input as `r ↾ F.accepts`, so a row holding more than the flow accepts can be run; an opt-in chosen where the run is set up, not in the flow.
 - **The release mode is chosen per run**, never in a contract. Under LastObserver, the select at `last(v)` becomes a move into the op. A debugger runs Strict.
 
-## Draft: Checked Runs
+### Checked Runs
 
 ```text
 checked entry:      r₀ ⊨ F.accepts to d                                   blames the caller
@@ -30,7 +32,7 @@ checked stage i:    rᵢ₋₁ ⊨ Rᵢ₋₁ releasing Mᵢ₋₁, to d    and 
 - **Under a mask**, a transaction's drop of a masked name is a no-op, an update of one only writes, and its checks skip that name.
 - **Checked runs take the plan as given**; the plan is verified by its own tests.
 
-## Draft: Run Failure Records
+### Run Failure Records
 
 Not decided; one shape considered, where each kind names one checked point, and so the party who has to change:
 
@@ -61,7 +63,7 @@ SatisfactionProblem = {
 
 The alternatives were a separate `blame` field beside the kind, and reusing `ValidationReport`, which has no notion of who has to change.
 
-## Draft: Ports
+### Ports
 
 An endpoint through which rows enter or leave a run, and the rule for connecting two. The contract part is static; delivery is a run's, and is designed with it. Ports have no document form.
 
@@ -77,12 +79,3 @@ sender connects to receiver   ⇔   sender.rows ≤ receiver.rows
 - `PortContract`: An endpoint: the rows that pass through it.
   - `name`: The port's name.
   - `rows`: The contract every row through it satisfies.
-
-## Open
-
-- **What a run exposes as it goes**: the moments it can be observed at (started, a call, a stage, released, finished, failed), and a trace as a record.
-- **Monitors**: judging a run while it goes; whether a monitor may only stop a run, never change it; advisory outcomes (warn instead of fail).
-- **Early exit**: how a run that stops partway reports what it did and what it held.
-- **Per-element processing** ([#11](https://github.com/zspacelabs/bunsen-fdl-dev/issues/11)): running a process on each element of a list. Other dataflow systems do it by exploding the list into rows and regrouping after (Spark's `explode` and `collect_list`, `UNNEST`), or by functions over the list (`transform`, Polars' `list.eval`); both are control constructs.
-- **Addresses into nested runs**: a problem's path through nested flows.
-- **Ports**: delivering rows between runs, and what happens to a row that is never received. The contract part is drafted above.

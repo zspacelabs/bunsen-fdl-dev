@@ -180,7 +180,7 @@ Reading the template resolves it into a plain document: every reference replaced
 | Part | What it answers |
 | --- | --- |
 | [Web Demos](https://zspacelabs.ai/bunsen-fdl-dev/web-demos.html) | The fdl explorer: a web app that checks rows, flows and templates as you edit them, opening on the examples of this book. |
-| [Unimplemented](https://zspacelabs.ai/bunsen-fdl-dev/unimplemented/) | What the spec leaves out for now, by area, with drafts of decisions already taken. |
+| [Beyond the Spec](https://zspacelabs.ai/bunsen-fdl-dev/beyond/) | What lies outside the spec's current rules: future work by area, drafts of decisions already taken, and variants deferred or excluded. |
 | [Annotated Examples](https://zspacelabs.ai/bunsen-fdl-dev/examples/) | Worked examples that exercise every rule, each checked by a test. |
 | [Contracts](https://zspacelabs.ai/bunsen-fdl-dev/contracts/) | What a contract means: row, process, transaction and flow contracts, the judgements over them, and the [notation](https://zspacelabs.ai/bunsen-fdl-dev/contracts/notation.html): every formal symbol, with how to read it aloud. |
 | [Semantics](https://zspacelabs.ai/bunsen-fdl-dev/semantics/) | What can be done with a contract, independent of any language or runtime: building a flow, binding, value ids and liveness, and reports. |

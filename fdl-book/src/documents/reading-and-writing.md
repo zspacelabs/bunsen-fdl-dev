@@ -1,6 +1,6 @@
 # Reading and Writing
 
-Reading takes text to a runtime flow; running it is [Unimplemented](../unimplemented/run-semantics.md); writing takes a semantic value back to a document and its text ([`ir_to_doc` and `write_template`](#ir_to_doc-and-write_template)). Text is read as a template, which may define names and declare parameters ([Templates](templates.md)); `template_to_doc` resolves them away before `doc_to_ir`. Each operation returns every problem it finds, each with its path ([Reports](../semantics/reports.md)).
+Reading takes text to a runtime flow; running it is [Future Work](../beyond/future/run-semantics.md); writing takes a semantic value back to a document and its text ([`ir_to_doc` and `write_template`](#ir_to_doc-and-write_template)). Text is read as a template, which may define names and declare parameters ([Templates](templates.md)); `template_to_doc` resolves them away before `doc_to_ir`. Each operation returns every problem it finds, each with its path ([Reports](../semantics/reports.md)).
 
 ```text
 text ──parse_template──▶ template ──template_to_doc──▶ document ──doc_to_ir──▶ semantic value ──init──▶ runtime form

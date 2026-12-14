@@ -65,4 +65,4 @@ Mᵢ          = { q ∈ leaves(Rᵢ) | Σᵢ(q) released by stage i }     Mᵢ =
 - `Mᵢ` is what the row after stage i no longer holds: a row held under the plan satisfies `Rᵢ releasing Mᵢ` ([RowContract](../contracts/row-contract.md)).
 - The plan is per flow. An op row is built by select, so a nested process sees no mask; a nested flow has its own plan.
 - Under Strict, a value not in `out` that no stage removed is released at the implicit final select.
-- What a run does with the plan, and what it checks, is [Unimplemented](../unimplemented/run-semantics.md).
+- What a run does with the plan, and what it checks, is [Future Work](../beyond/future/run-semantics.md).

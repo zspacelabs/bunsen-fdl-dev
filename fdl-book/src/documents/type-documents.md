@@ -127,7 +127,7 @@ CheckRefDoc = {
   - `Ext`: `{ext: {type_name}}`.
     - `type_name`: An external type's registered name.
   - `Unit`: `unit`.
-- `AxisSizeDoc`: A written AxisSize: a non-negative integer, `Fixed(n)`; or `_`, `Any`. A name (`h`) is refused: named axes are [Unimplemented](../unimplemented/types-and-presence.md).
+- `AxisSizeDoc`: A written AxisSize: a non-negative integer, `Fixed(n)`; or `_`, `Any`. A name (`h`) is refused: named axes are [Future Work](../beyond/future/types-and-presence.md).
 - `CheckRefDoc`: A written CheckRef.
   - `check`: The check's name.
   - `config`: A `ConfigValue`. Omitted: `{}`.

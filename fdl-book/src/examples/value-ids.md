@@ -59,4 +59,4 @@ A flow whose `yields` declares `meta` open. The flow's contract declares a `meta
 
 - `yields` declares `meta` open, so `exit(R₁)` keeps `meta` whole: its leaves are `state`, `meta.run_id`, `meta.host` and `summary`, and `out` is their values.
 - `meta.host` is in `out` though `yields` doesn't name it, so neither release mode releases it, and the output row holds it under both. Had `out` been taken from `yields`' own leaves, LastObserver would release `meta.host` right after the entry, while Strict held it and the exit handed it out: the same row in, two rows out.
-- To leave `meta.host` out of the output, `yields` declares `meta` closed, and the exit releases it. A stage can't drop it yet: an edit inside an open namespace is refused ([Unimplemented](../unimplemented/rows-and-transactions.md)).
+- To leave `meta.host` out of the output, `yields` declares `meta` closed, and the exit releases it. A stage can't drop it yet: an edit inside an open namespace is refused ([Future Work](../beyond/future/rows-and-transactions.md)).
