@@ -64,7 +64,7 @@ F wf   ⇔   closed(F.accepts),  closed(F.yields)
 
 - Stage i has the contract `{accepts: Rᵢ₋₁, yields: Rᵢ}`. Stage contracts are never authored; an assembled flow may cache them, and the cache must equal the fold.
 - A flow ends with an implicit select of `F.yields`'s names, with no renaming. A column of Rₙ that `F.yields` doesn't name, such as a parameter or a scratch value, is released there; no stage needs to drop it. A stage may still drop it earlier, with an identity op or a `Project`.
-- The check is fit, not equality: a column Always in Rₙ fits one Maybe in `F.yields`; a Maybe column of `F.yields` may be absent from Rₙ; sigs are exact. At run time the output row is `exit(rₙ)`, and `exit(rₙ) ⊨ F.yields to d`, so checks written on `F.yields` run at the exit.
+- The check is fit, not equality: a column Always in Rₙ fits one Maybe in `F.yields`; a Maybe column of `F.yields` may be absent from Rₙ; sigs fit as [Fit](row-contract.md#fit) says, so a fixed axis size on `F.yields` must be promised by whatever wrote the column. At run time the output row is `exit(rₙ)`, and `exit(rₙ) ⊨ F.yields to d`, so checks written on `F.yields` run at the exit.
 - With no stages, `F wf ⇔ exit(F.accepts) ≤ F.yields`.
 - The flow presents `{accepts: F.accepts, yields: F.yields}`, so it can fill another transaction's op.
 

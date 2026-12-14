@@ -1,6 +1,6 @@
 /** Short text forms of sigs, types and columns, for messages. */
 import { isScalarKind, LIMITS } from "./read.js";
-import type { Column, Limits, ListType, ScalarSig, Sig, ValueType } from "./types.js";
+import type { AxisSize, Column, Limits, ListType, ScalarSig, Sig, ValueType } from "./types.js";
 
 /** A scalar sig's limits, as a Limits view. */
 export function limitsOf(s: ScalarSig): Limits {
@@ -23,10 +23,15 @@ export function sigText(s: Sig): string {
       return `ext{${s.type_name}}`;
     case "tensor":
     case "tensor_data":
-      return `${s.variant}{${s.dkind}, ${s.dtype}, rank ${s.rank}}`;
+      return `${s.variant}{${s.dkind}, ${s.dtype}, ${shapeText(s.shape)}}`;
     default:
       return s.variant + limitsText(s);
   }
+}
+
+/** `[3, _, _]`, or `rank 3` when every axis is `_` (as the writer writes it). */
+export function shapeText(shape: readonly AxisSize[]): string {
+  return shape.every((a) => a === "_") ? `rank ${shape.length}` : `[${shape.join(", ")}]`;
 }
 
 /** ` [min..max]` for a list's length limits, or empty. */

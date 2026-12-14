@@ -81,7 +81,7 @@ v₁ = v₂ on ValueNodes   ⇔   the same case, and
 |----|----|----|
 | `r ⊨ R releasing M, to d` | satisfaction | row r satisfies contract R with the names M released, validated to depth d |
 | `v ⊨ τ to d` | value satisfaction | value v has value type τ, validated to depth d |
-| `s₁ ≤ s₂` | sig fit | every value of sig s₁ is a value of s₂: kinds and tensor metadata exact, scalar limits by inclusion |
+| `s₁ ≤ s₂` | sig fit | every value of sig s₁ is a value of s₂: kinds, dkind, dtype and rank exact; tensor axis sizes and scalar limits by inclusion |
 | `d ⊨ R to d′` | description satisfaction | row description d satisfies R to depth d′, `Variant` or `Sig`, reading metadata only |
 | `τ₁ ≤ τ₂` | value-type fit | every value of τ₁ is a value of τ₂ |
 | `C₁ ≤ C₂` | column fit | a column of C₁ can stand where C₂ is wanted |
@@ -95,7 +95,7 @@ v₁ = v₂ on ValueNodes   ⇔   the same case, and
 | Function | Name | Yields |
 |----|----|----|
 | `desc(r)` | description | row r's metadata, without its values |
-| `exact(d)` | exact contract | the closed contract, every column Always and every sig exact, that rows of description d satisfy |
+| `exact(d)` | exact contract | the closed contract, every column Always, every sig exact and every axis size fixed, that rows of description d satisfy |
 | `C₁ ∨ C₂` | column join | the strongest column both C₁ and C₂ fit, if there is one |
 | `C₁ ∧ C₂` | column meet | the weakest column that fits both C₁ and C₂, if there is one |
 | `get_T(r)`, `put_T(r, y)` | transaction get and put | the op row T reads from r; r with T's drops, writes and updates from op row y |

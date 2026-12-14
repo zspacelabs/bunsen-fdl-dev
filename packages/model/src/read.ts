@@ -4,6 +4,7 @@
  * returns null where it can't build a value.
  */
 import type {
+  AxisSize,
   CheckRef,
   Column,
   ConfigValue,
@@ -128,6 +129,30 @@ function readRank(x: unknown, path: string, errs: ReadError[]): number | null {
   return x as number;
 }
 
+/** `shape: [AxisSize]`: each axis a non-negative integer, or `_` (any size). */
+function readShape(x: unknown, path: string, errs: ReadError[]): AxisSize[] | null {
+  if (!Array.isArray(x)) {
+    err(errs, path, "shape is a list: one size or _ per axis, such as [3, _, _]");
+    return null;
+  }
+  const out: AxisSize[] = [];
+  let ok = true;
+  x.forEach((a, i) => {
+    if (a === "_" || (Number.isInteger(a) && (a as number) >= 0)) out.push(a as AxisSize);
+    else {
+      err(
+        errs,
+        `${path}[${i}]`,
+        typeof a === "string"
+          ? `axis '${a}': an axis is a size or _; named axes are not part of fdl yet`
+          : "an axis is a non-negative integer or _",
+      );
+      ok = false;
+    }
+  });
+  return ok ? out : null;
+}
+
 function readKind(x: unknown, path: string, errs: ReadError[]): DKind | null {
   if (typeof x !== "string" || !/^[a-z][a-z0-9_]*$/.test(x)) {
     err(errs, path, "dkind must be a snake_case name: an element kind of the value library, such as float");
@@ -161,7 +186,7 @@ export function readConfig(x: unknown, path: string, errs: ReadError[]): ConfigV
 const SIG_VARIANTS = ["tensor", "tensor_data", "ext", "unit", ...SCALARS] as const;
 
 /**
- * `sig = {tensor: {dkind, dtype, rank}} | {tensor_data: {dkind, dtype, rank}}
+ * `sig = {tensor: {dkind, dtype, rank | shape}} | {tensor_data: {dkind, dtype, rank | shape}}
  *      | bool | i64 | u64 | f64 | string | value_node, bare or {kind: {limits}}
  *      | {ext: {type_name}} | unit`
  */
@@ -189,12 +214,21 @@ export function readSig(x: unknown, path: string, errs: ReadError[]): Sig | null
     }
     return { variant: "ext", type_name: body.type_name };
   }
-  onlyKeys(body, ["dkind", "dtype", "rank"], p, errs);
+  onlyKeys(body, ["dkind", "dtype", "rank", "shape"], p, errs);
   const dkind = readKind(body.dkind, joinPath(p, "dkind"), errs);
   const dtype = readDtype(body.dtype, joinPath(p, "dtype"), errs);
-  const rank = readRank(body.rank, joinPath(p, "rank"), errs);
-  if (dkind === null || dtype === null || rank === null) return null;
-  return { variant: v, dkind, dtype, rank };
+  let shape: AxisSize[] | null = null;
+  if ((body.rank === undefined) === (body.shape === undefined)) {
+    err(errs, p, "a tensor sig takes exactly one of rank and shape");
+  } else if (body.shape !== undefined) {
+    shape = readShape(body.shape, joinPath(p, "shape"), errs);
+  } else {
+    const rank = readRank(body.rank, joinPath(p, "rank"), errs);
+    // `rank: n` is n axes of any size.
+    if (rank !== null) shape = Array.from({ length: rank }, () => "_" as const);
+  }
+  if (dkind === null || dtype === null || shape === null) return null;
+  return { variant: v, dkind, dtype, shape };
 }
 
 function readLimits(kind: ScalarKind, body: unknown, p: string, errs: ReadError[]): ScalarSig | null {

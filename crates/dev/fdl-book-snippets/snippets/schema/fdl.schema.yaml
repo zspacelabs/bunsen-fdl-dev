@@ -122,13 +122,19 @@ $defs:
         required: [ext]
         additionalProperties: false
   TensorMeta:
+    description: A tensor's dkind, dtype, and exactly one of rank (that many axes of any size) and shape.
     type: object
     properties:
       dkind: {type: string, pattern: "^[a-z][a-z0-9_]*$"}
       dtype: {type: string, pattern: "^[a-z][a-z0-9_]*$"}
       rank: {type: integer, minimum: 0}
-    required: [dkind, dtype, rank]
+      shape: {type: array, items: {$ref: "#/$defs/AxisSize"}}
+    required: [dkind, dtype]
+    oneOf: [{required: [rank]}, {required: [shape]}]
     additionalProperties: false
+  AxisSize:
+    description: One axis of a tensor sig, a fixed size or _ (any size).
+    anyOf: [{type: integer, minimum: 0}, {const: _}]
   TensorSig:
     type: object
     properties: {tensor: {$ref: "#/$defs/TensorMeta"}}

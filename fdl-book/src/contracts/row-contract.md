@@ -9,7 +9,7 @@ A row contract is the structural type of a row: the columns it declares, what ea
 ```
 
 - ① `undeclared` is omitted, so the row is **closed**: a row of this contract holds no column it doesn't declare. A flow's rows are always closed.
-- ② A **leaf**: one value, of a sig. A tensor sig gives the kind, element kind, dtype and rank, never the shape.
+- ② A **leaf**: one value, of a sig. A tensor sig gives the kind, element kind, dtype, and a size or `_` (any size) for each axis; `rank: 3` is three axes of any size.
 - ③ A **scalar with limits and checks**: an `f64` between 0 and 4, which must also pass the named check `finite`. Limits are part of the type and are compared by fit; checks are run, never compared.
 - ④ **Presence**: `note` is `maybe`, so a row may lack it. Every other column is `always`, by default: a row must have it.
 - ⑤ A **namespace**: a scope of columns of its own, reached by path (`meta.run_id`). Each leaf in it is its own value.
@@ -55,12 +55,12 @@ Sig
   = Tensor {
       dkind: DKind,
       dtype: DType,
-      rank: ℕ,
+      shape: [AxisSize],
     }
   | TensorData {
       dkind: DKind,
       dtype: DType,
-      rank: ℕ,
+      shape: [AxisSize],
     }
   | Bool
   | I64 {
@@ -85,6 +85,10 @@ Sig
       type_name: TypeName,
     }
   | Unit
+
+AxisSize
+  = Fixed(ℕ)
+  | Any
 
 CheckRef = {
   check: CheckName,
@@ -114,15 +118,15 @@ CheckRef = {
     - `min_len`: The fewest elements allowed. Absent: no bound.
     - `max_len`: The most elements allowed. Absent: no bound.
     - `checks`: Conditions on the whole list; run, never compared. A check on `of` runs on each element.
-- `Sig`: What kind of value a column holds: a value-library tensor or tensor data, described less its shape; one of the row's own scalar kinds, with its limits; or an external type, by name.
+- `Sig`: What kind of value a column holds: a value-library tensor or tensor data, with a size or any size for each axis; one of the row's own scalar kinds, with its limits; or an external type, by name.
   - `Tensor`: A tensor on a device.
     - `dkind`: The element kind.
     - `dtype`: The element dtype.
-    - `rank`: The number of axes.
+    - `shape`: One entry per axis; its length is the rank.
   - `TensorData`: Host tensor data.
     - `dkind`: The element kind.
     - `dtype`: The element dtype.
-    - `rank`: The number of axes.
+    - `shape`: One entry per axis; its length is the rank.
   - `Bool`: True or false.
   - `I64`: A signed 64-bit integer.
     - `min`: The least value allowed. Absent: no bound.
@@ -142,6 +146,9 @@ CheckRef = {
   - `Ext`: A value of a type defined outside fdl, registered with the value library. fdl sees into it no less than into a string: it judges its type, never its contents.
     - `type_name`: The type's registered name.
   - `Unit`: A sequence point.
+- `AxisSize`: One axis of a tensor sig.
+  - `Fixed(ℕ)`: The axis has exactly this size.
+  - `Any`: Any size, written `_`.
 - `CheckRef`: A check, by reference: a check library binds the name, and builds the check from the config.
   - `check`: The bound name.
   - `config`: The check's parameters.
@@ -159,6 +166,7 @@ leaves(R, p)  = the paths q ∈ paths(R) with p ⊑ q whose column is not a name
 open(R)    ⇔  R.undeclared = Allow
 closed(R)  ⇔  R.undeclared = Deny
 R − S, R ⊎ m    act on R's columns by path; each row's undeclared is kept
+rank(s)       = |s.shape|,  for a Tensor or TensorData sig s
 ```
 
 - **A namespace is a scope.** A `Row(R′)` column is a namespace: its columns are reached by path (`bundle.image`), and each leaf in it is a value of its own, with its own value id and lifetime. The namespace itself is not a value and has no id.
@@ -183,7 +191,7 @@ ValidationDepth
 
 - `ValidationDepth`: How deep satisfaction validates each value. Each level includes the ones before it. Structure (required names present, no undeclared names in a closed row) is validated at every depth.
   - `Variant`: The value's kind (Tensor, TensorData, Bool, I64, U64, F64, String, ValueNode, Ext, Unit, or a row), and an Ext's type name, which is what an Ext's kind means. Metadata only.
-  - `Sig`: Also the rest of its sig's metadata: a tensor's dkind, dtype and rank. Metadata only.
+  - `Sig`: Also the rest of its sig's metadata: a tensor's dkind, dtype, rank, and each fixed axis size. Metadata only.
   - `Checks`: Also a scalar's limits, and its named checks. May read the data.
 
 ### `r ⊨ R releasing M, to d` (Satisfaction: Row r Satisfies Contract R with the Names M Released, Validated to Depth d)
@@ -208,7 +216,9 @@ v ⊨ List { of: τ, min_len, max_len, checks } to d
     to Checks                       ⇔   to Sig,  every e ⊨ τ to Checks,  and every check in checks passes on v
 v ⊨ Leaf { sig: s, checks: cs } to d
     to Variant                      ⇔   v's kind is s's kind,  and  if s = Ext { type_name: t },  v's type name is t
-    to Sig                          ⇔   v's sig metadata = s's            (a tensor's dkind, dtype, rank)
+    to Sig                          ⇔   v's sig metadata matches s's:  a tensor's dkind and dtype are s's,
+                                        |v.shape| = rank(s),  and for every axis i:
+                                        s.shape[i] = Any,  or  s.shape[i] = Fixed(v.shape[i])
     to Checks                       ⇔   to Sig,  v is within s's limits,  and every check in cs passes on v
 ```
 
@@ -250,7 +260,7 @@ ValueDescription
 
 - `RowDescription`: A row's metadata: each value's description, by name.
 - `ValueDescription`: A value's kind and metadata, without the value.
-  - `Tensor`, `TensorData`: Also the shape, which a sig leaves out.
+  - `Tensor`, `TensorData`: Also the shape: every axis's size, where a sig may leave a size open.
     - `dkind`: The element kind.
     - `dtype`: The element dtype.
     - `shape`: The size of each axis; its length is the rank.
@@ -271,7 +281,7 @@ d ⊨ R to d′      for d′ ∈ { Variant, Sig }: as r ⊨ R to d′, reading 
 
 exact(d)         = { undeclared: Deny,
                      columns: { c ↦ { occurs: Always,  type: exact(d(c)) } | c ∈ dom(d) } }
-exact(Tensor { dkind, dtype, shape })   = Leaf { sig: Tensor { dkind, dtype, rank: |shape| },  checks: [] }
+exact(Tensor { dkind, dtype, shape })   = Leaf { sig: Tensor { dkind, dtype, shape: [Fixed(n) for n in shape] },  checks: [] }
 exact(Row(d′))                          = Row(exact(d′))
 exact(List([e₁ … eₙ]))                  = List { of: exact(e₁) ∨ … ∨ exact(eₙ),  min_len: n,  max_len: n,  checks: [] }
                                           undefined for an empty list, or elements with no join
@@ -280,7 +290,7 @@ exact(any other kind k)                 = Leaf { sig: k with no limits,  checks:
 
 - A description can be judged only to `Sig`: limits and checks read values.
 - `exact(d)` is defined when every list in d is non-empty and its elements' exact types have a join.
-- `exact(d)` is the tightest contract a row of description d satisfies to `Sig`: closed at every level, every column required, every sig exact. `desc(r) ⊨ exact(desc(r)) to Sig` always holds.
+- `exact(d)` is the tightest contract a row of description d satisfies to `Sig`: closed at every level, every column required, every sig exact, every tensor axis's size fixed. `desc(r) ⊨ exact(desc(r)) to Sig` always holds.
 - Descriptions serve stored rows, golden files and tools: a row can be described, and checked against a contract, without its data. How rows are stored is not part of this spec.
 
 ## Fit
@@ -298,7 +308,8 @@ Leaf, Row and List fit only their own kind
 
 ```text
 s₁ ≤ s₂   ⇔   s₁ and s₂ are the same kind,  and
-  • Tensor, TensorData:        dkind, dtype and rank equal                  exact
+  • Tensor, TensorData:  dkind, dtype and rank equal                  exact
+                         s₁.shape[i] ≤ s₂.shape[i]  for every axis i  by inclusion
   • Ext:                 type_name equal                              exact
   • Bool, ValueNode, Unit:   always
   • I64, U64, F64:       s₂.min absent, or s₁.min ≥ s₂.min;   s₂.max absent, or s₁.max ≤ s₂.max
@@ -307,6 +318,11 @@ s₁ ≤ s₂   ⇔   s₁ and s₂ are the same kind,  and
 ```
 
 - A scalar's limits fit by inclusion: a provider that promises a narrower range fits wherever a wider one is accepted. A missing bound on the provider's side is no promise, so it fits only a consumer with no bound there either.
+- A tensor's axis sizes fit the same way. `_` on the provider's side is no promise, so it fits only `_`:
+
+```text
+a₁ ≤ a₂   ⇔   a₂ = Any,  or  a₁ = a₂                      (Axis Fit)
+```
 
 ### `C₁ ≤ C₂` (Column Fit: a Column of C₁ Can Stand Where C₂ Is Wanted)
 
@@ -341,7 +357,10 @@ List { τ₁, … } ∧ List { τ₂, … }
 Leaf, Row and List meet only their own kind
 
 s₁ ∧ s₂   undefined unless s₁ and s₂ are the same kind;  then
-  • Tensor, TensorData, Ext:   s₁ if s₁ = s₂;  otherwise undefined
+  • Tensor, TensorData:  undefined unless dkind, dtype and rank are equal;  then axis by axis:
+                         Any ∧ a = a,   Fixed(n) ∧ Fixed(n) = Fixed(n),   Fixed(n) ∧ Fixed(m) undefined for n ≠ m
+                         (undefined if any axis is)
+  • Ext:                 s₁ if s₁ = s₂;  otherwise undefined
   • Bool, ValueNode, Unit:   s₁
   • I64, U64, F64:       min = the greater of the mins,  max = the lesser of the maxes  (an absent bound is no bound);
                          F64: finite if either is;   undefined if min > max
@@ -349,7 +368,7 @@ s₁ ∧ s₂   undefined unless s₁ and s₂ are the same kind;  then
 ```
 
 - `C₁ ∧ C₂ ≤ C₁` and `C₁ ∧ C₂ ≤ C₂`, and any column that fits both fits `C₁ ∧ C₂`: it is the weakest column every reader of either can accept. It is commutative, associative and idempotent, up to the order of checks.
-- Meet narrows; it never invents. Two tensors, two Ext types or two namespaces meet only when they are equal.
+- Meet narrows; it never invents. Two tensors meet axis by axis: `[3, _, _] ∧ [_, 64, _] = [3, 64, _]`, and `[3, _, _] ∧ [4, _, _]` is undefined. Two Ext types or two namespaces meet only when they are equal.
 - It combines several needs of one column, as when one transaction selects a new input column into two op names with different needs ([Building a Flow](../semantics/building-a-flow.md)).
 
 ## Join
@@ -371,7 +390,9 @@ R₁ ∨ R₂   = closed if R₁ and R₂ both are,  otherwise open;  with, for 
   • c ∈ names(R₂) − names(R₁)   ⇒  R₂(c) as Maybe,  if closed(R₁);  otherwise not declared
 
 s₁ ∨ s₂   undefined unless s₁ and s₂ are the same kind;  then
-  • Tensor, TensorData, Ext:          s₁ if s₁ = s₂;  otherwise undefined
+  • Tensor, TensorData:         undefined unless dkind, dtype and rank are equal;  then axis by axis:
+                                a ∨ a = a,   otherwise Any
+  • Ext:                        s₁ if s₁ = s₂;  otherwise undefined
   • Bool, ValueNode, Unit:      s₁
   • I64, U64, F64:              min = the lesser of the mins,  max = the greater of the maxes  (absent if either is);
                                 F64: finite only if both are
@@ -379,7 +400,16 @@ s₁ ∨ s₂   undefined unless s₁ and s₂ are the same kind;  then
 ```
 
 - `C₁ ≤ C₁ ∨ C₂` and `C₂ ≤ C₁ ∨ C₂`, and `C₁ ∨ C₂` fits every column both fit: it is the strongest contract a value of either satisfies. It is what a list's element type is, when it is found from the elements ([Descriptions](#descriptions)).
+- Two tensors that differ only in sizes join to `_` where they differ: the masks `[64, 64]` and `[32, 32]` of a list have element type `[_, _]`.
 - A column only one side declares is Maybe in the join when the other side is closed, since that side's rows never hold it. When the other side is open, its rows may hold that name with any value, so the join doesn't declare it: it asks no question of a row that neither side's contract answers (no probing).
 - So `closed{a} ∨ open{a, b}` is `open{a, b: Maybe}`, which is stronger than `open{a}`: a row of either holds `b` only as the open side types it.
+
+## Why Axis Sizes, and Not Names
+
+A tensor sig gives each axis a size or `_`, compared one column at a time, and nothing more: no named axes (`[c, h, w]` beside `[h, w]`) and no expressions (`h * w`). This is the smallest form that puts shapes in contracts and judges them statically, at depth `Sig`, on descriptions too; and it changes the form of no rule: only the order on a tensor leaf, from equality to an inclusion axis by axis. `rank: 3` already meant `[_, _, _]`.
+
+Its cost: a size does not pass through a process whose contract doesn't name it. A process of `[_, _, _] → [_, _, _]` can't fill an op whose `yields` promises `[3, _, _]`, so a size survives a flow only along carried columns, or through processes that state it, as a scalar's limits do today. Named axes, scoped to a row or to a process contract, would lift that; they change row fit, process fit, meet and the fold, and are [Unimplemented](../unimplemented/types-and-presence.md). Nothing written here is withdrawn when they come: `AxisSize` gains a case.
+
+The form is the static part of bunsen's [shape contracts](https://docs.rs/bunsen/0.46.0/bunsen/contracts/index.html), written the same way: `_` for an axis of any size, and an integer for a fixed one, so `[3, _, _]` means one thing in both. bunsen's fuller pattern language also has named params and labels (`"h" = _`), expressions over them (`"h_wins" * "size"`) and `...`, and solves them against each shape at run time. In a contract those are relations between sizes, or a rank left open, so they wait with named axes; when they come, they take bunsen's syntax.
 
 Document form: [RowContractDoc](../documents/type-documents.md#rowcontractdoc).

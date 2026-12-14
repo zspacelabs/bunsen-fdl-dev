@@ -1,0 +1,35 @@
+contract:
+  columns:
+    image: {type: {sig: {tensor: {dkind: float, dtype: f32, shape: [3, _, _]}}}}   # ①
+    mask:  {type: {sig: {tensor: {dkind: bool, dtype: bool, rank: 2}}}}            # ②
+row:
+  image: {tensor: {dkind: float, dtype: f32, shape: [3, 64, 64]}}
+  mask:  {tensor: {dkind: bool, dtype: bool, shape: [64, 64]}}
+sigs:                                                                              # ③
+  any3:   {tensor: {dkind: float, dtype: f32, rank: 3}}
+  rgb:    {tensor: {dkind: float, dtype: f32, shape: [3, _, _]}}
+  rgba:   {tensor: {dkind: float, dtype: f32, shape: [4, _, _]}}
+  square: {tensor: {dkind: float, dtype: f32, shape: [_, 64, 64]}}
+flow:
+  accepts:
+    columns:
+      image: {type: {sig: {tensor: {dkind: float, dtype: f32, shape: [3, _, _]}}}}
+      mask:  {type: {sig: {tensor: {dkind: bool, dtype: bool, rank: 2}}}}
+  yields:
+    columns:
+      logits: {type: {sig: {tensor: {dkind: float, dtype: f32, shape: [10]}}}}
+  stages:
+    - label: dilate_mask                                                           # ④
+      select: {m: mask}
+      update: {mask: m}
+      op:
+        process: dilate
+        accepts: {columns: {m: {type: {sig: {tensor: {dkind: bool, dtype: bool, rank: 2}}}}}}
+        yields:  {columns: {m: {type: {sig: {tensor: {dkind: bool, dtype: bool, rank: 2}}}}}}
+    - label: classify                                                              # ⑤
+      select: {x: image}
+      write: {logits: y}
+      op:
+        process: classify
+        accepts: {columns: {x: {type: {sig: {tensor: {dkind: float, dtype: f32, shape: [3, _, _]}}}}}}
+        yields:  {columns: {y: {type: {sig: {tensor: {dkind: float, dtype: f32, shape: [10]}}}}}}

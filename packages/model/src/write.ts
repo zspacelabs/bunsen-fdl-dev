@@ -29,7 +29,12 @@ export function sigDoc(s: Sig): DocValue {
       return { ext: { type_name: s.type_name } };
     case "tensor":
     case "tensor_data":
-      return { [s.variant]: { dkind: s.dkind, dtype: s.dtype, rank: s.rank } };
+      // `rank` when every axis is `_`, else `shape`.
+      return {
+        [s.variant]: s.shape.every((a) => a === "_")
+          ? { dkind: s.dkind, dtype: s.dtype, rank: s.shape.length }
+          : { dkind: s.dkind, dtype: s.dtype, shape: [...s.shape] },
+      };
     default: {
       const l = limitsOf(s as ScalarSig);
       const body: Doc = {};
