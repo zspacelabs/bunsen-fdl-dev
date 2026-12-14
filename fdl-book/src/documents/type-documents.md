@@ -136,7 +136,7 @@ Field rules, checked by `doc_to_ir`:
 
 - A type has exactly one of `sig`, `row` and `list`; `checks` only with `sig` (a list's go inside `list`).
 - A list's `min_len` is not above its `max_len`.
-- Every column name is a `Name`: non-empty, with no `.`. Namespaces are written as nesting, never as dotted keys.
+- Every column name is a `Name`: non-empty, with no `.` and no `?`. Namespaces are written as nesting, never as dotted keys.
 - `dkind` and `dtype` name a kind and a dtype of the value library.
 - A `check` is a bound name: snake_case segments joined by `::`.
 - A scalar's `min` is not above its `max`, nor its `min_len` above its `max_len`; an `I64`'s limits are integers, a `U64`'s non-negative integers, and for now both lie within ±(2⁵³ − 1), as do `i64` and `u64` values written in a document: a larger integer is refused, never rounded. The schema's `DocumentInt` says the same.
@@ -270,11 +270,13 @@ Field rules, checked by `doc_to_ir`:
 - A `label` is one non-empty line.
 - `drop` names each path once.
 - Outer paths (`select`'s values, `drop`, the keys of `write` and `update`, both sides of `project`) are `Name`s joined by `.`; op names are single `Name`s.
+- A link of a path in `select` (either side), `drop` or `project` may be marked: its `Name`, then `?` (`meta?.host`, `n?`), a plain YAML scalar in keys and values, flow and block ([Marks](../contracts/row-transaction-contract.md#marks)). A `project` out path is marked on its last link only. The paths and op names of `write` and `update` take no mark.
+- A map's keys, and `drop`'s paths, are compared unmarked: `a` and `a?` are one path, and may not both appear.
 - A `config` needs a `process`.
 - A `process` is a bound name: snake_case segments joined by `::`.
 - Every name is non-empty. Then the transaction is well formed (`T wf`, [RowTransactionContract](../contracts/row-transaction-contract.md)).
 
-The writer emits `label, description, select, drop, write, update, op`, or `label, description, project, carry`, and in the op `process, config, accepts, yields`.
+The writer emits `label, description, select, drop, write, update, op`, or `label, description, project, carry`, and in the op `process, config, accepts, yields`. It writes each path with the marks it was read with, tolerated ones included.
 
 ```text
 label: leapfrog

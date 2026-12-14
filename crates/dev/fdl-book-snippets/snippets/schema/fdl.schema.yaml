@@ -12,13 +12,25 @@ $ref: "#/$defs/RowProcessFlowContractTemplateDoc"
 $defs:
   # ── names ────────────────────────────────────────────────────────────────
   Name:
-    description: A column or op name. Non-empty, with no `.`.
+    description: A column or op name. Non-empty, with no `.` and no `?`, which paths reserve.
     type: string
-    pattern: "^[^.]+$"
+    pattern: "^[^.?]+$"
   Path:
     description: Names joined by `.`.
     type: string
-    pattern: "^[^.]+(\\.[^.]+)*$"
+    pattern: "^[^.?]+(\\.[^.?]+)*$"
+  MarkedName:
+    description: A Name, marked `name?` when its column may be absent.
+    type: string
+    pattern: "^[^.?]+\\??$"
+  MarkedPath:
+    description: A path whose links may each be marked `name?`, where its column may be absent.
+    type: string
+    pattern: "^[^.?]+\\??(\\.[^.?]+\\??)*$"
+  OutPath:
+    description: A project's out path. Only its last link may be marked.
+    type: string
+    pattern: "^[^.?]+(\\.[^.?]+)*\\??$"
   BoundName:
     description: A process or check name, resolved by a library.
     type: string
@@ -258,8 +270,8 @@ $defs:
     additionalProperties: false
   OpToOuter:
     type: object
-    propertyNames: {$ref: "#/$defs/Name"}
-    additionalProperties: {$ref: "#/$defs/Path"}
+    propertyNames: {$ref: "#/$defs/MarkedName"}
+    additionalProperties: {$ref: "#/$defs/MarkedPath"}
   OuterToOp:
     type: object
     propertyNames: {$ref: "#/$defs/Path"}
@@ -271,14 +283,14 @@ $defs:
       description: {type: string}
       $definitions: {$ref: "#/$defs/Definitions"}
       select: {$ref: "#/$defs/OpToOuter"}
-      drop: {type: array, items: {$ref: "#/$defs/Path"}, uniqueItems: true}
+      drop: {type: array, items: {$ref: "#/$defs/MarkedPath"}, uniqueItems: true}
       write: {$ref: "#/$defs/OuterToOp"}
       update: {$ref: "#/$defs/OuterToOp"}
       op: {$ref: "#/$defs/Op"}
       project:
         type: object
-        propertyNames: {$ref: "#/$defs/Path"}
-        additionalProperties: {$ref: "#/$defs/Path"}
+        propertyNames: {$ref: "#/$defs/OutPath"}
+        additionalProperties: {$ref: "#/$defs/MarkedPath"}
       carry: {type: boolean}
     additionalProperties: false
     dependentRequired:
@@ -375,7 +387,7 @@ $defs:
       column: {$ref: "#/$defs/Path"}
       case:
         enum: [new, gone, weak_input, weak_stage, wrong_type, write_declared, update_undeclared,
-               drop_undeclared, parent_weak, parent_open, op_mismatch, target_conflict, open_row]
+               drop_undeclared, parent_weak, parent_open, op_mismatch, target_conflict, open_row, unmarked]
       origin:
         anyOf:
           - const: entry

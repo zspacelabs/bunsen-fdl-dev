@@ -8,18 +8,23 @@ import {
   columnAt,
   contains,
   leaves,
+  markedText,
   overlap,
   parentOf,
   paths,
   readColumnAt,
+  unmarkedLinks,
   weakNamespace,
   withColumn,
+  withMarks,
 } from "./paths.js";
 import { emptyRow } from "./read.js";
 import type {
   ApplyResult,
+  Binding,
   Column,
   ColumnMark,
+  MarkedPath,
   Op,
   OpenTransaction,
   ProjectTransaction,
@@ -33,13 +38,36 @@ function rec(column: string, kase: RefusalCase, message: string, fix = ""): Refu
   return { column, case: kase, message, fix };
 }
 
+/**
+ * `Unmarked`: one record per link of `p` that is Maybe at R and not marked
+ * `?` (`skip`: a link whose missing mark another record stands for). `what`
+ * says where the path stands, for the message.
+ */
+function unmarked(R: RowContract, p: MarkedPath, what: string, skip: readonly string[] = []): RefusalRecord[] {
+  const missing = unmarkedLinks(R, p).filter((q) => !skip.includes(q));
+  return missing.map((q) =>
+    rec(
+      p.path,
+      "unmarked",
+      `${what}: ${q} may be absent, and isn't marked`,
+      `write ${markedText(withMarks(p, missing))}`,
+    ),
+  );
+}
+
+/** The op name of a select entry, if it lacks a mark its built column needs (Maybe at R). */
+function unmarkedOpName(h: string, b: Binding, have: Column, what: string): RefusalRecord[] {
+  if (have.occurs !== "maybe" || b.target.links.some((l) => l.maybe)) return [];
+  return [rec(h, "unmarked", `${what}: ${h} may be absent in the op's row, and isn't marked`, `write ${h}?`)];
+}
+
 /** No two paths of write, update and drop overlap. One record per overlapping pair, on the containing path. */
 function targetConflicts(T: OpenTransaction): RefusalRecord[] {
   const out: RefusalRecord[] = [];
   const targets: [string, string][] = [
     ...[...T.write.keys()].map((o): [string, string] => ["written", o]),
     ...[...T.update.keys()].map((o): [string, string] => ["updated", o]),
-    ...T.drop.map((o): [string, string] => ["dropped", o]),
+    ...T.drop.map((o): [string, string] => ["dropped", o.path]),
   ];
   targets.forEach(([a, p], i) => {
     for (const [b, q] of targets.slice(i + 1)) {
@@ -62,14 +90,15 @@ function targetConflicts(T: OpenTransaction): RefusalRecord[] {
 export function wellFormed(T: Transaction): RefusalRecord[] {
   const out: RefusalRecord[] = [];
   if (T.form === "project") return out;
-  const outputs: [string, ReadonlyMap<string, string>][] = [
+  const outputs: [string, ReadonlyMap<string, Binding>][] = [
     ["write", T.write],
     ["update", T.update],
   ];
   if (T.op === null) {
     // The identity: what it yields is what it selected.
     for (const [what, m] of outputs) {
-      for (const [o, h] of m) {
+      for (const [o, { source }] of m) {
+        const h = source.path;
         if (!T.select.has(h)) {
           out.push(
             rec(
@@ -106,7 +135,8 @@ export function wellFormed(T: Transaction): RefusalRecord[] {
     }
   }
   for (const [what, m] of outputs) {
-    for (const [o, h] of m) {
+    for (const [o, { source }] of m) {
+      const h = source.path;
       if (!opOut.has(h)) {
         out.push(
           rec(o, "op_mismatch", `${what} ${o} ← ${h}, but op.yields doesn't declare ${h}`, `declare ${h} on op.yields`),
@@ -141,8 +171,8 @@ export function wellFormed(T: Transaction): RefusalRecord[] {
 /** The op an absent op stands for at R: the identity on the selected columns, `R(select(h))` for each h. */
 export function identityOp(T: OpenTransaction, R: RowContract): Op {
   const cols = new Map<string, Column>();
-  for (const [h, o] of T.select) {
-    const c = readColumnAt(R, o);
+  for (const [h, b] of T.select) {
+    const c = readColumnAt(R, b.source.path);
     if (c) cols.set(h, c);
   }
   const row: RowContract = { undeclared: "deny", columns: cols };
@@ -152,11 +182,30 @@ export function identityOp(T: OpenTransaction, R: RowContract): Op {
 /** `Project(K)` at R, with and without carry. */
 function applyProject(T: ProjectTransaction, R: RowContract, records: RefusalRecord[]): ApplyResult {
   const marks: ColumnMark[] = [];
-  const K = T.project;
+  const K = new Map([...T.project].map(([o, b]) => [o, b.source.path]));
   const cod = [...K.values()];
   const dom = [...K.keys()];
-  for (const [o, k] of K) {
-    if (!columnAt(R, k)) records.push(rec(o, "new", `project ${o} ← ${k}, but ${k} isn't in R`, `declare ${k} on R`));
+  for (const [o, b] of T.project) {
+    const k = b.source.path;
+    if (!columnAt(R, k)) {
+      records.push(rec(o, "new", `project ${o} ← ${k}, but ${k} isn't in R`, `declare ${k} on R`));
+      continue;
+    }
+    // Marks: the source's against R, the out path's last link against the column it makes.
+    const what = `project ${markedText(b.target)} ← ${markedText(b.source)}`;
+    records.push(...unmarked(R, b.source, what));
+    const made = readColumnAt(R, k);
+    const last = b.target.links[b.target.links.length - 1];
+    if (made?.occurs === "maybe" && !last?.maybe) {
+      records.push(
+        rec(
+          o,
+          "unmarked",
+          `${what}: ${o} may be absent in the result, and isn't marked`,
+          `write ${markedText(withMarks(b.target, [o]))}`,
+        ),
+      );
+    }
   }
   // No two out paths overlap.
   dom.forEach((p, i) => {
@@ -252,17 +301,24 @@ export function apply(T: Transaction, R: RowContract): ApplyResult {
   const marks: ColumnMark[] = [];
 
   // Select: the op's input row, built from R, must fit op.accepts.
-  const reads = [...T.select.values()];
+  const reads = [...T.select.values()].map((b) => b.source.path);
   const isRead = (p: string) => reads.some((o) => overlap(o, p));
-  for (const [h, o] of T.select) {
+  for (const [h, b] of T.select) {
+    const o = b.source.path;
     const need = op.accepts.columns.get(h);
     const have = readColumnAt(R, o);
     if (!have) {
       records.push(rec(o, "new", `select ${h} ← ${o}, but ${o} isn't in R`, `declare ${o} on R`));
       continue;
     }
+    // Marks. A required read of a Maybe column is WeakInput, which stands for
+    // the missing marks on the column itself and on the op name.
+    const weak = need?.occurs === "always" && have.occurs !== "always";
+    const what = `select ${markedText(b.target)} ← ${markedText(b.source)}`;
+    records.push(...unmarked(R, b.source, what, weak ? [o] : []));
+    if (!weak) records.push(...unmarkedOpName(h, b, have, what));
     if (!need) continue; // a well-formedness record
-    if (need.occurs === "always" && have.occurs !== "always") {
+    if (weak) {
       records.push(
         rec(
           o,
@@ -288,25 +344,33 @@ export function apply(T: Transaction, R: RowContract): ApplyResult {
   const parentOpen = (o: string, what: string) => {
     const par = parentOf(R, o);
     if (par && par.row.undeclared === "allow") {
-      const ns = o.slice(0, o.lastIndexOf("."));
+      // A root name's parent is the row itself: there is no dot to slice at.
+      const dot = o.lastIndexOf(".");
+      const where = dot < 0 ? "in the row" : `inside ${o.slice(0, dot)}`;
+      const ns = dot < 0 ? "the row" : o.slice(0, dot);
       records.push(
         rec(
           o,
           "parent_open",
-          `${what} ${o} inside ${ns}, which is open: it may already hold the name undeclared`,
+          `${what} ${o} ${where}, which is open: it may already hold the name undeclared`,
           `close ${ns}`,
         ),
       );
     }
   };
-  for (const o of T.drop) {
+  for (const d of T.drop) {
+    const o = d.path;
     if (!columnAt(R, o))
       records.push(rec(o, "drop_undeclared", `drop ${o}, which isn't declared`, "remove it from drop"));
-    else parentOpen(o, "drop");
+    else {
+      records.push(...unmarked(R, d, `drop ${markedText(d)}`));
+      parentOpen(o, "drop");
+    }
   }
+  const drops = T.drop.map((d) => d.path);
   for (const o of T.write.keys()) {
     if (columnAt(R, o)) {
-      const also = T.drop.includes(o) ? " (even though this transaction drops it)" : "";
+      const also = drops.includes(o) ? " (even though this transaction drops it)" : "";
       records.push(rec(o, "write_declared", `write ${o}, which is declared${also}`, "use update"));
       continue;
     }
@@ -353,32 +417,33 @@ export function apply(T: Transaction, R: RowContract): ApplyResult {
   // R′ = (R − drop − dom(update)) ⊎ write ⊎ update, by path. An update
   // replaces the column in place; a write adds it to its (present) parent.
   let result: RowContract = { undeclared: "deny", columns: R.columns };
-  for (const o of T.drop) result = withColumn(result, o, null);
+  for (const o of drops) result = withColumn(result, o, null);
   const outCol = (h: string) => op.yields.columns.get(h) ?? null;
-  for (const [o, h] of T.update) {
-    if (columnAt(R, o)) result = withColumn(result, o, outCol(h));
+  for (const [o, { source }] of T.update) {
+    if (columnAt(R, o)) result = withColumn(result, o, outCol(source.path));
   }
-  for (const [o, h] of T.write) {
-    if (!columnAt(R, o) && parentOf(R, o)) result = withColumn(result, o, outCol(h));
+  for (const [o, { source }] of T.write) {
+    if (!columnAt(R, o) && parentOf(R, o)) result = withColumn(result, o, outCol(source.path));
   }
 
-  const targets = [...T.drop, ...T.write.keys(), ...T.update.keys()];
+  const targets = [...drops, ...T.write.keys(), ...T.update.keys()];
   for (const [name, c] of R.columns) {
     const read = isRead(name);
-    const updatedBy = T.update.get(name);
-    if (T.drop.includes(name)) marks.push({ name, before: c, after: null, mark: "dropped", read });
+    const updatedBy = T.update.get(name)?.source.path;
+    if (drops.includes(name)) marks.push({ name, before: c, after: null, mark: "dropped", read });
     else if (updatedBy !== undefined) {
       marks.push({ name, before: c, after: outCol(updatedBy), mark: `updated ← ${updatedBy}`, read });
     } else if (targets.some((p) => contains(name, p))) {
       marks.push({ name, before: c, after: result.columns.get(name) ?? null, mark: "carried, edited inside", read });
     } else marks.push({ name, before: c, after: c, mark: "carried", read });
   }
-  for (const o of T.drop) {
+  for (const o of drops) {
     if (o.includes(".")) {
       marks.push({ name: o, before: columnAt(R, o) ?? null, after: null, mark: "dropped", read: isRead(o) });
     }
   }
-  for (const [o, h] of T.update) {
+  for (const [o, { source }] of T.update) {
+    const h = source.path;
     if (o.includes(".")) {
       marks.push({
         name: o,
@@ -389,7 +454,8 @@ export function apply(T: Transaction, R: RowContract): ApplyResult {
       });
     }
   }
-  for (const [o, h] of T.write) {
+  for (const [o, { source }] of T.write) {
+    const h = source.path;
     if (!columnAt(R, o)) marks.push({ name: o, before: null, after: outCol(h), mark: `written ← ${h}`, read: false });
   }
   return { records, result: records.length ? null : result, marks };

@@ -178,7 +178,7 @@ describe("annotated examples", () => {
     expect(res.records).toEqual([]);
     const R1 = res.result as RowContract;
     expect(plain(R1)).toEqual(plain(contract(example("b3-result"))));
-    expect([...T.select.values()].sort()).toEqual(["gain", "image"]);
+    expect([...T.select.values()].map((b) => b.source.path).sort()).toEqual(["gain", "image"]);
     expect(
       res.marks
         .filter((m) => m.mark === "carried")
@@ -233,6 +233,7 @@ describe("annotated examples", () => {
       wrong_type: ["wrong_type:gain"],
       not_in_row: ["new:mask"],
       required_read_of_optional: ["weak_input:note"],
+      unmarked_read: ["unmarked:note", "unmarked:n"],
       optional_read_of_optional: [],
     });
 
@@ -316,7 +317,7 @@ describe("annotated examples", () => {
     expect(at(base, 1).columns.has("tmp")).toBe(true);
     expect(sigma[1]?.get("tmp")).toBe("1/tmp");
     const s1 = F.stages[1];
-    expect(s1?.form === "open" && s1.drop.includes("tmp")).toBe(true);
+    expect(s1?.form === "open" && s1.drop.some((d) => d.path === "tmp")).toBe(true);
     expect(atR2("read_a_seed")).toEqual(["new:seed"]);
 
     const edited = (edit: (cs: Doc) => void) => {

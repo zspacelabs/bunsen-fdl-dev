@@ -5,11 +5,13 @@
  * the exit against `yields`, and the value ids.
  */
 import {
+  type Binding,
   checkFlow,
   columnAt,
   type FitProblem,
   type Flow,
   leaves,
+  markedText,
   type Occurs,
   paths,
   type RefusalRecord,
@@ -60,7 +62,7 @@ export function columnLines(R: RowContract): ColumnLine[] {
   });
 }
 
-/** What a stage names: the paths it reads, writes, updates and drops, or what it projects. */
+/** What a stage names: the paths it reads, writes, updates and drops, or what it projects, each with its marks. */
 export interface StageActions {
   readonly reads: readonly string[];
   /** `out ← op name` */
@@ -77,6 +79,11 @@ export interface StageActions {
   readonly identity: boolean;
 }
 
+/** `target ← source`, each with its marks, as written. */
+function arrow(b: Binding): string {
+  return `${markedText(b.target)} ← ${markedText(b.source)}`;
+}
+
 export function stageActions(T: Transaction): StageActions {
   if (T.form === "project") {
     return {
@@ -84,17 +91,17 @@ export function stageActions(T: Transaction): StageActions {
       writes: [],
       updates: [],
       drops: [],
-      projects: [...T.project].map(([o, k]) => `${o} ← ${k}`),
+      projects: [...T.project.values()].map(arrow),
       carry: T.carry,
       process: null,
       identity: false,
     };
   }
   return {
-    reads: [...T.select.values()],
-    writes: [...T.write].map(([o, h]) => `${o} ← ${h}`),
-    updates: [...T.update].map(([o, h]) => `${o} ← ${h}`),
-    drops: [...T.drop],
+    reads: [...T.select.values()].map((b) => markedText(b.source)),
+    writes: [...T.write.values()].map(arrow),
+    updates: [...T.update.values()].map(arrow),
+    drops: T.drop.map(markedText),
     projects: [],
     carry: false,
     process: T.op?.process ?? null,

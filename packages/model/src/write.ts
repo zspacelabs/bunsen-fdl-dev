@@ -2,9 +2,11 @@
  * Writing the IR back to its document form: the canonical form, defaults
  * omitted, as plain data (`ir_to_doc`). Reading it back gives the same IR.
  */
+import { markedText } from "./paths.js";
 import { LIMITS } from "./read.js";
 import { limitsOf } from "./text.js";
 import type {
+  Binding,
   CheckRef,
   ConfigValue,
   DocFields,
@@ -90,8 +92,9 @@ function isEmptyRow(R: RowContract): boolean {
   return R.undeclared !== "allow" && R.columns.size === 0;
 }
 
-function bindingsDoc(m: ReadonlyMap<string, string>): Doc {
-  return Object.fromEntries(m);
+/** `{target: source}`, each a path with its marks, as read. */
+function bindingsDoc(m: ReadonlyMap<string, Binding>): Doc {
+  return Object.fromEntries([...m.values()].map((b) => [markedText(b.target), markedText(b.source)]));
 }
 
 function docFields(x: DocFields): Doc {
@@ -114,7 +117,7 @@ export function transactionDoc(T: Transaction): Doc {
     return o;
   }
   if (T.select.size) o.select = bindingsDoc(T.select);
-  if (T.drop.length) o.drop = [...T.drop];
+  if (T.drop.length) o.drop = T.drop.map(markedText);
   if (T.write.size) o.write = bindingsDoc(T.write);
   if (T.update.size) o.update = bindingsDoc(T.update);
   if (T.op === null) return o;

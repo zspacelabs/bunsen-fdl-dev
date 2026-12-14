@@ -18,13 +18,15 @@ Exercises every refusal a transaction earns alone, against [One Transaction, Sta
 | `wrong_type` | `WrongType` | `gain` | `R(o) ≤ op.accepts(h)`: `f64` is not `i64` |
 | `not_in_row` | `New` or `Gone` | `mask` | `select(h) = o ⇒ o ∈ paths(R)` |
 | `required_read_of_optional` | `WeakInput` or `WeakStage` | `note` | `R(o) ≤ op.accepts(h)`: Maybe where Always is needed |
+| `unmarked_read` | `Unmarked`, twice | `note`, `n` | a link Maybe on its side is marked `?` |
 | `optional_read_of_optional` | accepted |  |  |
 
 - ① Not well formed: the op and the bindings disagree. These are refused before R is looked at.
 - ② An update releases the old value itself, so dropping the same name is a conflict, not a redundancy. So is writing and updating one name.
 - ③ An op with an open `accepts`. `F wf` needs every op row of every stage closed ([RowProcessFlowContract](../contracts/row-process-flow-contract.md)).
-- ④ One transaction can't tell `New` from `Gone`, or `WeakInput` from `WeakStage`: the case depends on the flow's history ([Assembly](assembly.md)).
-- ⑤ An optional read of an optional column is fine. When `note` is absent, the op row lacks `n`.
+- ④ One transaction can't tell `New` from `Gone`, or `WeakInput` from `WeakStage`: the case depends on the flow's history ([Assembly](assembly.md)). `required_read_of_optional` is written unmarked, as the op needs `n`: the refusal is about the row, and the case's fix (Strengthen, or a required output upstream) makes `note` Always.
+- ⑤ The op accepts `n` as optional, so the read is sound, but its text doesn't say so: `note` may be absent in R, and `n` in the op row. Each side's link needs its `?` ([Marks](../contracts/row-transaction-contract.md#marks)).
+- ⑥ The same read, marked: fine. When `note` is absent, the op row lacks `n`.
 
 **Refused before any contract rule**, each with its path. `parse_template` refuses an unknown key or tag; `doc_to_ir` refuses a field rule of its Doc type ([Type Documents](../documents/type-documents.md)):
 
