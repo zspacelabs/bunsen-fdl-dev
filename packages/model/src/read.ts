@@ -28,7 +28,7 @@ import type {
 } from "./types.js";
 
 /** Common element kinds. A dkind is any element kind of the value library: this list is not closed. */
-export const DKINDS: readonly DKind[] = ["float", "int", "uint", "bool"];
+export const DKINDS: readonly DKind[] = ["float", "int", "bool"];
 
 export const SCALARS: readonly ScalarKind[] = ["bool", "i64", "u64", "f64", "string", "value_node"];
 
