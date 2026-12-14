@@ -61,7 +61,7 @@ Link = {
     - `select`: Into the op: op path ← outer path. A path to a namespace selects it whole, as a namespace in the op's row. A nested op path constructs the namespaces above it in the op row, each Always and closed, as a Project's out path does; no two op paths overlap ([Op Paths](#op-paths)). One outer path may feed several op paths: values are immutable, so the op sees the same value under each. Both sides are marked, each by its own row ([Marks](#marks)).
     - `drop`: Outer paths that leave the row: a leaf, or a namespace with everything in it. Marked by R.
     - `write`: Out of the op, to an undeclared path: outer path ← op path. Its parent must be present: a namespace is created only by writing it whole.
-    - `update`: Out of the op, to a declared path: outer path ← op path. Every namespace above it must be Always: on a row where a Maybe namespace is absent, the update would create it holding only the updated column, and the new value is always bound.
+    - `update`: Out of the op, to a declared path: outer path ← op path. Every namespace above it must be Always: on a row where a Maybe namespace is absent, the update would create it holding only the updated column, and the new value is always bound. Where the op's output is absent, the path is left absent: with a Maybe output `y`, `update: {image?: y?}` releases `image` and binds nothing where `y` is absent, and the text says so.
     - `op`: The op: its contract, and the process that fills it. Absent: the identity on what `select` builds (below).
   - `Project`: Renames and keeps: out path ← outer path.
     - `keys`: What it keeps, under which paths: out path ← outer path. A nested out path creates the namespaces above it that don't exist, each Always and closed. The outer path is marked by R; the out path, on its last link, by the row the Project makes.
@@ -125,6 +125,8 @@ Open T applies at R   ⇔   T wf,  and
   • o ∈ dom(write)      ⇒  o ∉ paths(R),  closed(parent(o)),  and parent(o) is R or a namespace declared Always, at every level
                                                      judged before T's drops
   • o ∈ dom(update)     ⇒  o ∈ paths(R),  closed(parent(o)),  and every namespace above o is declared Always
+  • write(o) = h  or  update(o) = h
+                        ⇒  h marked at op.yields,  and  o marked on its last link if op.yields(h).occurs = Maybe
 
 Project(K) applies at R   ⇔   cod(K) ⊆ paths(R),  each marked at R,
                               each out path o marked on its last link if R(K(o)).occurs = Maybe,
@@ -183,7 +185,8 @@ flowchart LR
 
 A link of a path may end in `?`: `note?`, `meta?.host`. The mark states presence on its own side of the arrow: the column there may be absent. It is never a guard: no read or edit is tested, skipped or changed by a mark. It says in the text what the contract already says.
 
-- **Which side.** A source path's marks describe the input: R, for `select`'s outer paths, `drop`'s paths and a Project's outer paths. A destination's marks describe the output: the op row `select` builds, `built(T, R)`, for `select`'s op paths; `Project(K)(R)`, for a Project's out paths. Above an out path's last link, each namespace is constructed Always, or carried Always, and takes no mark.
+- **Which side.** A source path's marks describe the input: R, for `select`'s outer paths, `drop`'s paths and a Project's outer paths; the op's output, `op.yields`, for the op paths `write` and `update` read. A destination's marks describe the output: the op row `select` builds, `built(T, R)`, for `select`'s op paths; `T(R)`, for the paths `write` and `update` bind; `Project(K)(R)`, for a Project's out paths. Above an out path's last link, each namespace is constructed Always, or carried Always, and takes no mark.
+- **On the put side**, a target's last link is the column `T(R)` gives it, `op.yields(h)` as read: Maybe exactly when the output may be absent. So with a Maybe output `m`, the text is `write: {mask?: m?}`, and `update: {image: y}` with a Maybe `y` is refused: its honest text is `update: {image?: y?}`. An update of a Maybe column from an Always output needs no mark: `T(R)` has the column Always. The namespaces above a target are those of R, each Always (`ParentWeak` refuses an edit below a Maybe one), so a mark there is tolerated and changes nothing.
 - **Agreement.** A `?` is required on every link that is Maybe on its side, by the link's own `occurs`: a column is only as present as its namespaces, so each Maybe link up the path needs its own mark. It is tolerated on an Always link. A missing mark is refused, `Unmarked`, naming the path and the link ([Building a Flow](../semantics/building-a-flow.md)).
 
 ```text
@@ -193,7 +196,7 @@ own(R, q)       =   the occurs q's column is declared with, in its namespace's r
 
 - **A required read is judged by its case.** A read of a Maybe column that the op needs Always is `WeakInput` or `WeakStage`, and its text is unmarked, as the op needs it. The case stands for the missing marks on the column's own link and on the op path: its fix (Strengthen, or a required output upstream) makes the column Always, and the text right. A Maybe namespace above the column still needs its mark: Strengthen narrows the column, not the namespace.
 - **In a document**, `?` is the last character of a plain YAML scalar, in keys and values, flow and block (`select: {n?: note?}`). Like `.`, it is reserved: no `Name` holds it.
-- **Why.** Unmarked, `select: {n: note}` reads a value or nothing, on a fact its text doesn't show, and so does every path through a Maybe namespace. Weighed: the text as it was, with the contract alone saying it (shortest, but a reader needs the contract at hand to see the branch); a mark on the last link only (shorter, but a path through a Maybe namespace still hides one); a mark that is a guard, acting only where the column is present (it adds behaviour, and a second branch, to every edit). Chosen: a mark per Maybe link, stating presence and nothing else, so each expression reads correctly on its own and no judgement but `Unmarked` changes.
+- **Why.** Unmarked, `select: {n: note}` reads a value or nothing, on a fact its text doesn't show, and so does every path through a Maybe namespace; `update: {image: y}`, from a Maybe `y`, leaves `image` absent on some rows. Weighed: the text as it was, with the contract alone saying it (shortest, but a reader needs the contract at hand to see the branch); a mark on the last link only (shorter, but a path through a Maybe namespace still hides one); a mark that is a guard, acting only where the column is present (it adds behaviour, and a second branch, to every edit). Chosen: a mark per Maybe link, stating presence and nothing else, so each expression reads correctly on its own and no judgement but `Unmarked` changes.
 - **What it costs.** Longer text where columns are optional, and when a contract makes a column Maybe, every unmarked path through it is refused until its text says so. That is the point, but it is churn. A builder that writes transactions for a program can infer every mark from the contracts; the marks are for the reader of the text.
 
 ## Op Paths
@@ -231,5 +234,6 @@ PutPut    put_T(put_T(r, y), y′)     = put_T(r, y′)
 - A lens updates each column it reads from the op path it read it into, and touches nothing else.
 - **Every Open transaction factors into a lens and the two other kinds of edit**: a removal (its drops), the lens on the columns it selects and updates back under the same op path, and an insertion (its writes, and its updates from any other op path). The laws hold for the lens part; the removal and the insertion are what break them, by design.
 - With no op, `P` is the identity, so `T[P](r) = put_T(r, get_T(r))`: a lens with no op changes nothing, which is GetPut.
+- **`put_T` is one simultaneous function** of r and y: its removals read r, every target reads y, and no edit sees another's (no two targets overlap, `T wf`). Marks state presence and never test it, so the put has no conditions, and nothing orders its edits: any order of them gives the same row.
 
 Document form: [RowTransactionContractDoc](../documents/type-documents.md#rowtransactioncontractdoc).

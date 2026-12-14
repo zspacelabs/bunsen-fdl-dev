@@ -61,7 +61,7 @@ stages:
     const v = view(`
 accepts: {columns: {a: {occurs: maybe, type: {sig: f64}}, b: {type: {sig: f64}}}}
 stages:
-  - {select: {v?: a?}, drop: [a?], write: {c: v}}
+  - {select: {v?: a?}, drop: [a?], write: {c?: v?}}
   - {project: {c?: c?, b: b}}
 `);
     expect(v.stages[0]?.actions.reads).toEqual(["a?"]);

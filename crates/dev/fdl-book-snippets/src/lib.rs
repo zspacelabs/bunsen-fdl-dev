@@ -424,8 +424,7 @@ mod tests {
             ),
             ("a doubled mark", TX, "{select: {a: b??}}"),
             ("a mark alone", TX, "{drop: [a.?]}"),
-            ("a marked write target", TX, "{write: {a?: b}}"),
-            ("a marked update source", TX, "{update: {a: b?}}"),
+            ("a doubled mark on a write target", TX, "{write: {a??: b}}"),
             (
                 "a mark above a project's out leaf",
                 TX,

@@ -158,6 +158,7 @@ describe("the fdl schema", () => {
       "{project: {out.h?: meta?.host}}",
       "select:\n  n?: note?\ndrop:\n  - note?\n",
       "{select: {x.a: w, x.b?: z?}, update: {w: out.y}}",
+      "{write: {mask?: m?, meta.seen: t}, update: {image?: out?.y?}}",
       "{select: {x: {a: w, b?: z?}}}",
       "{project: {o: {p: {q?: r?}}}}",
     ]) {
@@ -195,8 +196,7 @@ describe("the fdl schema", () => {
       ["a ? in a column name", ROW, "{columns: {a?: {type: {sig: unit}}}}"],
       ["a doubled mark", TX, "{select: {a: b??}}"],
       ["a mark alone", TX, "{drop: [a.?]}"],
-      ["a marked write target", TX, "{write: {a?: b}}"],
-      ["a marked update source", TX, "{update: {a: b?}}"],
+      ["a doubled mark on a write target", TX, "{write: {a??: b}}"],
       ["a mark above a project's out leaf", TX, "{project: {a?.b: c}}"],
       ["a mark above an op path's leaf", TX, "{select: {x?.a: w}}"],
       ["a marked namespace key", TX, "{select: {x?: {a: w}}}"],

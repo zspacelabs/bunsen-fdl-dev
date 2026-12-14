@@ -279,9 +279,10 @@ $defs:
     additionalProperties:
       anyOf: [{$ref: "#/$defs/MarkedPath"}, {$ref: "#/$defs/OutToOuter", minProperties: 1}]
   OuterToOp:
+    description: outer path ← op path, for write and update; each link of either may be marked.
     type: object
-    propertyNames: {$ref: "#/$defs/Path"}
-    additionalProperties: {$ref: "#/$defs/Path"}
+    propertyNames: {$ref: "#/$defs/MarkedPath"}
+    additionalProperties: {$ref: "#/$defs/MarkedPath"}
   RowTransactionContractTemplateDoc:
     type: object
     properties:

@@ -480,6 +480,30 @@ export function apply(T: Transaction, R: RowContract): ApplyResult {
     } else parentOpen(o, "update");
   }
 
+  // Marks on the put side: a source by op.yields, a target's last link by
+  // the column it is in T(R), which is the op output as read.
+  for (const [what, m] of [
+    ["write", T.write],
+    ["update", T.update],
+  ] as const) {
+    for (const [o, b] of m) {
+      const out = readColumnAt(op.yields, b.source.path);
+      if (!out) continue; // a well-formedness record
+      const text = `${what} ${markedText(b.target)} ← ${markedText(b.source)}`;
+      records.push(...unmarked(op.yields, b.source, text));
+      if (out.occurs === "maybe" && !b.target.links[b.target.links.length - 1]?.maybe) {
+        records.push(
+          rec(
+            o,
+            "unmarked",
+            `${text}: ${b.source.path} may be absent, so ${o} may be absent in the result, and isn't marked`,
+            `write ${markedText(withMarks(b.target, [o]))}`,
+          ),
+        );
+      }
+    }
+  }
+
   // R′ = (R − drop − dom(update)) ⊎ write ⊎ update, by path. An update
   // replaces the column in place; a write adds it to its (present) parent.
   let result: RowContract = { undeclared: "deny", columns: R.columns };
