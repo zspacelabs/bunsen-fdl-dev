@@ -26,7 +26,7 @@ Open in the explorer: [Templates](https://zspacelabs.ai/bunsen-fdl-dev/apps/expl
 - ③ Reaches inside `bundle`: updates `bundle.image` and leaves `bundle.mask` alone. Only `bundle.image` gets a new value id.
 - ④ Selects `bundle` whole, as a namespace in the op's row, which reads both its leaves. Then it writes a new leaf into `bundle`, which is Always and closed.
 
-Open in the explorer: [Flows](https://zspacelabs.ai/bunsen-fdl-dev/apps/explorer/#/flows?example=b12-flow).
+Open in the explorer: [Flows](https://zspacelabs.ai/bunsen-fdl-dev/apps/explorer/#/flows?example=b12-flow), [Append](https://zspacelabs.ai/bunsen-fdl-dev/apps/explorer/#/append?example=b12-flow).
 
 `Σ₂`, the value each leaf holds at the end:
 

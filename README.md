@@ -10,7 +10,7 @@
 - [The fdl book](https://zspacelabs.ai/bunsen-fdl-dev/) is the specification: what row, process, transaction and flow
   contracts mean, how they are written, what can be done with them, and worked examples of every rule.
 - [The fdl explorer](https://zspacelabs.ai/bunsen-fdl-dev/apps/explorer/) checks rows, flows and templates in the
-  browser as you edit them, opening on the book's examples ([Web Demos](https://zspacelabs.ai/bunsen-fdl-dev/web-demos.html)).
+  browser as you edit them, and builds a flow one transaction at a time, opening on the book's examples ([Web Demos](https://zspacelabs.ai/bunsen-fdl-dev/web-demos.html)).
 - [bunsen](https://github.com/zspacelabs/bunsen) ([crates.io](https://crates.io/crates/bunsen),
   [book](https://zspacelabs.ai/bunsen/book/)) is the burn standard library this work is drafted for: crates here are
   candidates for inclusion in it.
@@ -179,7 +179,7 @@ Reading the template resolves it into a plain document: every reference replaced
 
 | Part | What it answers |
 | --- | --- |
-| [Web Demos](https://zspacelabs.ai/bunsen-fdl-dev/web-demos.html) | The fdl explorer: a web app that checks rows, flows and templates as you edit them, opening on the examples of this book. |
+| [Web Demos](https://zspacelabs.ai/bunsen-fdl-dev/web-demos.html) | The fdl explorer: a web app that checks rows, flows and templates as you edit them, and builds a flow one transaction at a time, opening on the examples of this book. |
 | [Beyond the Spec](https://zspacelabs.ai/bunsen-fdl-dev/beyond/) | What lies outside the spec's current rules: future work by area, drafts of decisions already taken, and variants deferred or excluded. |
 | [Annotated Examples](https://zspacelabs.ai/bunsen-fdl-dev/examples/) | Worked examples that exercise every rule, each checked by a test. |
 | [Contracts](https://zspacelabs.ai/bunsen-fdl-dev/contracts/) | What a contract means: row, process, transaction and flow contracts, the judgements over them, and the [notation](https://zspacelabs.ai/bunsen-fdl-dev/contracts/notation.html): every formal symbol, with how to read it aloud. |
