@@ -51,19 +51,19 @@ export function valueIds(stages: readonly Transaction[], R: RowContract): ValueI
     let next: Map<string, ValueId>;
     if (T.form === "project") {
       next = new Map();
-      for (const [o, k] of T.project) moved(next, o, k);
-      const named = [...T.project.values(), ...T.project.keys()];
+      for (const [o, b] of T.project) moved(next, o, b.source.path);
+      const named = [...[...T.project.values()].map((b) => b.source.path), ...T.project.keys()];
       if (T.carry) for (const [p, id] of prev) if (!named.some((q) => overlap(p, q))) next.set(p, id);
       readIds.push([]);
     } else {
-      const gone = [...T.drop, ...T.update.keys()];
+      const gone = [...T.drop.map((d) => d.path), ...T.update.keys()];
       next = new Map([...prev].filter(([p]) => !gone.some((g) => contains(g, p))));
-      for (const [o, h] of [...T.write, ...T.update]) {
-        const k = T.select.get(h);
+      for (const [o, { source }] of [...T.write, ...T.update]) {
+        const k = T.select.get(source.path)?.source.path;
         if (T.op === null && k !== undefined) moved(next, o, k);
         else for (const p of leaves(states[i] as RowContract, o)) next.set(p, { birth: i, name: p });
       }
-      const reads = [...T.select.values()];
+      const reads = [...T.select.values()].map((b) => b.source.path);
       readIds.push([...prev].filter(([p]) => reads.some((o) => contains(o, p))).map(([, id]) => id));
     }
     sigma.push(next);

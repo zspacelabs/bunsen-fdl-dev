@@ -57,6 +57,24 @@ stages:
     expect(v.wellFormed).toBe(false);
   });
 
+  test("a stage's paths are shown with their marks, as written", () => {
+    const v = view(`
+accepts: {columns: {a: {occurs: maybe, type: {sig: f64}}, b: {type: {sig: f64}}}}
+stages:
+  - {select: {v?: a?}, drop: [a?], write: {c: v}}
+  - {project: {c?: c?, b: b}}
+`);
+    expect(v.stages[0]?.actions.reads).toEqual(["a?"]);
+    expect(v.stages[0]?.actions.drops).toEqual(["a?"]);
+    expect(v.stages[1]?.actions.projects).toEqual(["c? ← c?", "b ← b"]);
+    expect(v.wellFormed).toBe(true);
+    const unmarked = view(`
+accepts: {columns: {a: {occurs: maybe, type: {sig: f64}}}}
+stages: [{drop: [a]}]
+`);
+    expect(unmarked.stages[0]?.records.map((r) => `${r.case}:${r.column}`)).toEqual(["unmarked:a"]);
+  });
+
   test("an exit that doesn't fit yields, with the misses", () => {
     const v = view(`
 accepts: {columns: {a: {type: {sig: f64}}}}

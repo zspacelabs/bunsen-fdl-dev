@@ -51,6 +51,8 @@ For each path c that Tₙ₊₁ writes, updates or drops, judged against Rₙ's 
 
 Tₙ₊₁ is also refused if it is not well formed (`OpMismatch`, `TargetConflict`), or if an op row is open (`OpenRow`).
 
+Each path Tₙ₊₁ names is judged for its marks, on its own side ([Marks](../contracts/row-transaction-contract.md#marks)): a link Maybe there, written without `?`, is refused, `Unmarked`. Marks are judged at Rₙ′, after the coercion rules' edits: a column Extend adds is marked as it is added, and one Strengthen makes Always needs no mark. A read refused `WeakInput` or `WeakStage` is not also refused `Unmarked` for its own link or its op name: the case's fix makes the column Always, and the unmarked text right.
+
 ## Coercion Rules
 
 Two rules let an append edit the flow's input, R₀. Each is governed by a policy, a parameter of assembly; neither is part of any contract.
@@ -155,6 +157,7 @@ RefusalCase
   | OpMismatch
   | TargetConflict
   | OpenRow
+  | Unmarked
 
 Origin
   = Entry
@@ -197,6 +200,7 @@ Blocked = {
   - `OpMismatch`: Not well formed: select or its targets disagree with the op.
   - `TargetConflict`: Not well formed: two paths of write, update and drop overlap (the same path, or one inside the other).
   - `OpenRow`: An op row is open.
+  - `Unmarked`: A link of a path that is Maybe on its side, written without `?`. `column` is the path; one record per link.
 - `Origin`: Where a value was born.
   - `Entry`: The flow's input.
   - `Stage(ℕ)`: Written or updated by that stage.
@@ -228,3 +232,4 @@ Blocked = {
 | `OpMismatch` | select or a target of Tₙ₊₁ disagrees with its op | per the mismatch |
 | `TargetConflict` | Tₙ₊₁'s edits name c and a path overlapping it (c itself, or inside it), in two of write, update and drop; `column` is the containing path | keep one, or edit inside c without editing c |
 | `OpenRow` | an op row of Tₙ₊₁ is open | set `undeclared: deny` |
+| `Unmarked` | stage n+1 names c, and its link l may be absent there, but isn't marked | write c with every Maybe link marked: `l?` |

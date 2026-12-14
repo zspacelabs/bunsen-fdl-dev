@@ -569,6 +569,21 @@ describe("paths", () => {
     expect(cases(apply(tx(`{write: {cfg.extra: v}, op: ${f64}}`), R))).toEqual(["parent_open:cfg.extra"]);
     expect(cases(apply(tx(`{update: {cfg.gain: v}, op: ${f64}}`), R))).toEqual(["parent_open:cfg.gain"]);
     expect(cases(apply(tx("{drop: [cfg.gain]}"), R))).toEqual(["parent_open:cfg.gain"]);
+    // At the root, the open namespace is the row itself, and the message says so.
+    const open = rc("{undeclared: allow, columns: {seed: {type: {sig: u64}}}}");
+    const root = apply(tx("{drop: [seed]}"), open).records.filter((r) => r.case === "parent_open");
+    expect(root.map((r) => [r.case, r.column, r.message, r.fix])).toEqual([
+      [
+        "parent_open",
+        "seed",
+        "drop seed in the row, which is open: it may already hold the name undeclared",
+        "close the row",
+      ],
+    ]);
+    const written = apply(tx(`{write: {extra: v}, op: ${f64}}`), open).records;
+    expect(written.filter((r) => r.case === "parent_open").map((r) => r.message)).toEqual([
+      "write extra in the row, which is open: it may already hold the name undeclared",
+    ]);
     // Inside a closed namespace the same edits apply; the namespace itself may be edited whole.
     const ok = apply(tx(`{write: {b.z: v}, drop: [b.y], op: ${f64}}`), R);
     expect(ok.records).toEqual([]);
@@ -643,10 +658,10 @@ columns:
     // a project whose namespace is built fresh (without carry) or moved away.
     const whole =
       "{accepts: {columns: {v: {occurs: maybe, type: {sig: f64}}}}, yields: {columns: {v: {type: {sig: f64}}}}}";
-    expect(cases(apply(tx(`{select: {v: s.w}, update: {s.w: v}, op: ${whole}}`), R))).toEqual([]);
-    expect(cases(apply(tx("{select: {v: n}, update: {n: v}}"), R))).toEqual([]);
+    expect(cases(apply(tx(`{select: {v?: s.w?}, update: {s.w: v}, op: ${whole}}`), R))).toEqual([]);
+    expect(cases(apply(tx("{select: {v?: n?}, update: {n: v}}"), R))).toEqual([]);
     expect(cases(apply(tx("{project: {n.z: a}}"), R))).toEqual([]);
-    expect(cases(apply(tx("{project: {o: n, n.z: a}, carry: true}"), R))).toEqual([]);
+    expect(cases(apply(tx("{project: {o?: n?, n.z: a}, carry: true}"), R))).toEqual([]);
   });
 
   test("a column name is a Name; op names are Names, outer paths are paths", () => {
@@ -666,15 +681,128 @@ columns:
 
   test("a column inside a Maybe namespace reads as Maybe", () => {
     const R = rc("{columns: {meta: {occurs: maybe, type: {row: {columns: {host: {type: {sig: string}}}}}}}}");
-    expect(
-      cases(apply(tx("{select: {h: meta.host}, op: {accepts: {columns: {h: {type: {sig: string}}}}}}"), R)),
-    ).toEqual(["weak_input:meta.host"]);
-    expect(
-      cases(
-        apply(tx("{select: {h: meta.host}, op: {accepts: {columns: {h: {occurs: maybe, type: {sig: string}}}}}}"), R),
-      ),
-    ).toEqual([]);
-    expect(col(apply(tx("{project: {h: meta.host}}"), R).result, "h").occurs).toBe("maybe");
+    const need = "{accepts: {columns: {h: {type: {sig: string}}}}}";
+    const may = "{accepts: {columns: {h: {occurs: maybe, type: {sig: string}}}}}";
+    expect(cases(apply(tx(`{select: {h: meta?.host}, op: ${need}}`), R))).toEqual(["weak_input:meta.host"]);
+    expect(cases(apply(tx(`{select: {h?: meta?.host}, op: ${may}}`), R))).toEqual([]);
+    expect(col(apply(tx("{project: {h?: meta?.host}}"), R).result, "h").occurs).toBe("maybe");
+  });
+});
+
+const MARKS_ROW = `
+columns:
+  note: {occurs: maybe, type: {sig: string}}
+  seed: {type: {sig: u64}}
+  meta:
+    occurs: maybe
+    type:
+      row:
+        columns:
+          host: {type: {sig: string}}
+          tag: {occurs: maybe, type: {sig: string}}
+  cfg: {type: {row: {columns: {k: {occurs: maybe, type: {sig: f64}}}}}}
+`;
+
+describe("marks", () => {
+  test("a link may end in ?; the path is keyed and judged unmarked, and written with its marks", () => {
+    const T = tx("{select: {n?: meta?.tag?, s: seed}, drop: [meta?.tag?]}");
+    if (T.form !== "open") throw new Error("expected an open transaction");
+    expect([...T.select.keys()]).toEqual(["n", "s"]);
+    expect(T.select.get("n")).toEqual({
+      target: { path: "n", links: [{ name: "n", maybe: true }] },
+      source: {
+        path: "meta.tag",
+        links: [
+          { name: "meta", maybe: true },
+          { name: "tag", maybe: true },
+        ],
+      },
+    });
+    expect(T.drop.map((d) => d.path)).toEqual(["meta.tag"]);
+    const doc = transactionDoc(T);
+    expect(doc).toEqual({ select: { "n?": "meta?.tag?", s: "seed" }, drop: ["meta?.tag?"] });
+    expect(tx(doc)).toStrictEqual(T);
+    const P = tx("{project: {out.h?: meta?.host}}");
+    expect(transactionDoc(P)).toEqual({ project: { "out.h?": "meta?.host" } });
+  });
+
+  test("? is reserved in a Name; marks stand only where a path takes them", () => {
+    expect(errorPaths(readRowContract, "{columns: {a?: {type: {sig: f64}}}}")).toEqual(["columns.a?"]);
+    expect(errorPaths(readRow, "{a?: f64}")).toEqual(["a?"]);
+    const refused = (doc: string) => errorPaths(readTransaction, doc);
+    expect(refused("{select: {a: b??}}")).toEqual(["select.a"]);
+    expect(refused("{select: {a: '?'}}")).toEqual(["select.a"]);
+    expect(refused("{select: {a?.b: c}}")).toEqual(["select.a?.b"]);
+    expect(refused("{select: {n: a, n?: b}}")).toEqual(["select.n?"]);
+    expect(refused("{drop: [a, a?]}")).toEqual(["drop[1]"]);
+    expect(refused("{write: {a?: x}}")).toEqual(["write.a?"]);
+    expect(refused("{update: {a: x?}}")).toEqual(["update.a"]);
+    expect(refused("{project: {a?.b: c}}")).toEqual(["project.a?.b"]);
+    expect(refused("{project: {a.b?: c?.d?}}")).toEqual([]);
+  });
+
+  const R = rc(MARKS_ROW);
+  const at = (doc: string) => cases(apply(tx(doc), R));
+  const need = (occurs: "always" | "maybe") => `{accepts: {columns: {h: {occurs: ${occurs}, type: {sig: string}}}}}`;
+
+  test("a ? is required on every Maybe link of a select, on both sides", () => {
+    // The identity: the op row holds what select builds.
+    expect(at("{select: {n?: note?}}")).toEqual([]);
+    expect(at("{select: {n: note}}")).toEqual(["unmarked:n", "unmarked:note"]);
+    expect(at("{select: {n?: note}}")).toEqual(["unmarked:note"]);
+    expect(at("{select: {n: note?}}")).toEqual(["unmarked:n"]);
+    // A column is only as present as its namespaces: each Maybe link needs its own mark.
+    expect(at("{select: {t?: meta.tag}}")).toEqual(["unmarked:meta.tag", "unmarked:meta.tag"]);
+    expect(at("{select: {t?: meta?.tag}}")).toEqual(["unmarked:meta.tag"]);
+    expect(at("{select: {t?: meta?.tag?}}")).toEqual([]);
+    expect(at("{select: {h?: meta?.host}}")).toEqual([]);
+    expect(at("{select: {h: meta?.host}}")).toEqual(["unmarked:h"]);
+    const r = apply(tx("{select: {t?: meta.tag}}"), R).records[0];
+    expect([r?.message, r?.fix]).toEqual([
+      "select t? ← meta.tag: meta may be absent, and isn't marked",
+      "write meta?.tag?",
+    ]);
+    // Tolerated on an Always link.
+    expect(at("{select: {s?: seed?, k?: cfg?.k?}}")).toEqual([]);
+    // An op that accepts the column as Maybe: the op row's column is Maybe.
+    expect(at(`{select: {h?: note?}, op: ${need("maybe")}}`)).toEqual([]);
+    expect(at(`{select: {h: note}, op: ${need("maybe")}}`)).toEqual(["unmarked:h", "unmarked:note"]);
+    // A required read of a Maybe column is WeakInput, which stands for its own
+    // missing marks; a Maybe namespace above it still needs one.
+    expect(at(`{select: {h: note}, op: ${need("always")}}`)).toEqual(["weak_input:note"]);
+    expect(at(`{select: {h: meta.host}, op: ${need("always")}}`)).toEqual([
+      "unmarked:meta.host",
+      "weak_input:meta.host",
+    ]);
+    // No mark makes a missing column present.
+    expect(at("{select: {x?: nope?}}")).toEqual(["new:nope"]);
+  });
+
+  test("a drop's links are marked by R, and a mark doesn't make an undeclared drop sound", () => {
+    expect(at("{drop: [note]}")).toEqual(["unmarked:note"]);
+    expect(at("{drop: [note?, meta?.tag?, cfg.k?]}")).toEqual([]);
+    expect(at("{drop: [meta.tag]}")).toEqual(["unmarked:meta.tag", "unmarked:meta.tag"]);
+    expect(at("{drop: [cfg?]}")).toEqual([]);
+    expect(at("{drop: [ghost?]}")).toEqual(["drop_undeclared:ghost"]);
+  });
+
+  test("a project's source is marked by R; its out path's last link by the column it makes", () => {
+    expect(at("{project: {n: note}}")).toEqual(["unmarked:n", "unmarked:note"]);
+    expect(at("{project: {n?: note}}")).toEqual(["unmarked:note"]);
+    expect(at("{project: {n?: note?}}")).toEqual([]);
+    const res = apply(tx("{project: {o.h?: meta?.host, o.s: seed}}"), R);
+    expect(res.records).toEqual([]);
+    expect(res.result && rowContractDoc(res.result)).toEqual({
+      columns: {
+        o: {
+          type: {
+            row: { columns: { h: { occurs: "maybe", type: { sig: "string" } }, s: { type: { sig: "u64" } } } },
+          },
+        },
+      },
+    });
+    expect(at("{project: {note?: note?}, carry: true}")).toEqual([]);
+    expect(at("{project: {note: note}, carry: true}")).toEqual(["unmarked:note", "unmarked:note"]);
   });
 });
 

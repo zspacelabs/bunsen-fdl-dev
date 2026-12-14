@@ -417,6 +417,20 @@ mod tests {
             ),
             ("f64 limit spelled as text", "Sig", "{f64: {max: inf}}"),
             ("f64 limit a string", "Sig", "{f64: {min: '0'}}"),
+            (
+                "a ? in a column name",
+                ROW,
+                "{columns: {a?: {type: {sig: unit}}}}",
+            ),
+            ("a doubled mark", TX, "{select: {a: b??}}"),
+            ("a mark alone", TX, "{drop: [a.?]}"),
+            ("a marked write target", TX, "{write: {a?: b}}"),
+            ("a marked update source", TX, "{update: {a: b?}}"),
+            (
+                "a mark above a project's out leaf",
+                TX,
+                "{project: {a?.b: c}}",
+            ),
         ];
         let accepted: Vec<&str> = cases
             .iter()

@@ -3,7 +3,7 @@
  * `.`; a column whose type is a row is a namespace.
  */
 import { emptyRow } from "./read.js";
-import type { Column, RowContract } from "./types.js";
+import type { Column, MarkedPath, RowContract } from "./types.js";
 
 /** `p ⊑ q`: p contains q (p = q, or q = p.q′). */
 export function contains(p: string, q: string): boolean {
@@ -121,4 +121,50 @@ export function withColumn(R: RowContract, p: string, col: Column | null, create
     type: { kind: "row", row: withColumn(inner, s.slice(1).join("."), col, create) },
   });
   return { undeclared: R.undeclared, columns: cols };
+}
+
+// ── marks ────────────────────────────────────────────────────────────────────
+
+/** `a?.b`: a marked path as it is written. */
+export function markedText(p: MarkedPath): string {
+  return p.links.map((l) => (l.maybe ? `${l.name}?` : l.name)).join(".");
+}
+
+/** The path `p` with no link marked. */
+export function unmarkedPath(p: string): MarkedPath {
+  return { path: p, links: p.split(".").map((name) => ({ name, maybe: false })) };
+}
+
+/** The path to `p`'s link `i`: its first i + 1 names. */
+export function linkPath(p: MarkedPath, i: number): string {
+  return p.links
+    .slice(0, i + 1)
+    .map((l) => l.name)
+    .join(".");
+}
+
+/** `p` with the links at `prefixes` (each a path to one of p's links) marked too. */
+export function withMarks(p: MarkedPath, prefixes: readonly string[]): MarkedPath {
+  return {
+    path: p.path,
+    links: p.links.map((l, i) => ({ name: l.name, maybe: l.maybe || prefixes.includes(linkPath(p, i)) })),
+  };
+}
+
+/**
+ * The links of `p` that R declares Maybe and `p` doesn't mark, each as the
+ * path to it: a column is only as present as its namespaces, so each Maybe
+ * link needs its own `?`. Only the declared prefix of p is walked.
+ */
+export function unmarkedLinks(R: RowContract, p: MarkedPath): string[] {
+  const out: string[] = [];
+  let row = R;
+  for (const [i, l] of p.links.entries()) {
+    const c = row.columns.get(l.name);
+    if (!c) break;
+    if (c.occurs === "maybe" && !l.maybe) out.push(linkPath(p, i));
+    if (c.type.kind !== "row") break;
+    row = c.type.row;
+  }
+  return out;
 }

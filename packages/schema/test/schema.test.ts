@@ -151,6 +151,16 @@ describe("the fdl schema", () => {
     }
   });
 
+  test("a path link may be marked ?, a plain scalar in keys and values", () => {
+    for (const doc of [
+      "{select: {n?: meta?.note?}, drop: [meta?.scratch?]}",
+      "{project: {out.h?: meta?.host}}",
+      "select:\n  n?: note?\ndrop:\n  - note?\n",
+    ]) {
+      expect(validate(TX, parseYaml(doc)), doc).toEqual([]);
+    }
+  });
+
   test("documents parse_template refuses fail the schema", () => {
     const cases: [string, DefinitionName, string][] = [
       ["column with sig and row", "Column", "{type: {sig: unit, row: {columns: {}}}}"],
@@ -179,6 +189,12 @@ describe("the fdl schema", () => {
       ["negative axis size", "Sig", "{tensor: {dkind: float, dtype: f32, shape: [3, -1]}}"],
       ["named axis", "Sig", "{tensor: {dkind: float, dtype: f32, shape: [3, h, w]}}"],
       ["shape not a list", "Sig", "{tensor_data: {dkind: float, dtype: f32, shape: 3}}"],
+      ["a ? in a column name", ROW, "{columns: {a?: {type: {sig: unit}}}}"],
+      ["a doubled mark", TX, "{select: {a: b??}}"],
+      ["a mark alone", TX, "{drop: [a.?]}"],
+      ["a marked write target", TX, "{write: {a?: b}}"],
+      ["a marked update source", TX, "{update: {a: b?}}"],
+      ["a mark above a project's out leaf", TX, "{project: {a?.b: c}}"],
     ];
     const accepted = cases.filter(([, d, doc]) => isValid(d, parseYaml(doc))).map(([label]) => label);
     expect(accepted).toEqual([]);

@@ -163,23 +163,47 @@ export interface Op extends RowProcessContract {
   readonly identity?: true;
 }
 
+/** One link of a path: a Name, and whether it is marked `?` (written `name?`). */
+export interface Link {
+  readonly name: string;
+  /** Marked `?`: the column may be absent, on the path's own side of the arrow. */
+  readonly maybe: boolean;
+}
+
+/**
+ * A path as a transaction writes it: its links, each with its mark. `path` is
+ * the unmarked path, the names joined by `.`: what the path is keyed and
+ * judged by, so `a.b` and `a?.b` are one path.
+ */
+export interface MarkedPath {
+  readonly path: string;
+  readonly links: readonly Link[];
+}
+
+/** One entry of `select`, `write`, `update` or `project`: `target ← source`, each a marked path. */
+export interface Binding {
+  readonly target: MarkedPath;
+  readonly source: MarkedPath;
+}
+
 /** `{select?, drop?, write?, update?, op?}`: edits the row through an op (absent: the identity). */
 export interface OpenTransaction extends DocFields {
   readonly form: "open";
-  /** op name → outer path. */
-  readonly select: ReadonlyMap<string, string>;
-  readonly drop: readonly string[];
-  /** outer path → op name. */
-  readonly write: ReadonlyMap<string, string>;
-  /** outer path → op name. */
-  readonly update: ReadonlyMap<string, string>;
+  /** op name → outer path, keyed by the unmarked op name. */
+  readonly select: ReadonlyMap<string, Binding>;
+  /** Outer paths, each once by its unmarked path. */
+  readonly drop: readonly MarkedPath[];
+  /** outer path → op name, keyed by the unmarked outer path. */
+  readonly write: ReadonlyMap<string, Binding>;
+  /** outer path → op name, keyed by the unmarked outer path. */
+  readonly update: ReadonlyMap<string, Binding>;
   readonly op: Op | null;
 }
 
-/** `{project, carry?}`: out path → path read; without carry, everything else is dropped. */
+/** `{project, carry?}`: out path → path read, keyed by the unmarked out path; without carry, everything else is dropped. */
 export interface ProjectTransaction extends DocFields {
   readonly form: "project";
-  readonly project: ReadonlyMap<string, string>;
+  readonly project: ReadonlyMap<string, Binding>;
   readonly carry: boolean;
 }
 
@@ -246,7 +270,8 @@ export type RefusalCase =
   | "parent_open"
   | "op_mismatch"
   | "target_conflict"
-  | "open_row";
+  | "open_row"
+  | "unmarked";
 
 /** A refusal record for one transaction: the column, the case, why, and a fix. */
 export interface RefusalRecord {

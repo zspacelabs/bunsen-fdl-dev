@@ -34,6 +34,9 @@ not_in_row:                                  # ④
 required_read_of_optional:                   # ④
   select: {n: note}
   op: {accepts: {columns: {n: {type: {sig: string}}}}}
-optional_read_of_optional:                   # ⑤
+unmarked_read:                               # ⑤
   select: {n: note}
+  op: {accepts: {columns: {n: {occurs: maybe, type: {sig: string}}}}}
+optional_read_of_optional:                   # ⑥
+  select: {n?: note?}
   op: {accepts: {columns: {n: {occurs: maybe, type: {sig: string}}}}}

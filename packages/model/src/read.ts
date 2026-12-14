@@ -5,6 +5,7 @@
  */
 import type {
   AxisSize,
+  Binding,
   CheckRef,
   Column,
   ConfigValue,
@@ -13,6 +14,7 @@ import type {
   Flow,
   LimitName,
   Limits,
+  MarkedPath,
   Op,
   OpenTransaction,
   ReadError,
@@ -64,14 +66,27 @@ export function isValueNode(x: unknown): x is ValueNode {
   return false; // a date, or any other value outside the data model
 }
 
-/** A Name: non-empty, with no `.` (a column name, or an op name). */
+/** A Name: non-empty, with no `.` and no `?` (a column name, or an op name); both are reserved for paths. */
 export function isName(x: unknown): x is string {
-  return typeof x === "string" && x !== "" && !x.includes(".");
+  return typeof x === "string" && x !== "" && !x.includes(".") && !x.includes("?");
 }
 
 /** A path: Names joined by `.`. */
 export function isPath(x: unknown): x is string {
   return typeof x === "string" && x.split(".").every(isName);
+}
+
+/**
+ * A marked path, as a transaction writes it: Names joined by `.`, each link
+ * optionally ending in `?` (`a?.b`). Null if `x` isn't one.
+ */
+export function parseMarkedPath(x: unknown): MarkedPath | null {
+  if (typeof x !== "string") return null;
+  const links = x
+    .split(".")
+    .map((s) => (s.endsWith("?") ? { name: s.slice(0, -1), maybe: true } : { name: s, maybe: false }));
+  if (!links.every((l) => isName(l.name))) return null;
+  return { path: links.map((l) => l.name).join("."), links };
 }
 
 /** `path.key`, or `key` at the root. */
@@ -105,20 +120,37 @@ function oneKey<K extends string>(x: unknown, variants: readonly K[], path: stri
   return k as K;
 }
 
-function readName(x: unknown, path: string, errs: ReadError[]): string | null {
-  if (!isName(x)) {
-    err(errs, path, "expected a name (non-empty, with no '.')");
-    return null;
-  }
-  return x;
+/**
+ * How one side of a transaction's entry is written: a single link (an op
+ * name) or a path, and which of its links may be marked `?` (`why`: the
+ * message when a mark stands where it may not).
+ */
+interface PathForm {
+  readonly single: boolean;
+  readonly marks: "any" | "last" | "none";
+  readonly why?: string;
 }
 
-function readPath(x: unknown, path: string, errs: ReadError[]): string | null {
-  if (!isPath(x)) {
-    err(errs, path, "expected a path (non-empty names joined by '.')");
+function readMarkedPath(x: unknown, path: string, errs: ReadError[], form: PathForm): MarkedPath | null {
+  const p = parseMarkedPath(x);
+  if (!p || (form.single && p.links.length !== 1)) {
+    err(
+      errs,
+      path,
+      form.single
+        ? "expected an op name: a name (non-empty, with no '.' or '?'), marked name? if it may be absent"
+        : "expected a path: non-empty names joined by '.', each marked name? if it may be absent",
+    );
     return null;
   }
-  return x;
+  const marked = (form.marks === "last" ? p.links.slice(0, -1) : form.marks === "none" ? p.links : []).some(
+    (l) => l.maybe,
+  );
+  if (marked) {
+    err(errs, path, form.why ?? "a mark ? stands where this path takes none");
+    return null;
+  }
+  return p;
 }
 
 function readRank(x: unknown, path: string, errs: ReadError[]): number | null {
@@ -427,7 +459,7 @@ export function readRowContract(x: unknown, path: string, errs: ReadError[]): Ro
   for (const [name, body] of Object.entries(cols)) {
     const p = joinPath(joinPath(path, "columns"), name);
     if (!isName(name)) {
-      err(errs, p, "a column name is a Name: non-empty, with no '.'; write a namespace as nesting");
+      err(errs, p, "a column name is a Name: non-empty, with no '.' or '?'; write a namespace as nesting");
       ok = false;
       continue;
     }
@@ -451,29 +483,46 @@ export function readProcessContract(x: unknown, path: string, errs: ReadError[])
   return accepts && yields ? { accepts, yields } : null;
 }
 
-type Side = "name" | "path";
+/** An outer path, read or dropped: any link may be marked. */
+const OUTER: PathForm = { single: false, marks: "any" };
+/** An op name, selected into: a single link, which may be marked. */
+const OP_NAME: PathForm = { single: true, marks: "any" };
+/** A path written or updated, and the op name written from: no marks. */
+const PUT_PATH: PathForm = { single: false, marks: "none", why: "a write or update target takes no ? mark" };
+const PUT_NAME: PathForm = { single: true, marks: "none", why: "a write or update source takes no ? mark" };
+/** A project's out path: only its last link may be marked; the namespaces above it are Always. */
+const OUT_PATH: PathForm = {
+  single: false,
+  marks: "last",
+  why: "only an out path's last link takes ?: the namespaces above it are created Always, or carried Always",
+};
 
-/** A map keyed by target, `target: source`. Each side is a Name (an op name) or a path (an outer path). */
+/**
+ * A map keyed by target, `target: source`, each side a marked path of its
+ * form. Keyed by the unmarked target, so `a` and `a?` can't both appear.
+ */
 function readBindings(
   x: unknown,
   path: string,
   errs: ReadError[],
-  [targetIs, sourceIs]: readonly [Side, Side],
-): Map<string, string> | null {
+  [targetIs, sourceIs]: readonly [PathForm, PathForm],
+): Map<string, Binding> | null {
   if (x === undefined || x === null) return new Map();
   if (!isMap(x)) {
     err(errs, path, "expected a map, target: source");
     return null;
   }
-  const reader = (k: Side) => (k === "name" ? readName : readPath);
-  const m = new Map<string, string>();
+  const m = new Map<string, Binding>();
   let ok = true;
-  for (const [t, source] of Object.entries(x)) {
+  for (const [t, s] of Object.entries(x)) {
     const p = joinPath(path, t);
-    if (reader(targetIs)(t, p, errs) === null) ok = false;
-    const s = reader(sourceIs)(source, p, errs);
-    if (s === null) ok = false;
-    else m.set(t, s);
+    const target = readMarkedPath(t, p, errs, targetIs);
+    const source = readMarkedPath(s, p, errs, sourceIs);
+    if (target && m.has(target.path)) {
+      err(errs, p, `'${t}' names the same path as another key: ${target.path}`);
+      ok = false;
+    } else if (target === null || source === null) ok = false;
+    else m.set(target.path, { target, source });
   }
   return ok ? m : null;
 }
@@ -539,7 +588,7 @@ export function readTransaction(x: unknown, path: string, errs: ReadError[]): Tr
         err(errs, joinPath(path, k), `'${k}' can't stand beside project`);
       }
     }
-    const project = readBindings(x.project, joinPath(path, "project"), errs, ["path", "path"]);
+    const project = readBindings(x.project, joinPath(path, "project"), errs, [OUT_PATH, OUTER]);
     let carry = false;
     if (x.carry !== undefined) {
       if (typeof x.carry !== "boolean") err(errs, joinPath(path, "carry"), "carry is true or false");
@@ -548,18 +597,18 @@ export function readTransaction(x: unknown, path: string, errs: ReadError[]): Tr
     return project ? { ...doc, form: "project", project, carry } : null;
   }
   onlyKeys(x, [...DOC_KEYS, "select", "drop", "write", "update", "op"], path, errs);
-  const select = readBindings(x.select, joinPath(path, "select"), errs, ["name", "path"]);
-  const write = readBindings(x.write, joinPath(path, "write"), errs, ["path", "name"]);
-  const update = readBindings(x.update, joinPath(path, "update"), errs, ["path", "name"]);
-  const drop: string[] = [];
+  const select = readBindings(x.select, joinPath(path, "select"), errs, [OP_NAME, OUTER]);
+  const write = readBindings(x.write, joinPath(path, "write"), errs, [PUT_PATH, PUT_NAME]);
+  const update = readBindings(x.update, joinPath(path, "update"), errs, [PUT_PATH, PUT_NAME]);
+  const drop: MarkedPath[] = [];
   if (x.drop !== undefined && x.drop !== null) {
-    if (!Array.isArray(x.drop)) err(errs, joinPath(path, "drop"), "drop is a list of names");
+    if (!Array.isArray(x.drop)) err(errs, joinPath(path, "drop"), "drop is a list of paths");
     else {
       x.drop.forEach((d: unknown, i) => {
         const p = `${joinPath(path, "drop")}[${i}]`;
-        const n = readPath(d, p, errs);
+        const n = readMarkedPath(d, p, errs, OUTER);
         if (n === null) return;
-        if (drop.includes(n)) err(errs, p, `'${n}' is dropped twice`);
+        if (drop.some((q) => q.path === n.path)) err(errs, p, `'${n.path}' is dropped twice`);
         else drop.push(n);
       });
     }
@@ -745,7 +794,7 @@ export function readRow(x: unknown, path: string, errs: ReadError[]): Row | null
   let ok = true;
   for (const [name, body] of Object.entries(x)) {
     if (!isName(name)) {
-      err(errs, joinPath(path, name), "a column name is a Name: non-empty, with no '.'");
+      err(errs, joinPath(path, name), "a column name is a Name: non-empty, with no '.' or '?'");
       ok = false;
       continue;
     }

@@ -30,7 +30,7 @@ The outcome under four `AssemblyRules`; an omitted policy is `deny`:
 | `read_a_seed` | `Guaranteed` and `Gone` | refused | refused | refused | refused |
 
 - **read_c.** `c` is in neither R₂ nor R₀. With Extend permitted for `c`, `R₀′ = R₀ ⊎ {c ↦ op.accepts(x)}`. Stages 1 and 2 don't name `c`, so `ok(R₀′)` holds, and the fold carries `c` to R₂′. F′ has `c` on `accepts`. Its `yields` is unchanged, so the implicit final select releases `c`, and F′ is still well formed. `extend: {named: [c]}` gives the same result; `extend: {named: [d]}` refuses it as `New`, with `rule: {edit: {extend: …}, permitted: false, blocked: []}`: permitting it would help.
-- **read_hint.** `hint` is Maybe in R₂, the read needs Always, and the value is carried unchanged from R₀. Strengthen edits `R₀′(hint) = R₀(hint) ∧ q`, which here only makes it Always; every earlier stage still applies, and `R₂′(hint)` is Always. Strengthen needs no Extend: `strengthen: allow` alone appends it. With `strengthen: deny` it is refused as `WeakInput`, with `rule: {edit: {strengthen: …}, permitted: false, blocked: []}`.
+- **read_hint.** `hint` is Maybe in R₂, the read needs Always, and the value is carried unchanged from R₀. Strengthen edits `R₀′(hint) = R₀(hint) ∧ q`, which here only makes it Always; every earlier stage still applies, and `R₂′(hint)` is Always. Strengthen needs no Extend: `strengthen: allow` alone appends it. With `strengthen: deny` it is refused as `WeakInput`, with `rule: {edit: {strengthen: …}, permitted: false, blocked: []}`. The read is written unmarked, as its op needs it: `WeakInput` stands for the missing mark, and once Strengthen makes `hint` Always the text is right as it stands.
 - **read_a_unit.** `a` is an `f64` with no limits, and the read needs one in 0..1: an `f64` with no bound doesn't fit a bounded one, so it is `WrongType`. But `a` is carried unchanged from R₀, and `R₀(a) ∧ q` is `f64` in 0..1, so Strengthen narrows the input. Every earlier stage still applies, and `yields`' `a`, an `f64` with no limits, still fits. `read_a_i64` has no meet, so no rule helps it.
 - **read_b.** Also Maybe where Always is needed, but stage 1's op wrote it as Maybe. No edit to R₀ can change that, so no rule applies.
 - **read_tmp.** `tmp` isn't in R₂, but it is in R₁: stage 1 wrote it and stage 2 dropped it. So it is `Gone`, like `seed`, with origin Stage(1). Extend doesn't apply, since `tmp` isn't new to the flow.
@@ -48,7 +48,7 @@ Two of the refusal records, in their serde form:
 {{#include ../../../crates/dev/fdl-book-snippets/snippets/examples/b6-project-stage.yaml}}
 ```
 
-- ① It removes `tmp` as the drop did, so R₂ is unchanged, and every candidate above has the same outcome, except one. A Project keeps only what it names.
+- ① It removes `tmp` as the drop did, so R₂ is unchanged, and every candidate above has the same outcome, except one. A Project keeps only what it names. `hint` and `b` may be absent, so each is marked on both sides: in R₁, and in the row the Project makes ([Marks](../contracts/row-transaction-contract.md#marks)).
 
 Now `read_c` with `extend: allow`: the edit `R₀′ = R₀ ⊎ {c ↦ op.accepts(x)}` still lets every earlier stage apply, but stage 2 doesn't keep `c`, so `c ∉ names(R₂′)`. The edit doesn't reach R₂, and the append is refused. The case is still `new`; the attempt is under `rule`:
 

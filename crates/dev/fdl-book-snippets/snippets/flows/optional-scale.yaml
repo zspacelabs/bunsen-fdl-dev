@@ -18,7 +18,7 @@ yields:
 stages:
   # Reads scale if present, always yields one.
   - label: default_scale
-    select: {s: scale}
+    select: {s?: scale?}
     update: {scale: s}
     op:
       process: default
