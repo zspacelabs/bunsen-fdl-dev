@@ -428,6 +428,9 @@ describe("annotated examples", () => {
       sig: "pass",
       checks: "fail",
     });
+    // Length counts code points: 8 of 𝄞 are 16 UTF-16 units, and within max_len 8.
+    expect(verdicts(set("name", { string: "𝄞".repeat(8) }), R)).toEqual(HOLDS);
+    expect(verdicts(set("name", { string: "𝄞".repeat(9) }), R).checks).toBe("fail");
     expect(verdicts(set("gain", { i64: 1 }), R)).toEqual(FAILS);
     expect(verdicts(set("model", { ext: { type_name: "other" } }), R)).toEqual(FAILS);
     expect(verdicts(set("gain", "f64"), R)).toEqual({ variant: "pass", sig: "pass", checks: "unknown" });

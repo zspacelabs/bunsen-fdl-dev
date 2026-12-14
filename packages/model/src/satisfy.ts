@@ -79,12 +79,10 @@ function limitProblems(s: ScalarSig, value: unknown): string[] {
   }
   if (l.finite && !Number.isFinite(value)) out.push(`${value} isn't finite`);
   if (typeof value === "string") {
-    if (l.min_len !== undefined && value.length < l.min_len) {
-      out.push(`length ${value.length} is below min_len ${l.min_len}`);
-    }
-    if (l.max_len !== undefined && value.length > l.max_len) {
-      out.push(`length ${value.length} is above max_len ${l.max_len}`);
-    }
+    // A string's length is its number of Unicode code points, not UTF-16 units.
+    const n = [...value].length;
+    if (l.min_len !== undefined && n < l.min_len) out.push(`length ${n} is below min_len ${l.min_len}`);
+    if (l.max_len !== undefined && n > l.max_len) out.push(`length ${n} is above max_len ${l.max_len}`);
   }
   return out;
 }

@@ -134,9 +134,9 @@ CheckRef = {
     - `min`: The least value allowed. Absent: no bound.
     - `max`: The greatest value allowed. Absent: no bound.
     - `finite`: Whether NaN and the infinities are refused.
-  - `String`: A string of text.
-    - `min_len`: The fewest characters allowed. Absent: no bound.
-    - `max_len`: The most characters allowed. Absent: no bound.
+  - `String`: A string of text. Its length is its number of Unicode code points (scalar values), not bytes, UTF-16 units or grapheme clusters, so it is the same in every implementation and every Unicode version: `𝄞` has length 1, though UTF-16 writes it as two units.
+    - `min_len`: The least length allowed. Absent: no bound.
+    - `max_len`: The greatest length allowed. Absent: no bound.
   - `ValueNode`: Free-form data: a tree of `ValueNode`s ([Terms, Types and Judgements](terms.md)). Typed no further: any tree is a value of it.
   - `Ext`: A value of a type defined outside fdl, registered with the value library. fdl sees into it no less than into a string: it judges its type, never its contents.
     - `type_name`: The type's registered name.
