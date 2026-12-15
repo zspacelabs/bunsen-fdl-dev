@@ -1,0 +1,15 @@
+[package]
+name = "bunsen-fdl-base"
+description = "fdl's base types, below its rows, templates and contracts crates: row names and paths, free-form data (`ValueNode`), and value descriptions. No bunsen."
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+repository.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+indexmap = { workspace = true }

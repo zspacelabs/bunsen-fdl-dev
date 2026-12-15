@@ -6,6 +6,8 @@ import {
   type Column,
   columnJoin,
   columnMeet,
+  DTYPE_KINDS,
+  DTYPES,
   exact,
   fits,
   fold,
@@ -1041,13 +1043,48 @@ describe("readers follow the book's defaults", () => {
     );
   });
 
-  test("dkind is any element kind of the value library, written as a snake_case name", () => {
-    expect(
-      errorPaths(readRowContract, y("{columns: {x: {type: {sig: {tensor: {dkind: complex, dtype: c64, rank: 1}}}}}}")),
-    ).toEqual([]);
-    expect(
-      errorPaths(readRowContract, y("{columns: {x: {type: {sig: {tensor: {dkind: Complex, dtype: c64, rank: 1}}}}}}")),
-    ).toEqual(["columns.x.type.sig.tensor.dkind"]);
+  test("dtype is one of fdl's closed list, and dkind is its kind", () => {
+    const at = (meta: string) => errorPaths(readRowContract, y(`{columns: {x: {type: {sig: {tensor: ${meta}}}}}}`));
+    for (const dtype of DTYPES) {
+      expect(at(`{dkind: ${DTYPE_KINDS[dtype]}, dtype: ${dtype}, rank: 1}`)).toEqual([]);
+    }
+    expect(DTYPES).toEqual([
+      "f64",
+      "f32",
+      "flex32",
+      "f16",
+      "bf16",
+      "i64",
+      "i32",
+      "i16",
+      "i8",
+      "u64",
+      "u32",
+      "u16",
+      "u8",
+      "bool",
+    ]);
+    // An unknown dtype, a quantized one, or one in another spelling, is refused where it is written.
+    for (const dtype of ["c64", "f23", "q8", "qfloat", "F32", "float32"]) {
+      expect(at(`{dkind: float, dtype: ${dtype}, rank: 1}`)).toEqual(["columns.x.type.sig.tensor.dtype"]);
+    }
+    for (const dkind of ["complex", "uint", "Float"]) {
+      expect(at(`{dkind: ${dkind}, dtype: u8, rank: 1}`)).toEqual(["columns.x.type.sig.tensor.dkind"]);
+    }
+    expect(at("{dkind: int, dtype: f32, rank: 1}")).toEqual(["columns.x.type.sig.tensor.dkind"]);
+    expect(errorPaths(readRow, y("{t: {tensor_data: {dkind: float, dtype: q8, shape: [1], value: [1]}}}"))).toEqual([
+      "t.tensor_data.dtype",
+    ]);
+  });
+
+  test("every name is an ASCII identifier", () => {
+    const at = (name: string) => errorPaths(readRowContract, y(`{columns: {'${name}': {type: {sig: unit}}}}`));
+    for (const name of ["a", "_", "_a1", "Image", "run_id"]) expect(at(name)).toEqual([]);
+    for (const name of ["a b", "$ref", "$env", "1a", "a-b", "é", "x:y"]) {
+      expect(at(name)).toEqual([`columns.${name}`]);
+    }
+    expect(errorPaths(readRow, y("{'a-b': {u64: 1}}"))).toEqual(["a-b"]);
+    expect(errorPaths(readTransaction, y("{drop: [a.b-c]}"))).toEqual(["drop[0]"]);
   });
 });
 
@@ -1070,8 +1107,9 @@ describe("the value form reads only rows the data model allows", () => {
   });
 
   test("a tensor's value has its shape, with elements of its dkind", () => {
+    const dtype: Record<string, string> = { float: "f32", int: "i64", bool: "bool" };
     const t = (dkind: string, shape: string, value: string) =>
-      paths(`{x: {tensor_data: {dkind: ${dkind}, dtype: d, shape: ${shape}, value: ${value}}}}`);
+      paths(`{x: {tensor_data: {dkind: ${dkind}, dtype: ${dtype[dkind]}, shape: ${shape}, value: ${value}}}}`);
     expect(t("float", "[]", "0.1")).toEqual([]);
     expect(t("float", "[2, 2]", "[[1, 2], [3, .inf]]")).toEqual([]);
     expect(t("int", "[3]", "[1, 2, 3]")).toEqual([]);

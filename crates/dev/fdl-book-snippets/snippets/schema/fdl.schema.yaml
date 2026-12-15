@@ -12,23 +12,35 @@ $ref: "#/$defs/RowProcessFlowContractTemplateDoc"
 $defs:
   # ── names ────────────────────────────────────────────────────────────────
   Name:
-    description: A column or op name. Non-empty, with no `.` and no `?`, which paths reserve.
+    description: >-
+      A column, namespace or definition name: an ASCII identifier, a letter or
+      `_`, then letters, digits and `_`. So `.` and `?`, which paths reserve,
+      and `$`, which templates reserve, are never part of one.
     type: string
-    pattern: "^[^.?]+$"
+    pattern: "^[A-Za-z_][A-Za-z0-9_]*$"
   Path:
     description: Names joined by `.`.
     type: string
-    pattern: "^[^.?]+(\\.[^.?]+)*$"
+    pattern: "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$"
   MarkedPath:
     description: A path whose links may each be marked `name?`, where its column may be absent.
     type: string
-    pattern: "^[^.?]+\\??(\\.[^.?]+\\??)*$"
+    pattern: "^[A-Za-z_][A-Za-z0-9_]*\\??(\\.[A-Za-z_][A-Za-z0-9_]*\\??)*$"
   OutPath:
     description: >-
       An out path: an op path select builds, or a project's out path. Only its
       last link may be marked; a namespace above it is constructed Always.
     type: string
-    pattern: "^[^.?]+(\\.[^.?]+)*\\??$"
+    pattern: "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*\\??$"
+  DKind:
+    description: An element kind of a tensor, one of fdl's three.
+    enum: [float, int, bool]
+  DType:
+    description: >-
+      A tensor dtype, one of fdl's closed list of fourteen; any other is
+      refused. A dtype's kind (float, int or bool) is the dkind beside it,
+      which doc_to_ir checks.
+    enum: [f64, f32, flex32, f16, bf16, i64, i32, i16, i8, u64, u32, u16, u8, bool]
   BoundName:
     description: A process or check name, resolved by a library.
     type: string
@@ -49,11 +61,11 @@ $defs:
     description: Names defined for a subtree, grouped by kind; one namespace of names.
     type: object
     properties:
-      sig:    {type: object, additionalProperties: {$ref: "#/$defs/SigDefinition"}}
-      type:   {type: object, additionalProperties: {$ref: "#/$defs/TypeDefinition"}}
-      column: {type: object, additionalProperties: {$ref: "#/$defs/ColumnDefinition"}}
-      row:    {type: object, additionalProperties: {$ref: "#/$defs/RowDefinition"}}
-      config: {type: object, additionalProperties: {$ref: "#/$defs/ConfigDefinition"}}
+      sig:    {type: object, propertyNames: {$ref: "#/$defs/Name"}, additionalProperties: {$ref: "#/$defs/SigDefinition"}}
+      type:   {type: object, propertyNames: {$ref: "#/$defs/Name"}, additionalProperties: {$ref: "#/$defs/TypeDefinition"}}
+      column: {type: object, propertyNames: {$ref: "#/$defs/Name"}, additionalProperties: {$ref: "#/$defs/ColumnDefinition"}}
+      row:    {type: object, propertyNames: {$ref: "#/$defs/Name"}, additionalProperties: {$ref: "#/$defs/RowDefinition"}}
+      config: {type: object, propertyNames: {$ref: "#/$defs/Name"}, additionalProperties: {$ref: "#/$defs/ConfigDefinition"}}
     additionalProperties: false
   Definition:
     description: "A definition: {description?, value?, bound?, public?}. One not marked public needs a value."
@@ -135,8 +147,8 @@ $defs:
     description: A tensor's dkind, dtype, and exactly one of rank (that many axes of any size) and shape.
     type: object
     properties:
-      dkind: {type: string, pattern: "^[a-z][a-z0-9_]*$"}
-      dtype: {type: string, pattern: "^[a-z][a-z0-9_]*$"}
+      dkind: {$ref: "#/$defs/DKind"}
+      dtype: {$ref: "#/$defs/DType"}
       rank: {type: integer, minimum: 0}
       shape: {type: array, items: {$ref: "#/$defs/AxisSize"}}
     required: [dkind, dtype]
@@ -388,8 +400,8 @@ $defs:
   Shaped:
     type: object
     properties:
-      dkind: {type: string}
-      dtype: {type: string}
+      dkind: {$ref: "#/$defs/DKind"}
+      dtype: {$ref: "#/$defs/DType"}
       shape: {type: array, items: {type: integer, minimum: 0}}
     required: [dkind, dtype, shape]
     additionalProperties: false

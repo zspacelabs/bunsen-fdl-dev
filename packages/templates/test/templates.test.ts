@@ -255,6 +255,18 @@ describe("template_to_doc, definitions and their scopes", () => {
     expect(out.stages[0].op.config).toEqual({ $ref: "data", n: 1 });
   });
 
+  test("a definition name is a Name, an ASCII identifier; a refused name is reported once, where it is defined", () => {
+    const t = parseYaml(
+      "$definitions: {sig: {'my-sig': {value: f64}, ok_1: {value: f64}}}\naccepts: {columns: {x: {type: {sig: {$ref: 'my-sig'}}}}}",
+    );
+    const { out, paths } = expand(t);
+    expect(paths).toEqual(["$definitions.sig.my-sig"]);
+    expect(out.accepts.columns.x.type.sig).toEqual("f64");
+    expect(expand(parseYaml("stages: [{$definitions: {row: {1r: {value: {columns: {}}}}}}]")).paths).toEqual([
+      "stages[0].$definitions.row.1r",
+    ]);
+  });
+
   test("with no root block, a nested definition still can't be public, and values are still checked", () => {
     const t = parseYaml("stages: [{$definitions: {sig: {s: {public: true, value: f64}}}}]");
     expect(expand(t).paths).toEqual(["stages[0].$definitions.sig.s.public"]);
@@ -368,6 +380,12 @@ stages:
     const e = env({ a: { kind: "type", value: { list: { of: { $ref: "a" } } } } });
     const t = parseYaml("accepts: {columns: {x: {type: {$ref: a}}}}");
     expect(expand(t, {}, e).paths).toEqual(["$env[0].a"]);
+  });
+
+  test("an entry's name is a Name, an ASCII identifier", () => {
+    expect(
+      expand(uses("ok"), {}, env({ ok: { kind: "sig", value: f32 }, "a b": { kind: "sig", value: f16 } })).paths,
+    ).toEqual(["$env[0].a b"]);
   });
 
   test("an entry of no definition kind is refused, at its level", () => {

@@ -70,8 +70,8 @@ describe("reading and writing", () => {
   });
 
   test("shape_round_trips: doc_to_ir(ir_to_doc(x)) = x for a mixed shape", () => {
-    const s = sig("{tensor_data: {dkind: uint, dtype: u8, shape: [_, 64, 3]}}");
-    expect(sigDoc(s)).toEqual({ tensor_data: { dkind: "uint", dtype: "u8", shape: ["_", 64, 3] } });
+    const s = sig("{tensor_data: {dkind: int, dtype: u8, shape: [_, 64, 3]}}");
+    expect(sigDoc(s)).toEqual({ tensor_data: { dkind: "int", dtype: "u8", shape: ["_", 64, 3] } });
     expect(sig(sigDoc(s))).toStrictEqual(s);
     expect(sig(sigDoc(t(0, "_")))).toStrictEqual(t(0, "_"));
   });

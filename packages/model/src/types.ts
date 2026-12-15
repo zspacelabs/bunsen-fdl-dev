@@ -26,8 +26,7 @@ export interface ReadError {
 
 // ── sigs ─────────────────────────────────────────────────────────────────────
 
-/** A tensor's element kind. */
-/** An element kind of the value library (`float`, `int`, …): a snake_case name. */
+/** A tensor's element kind: one of fdl's, `float`, `int` or `bool`. */
 export type DKind = string;
 
 /** The row's own scalar kinds. */

@@ -13,6 +13,7 @@
 import {
   fits,
   isMap,
+  isName,
   type ReadError,
   type RowContract,
   readColumn,
@@ -25,6 +26,9 @@ import {
 export const DEFINITION_KINDS = ["sig", "type", "column", "row", "config"] as const;
 
 export type DefinitionKind = (typeof DEFINITION_KINDS)[number];
+
+/** Why a definition's name is refused. A refused name is still defined, so its uses resolve and say nothing more. */
+const NOT_A_NAME = "a definition name is a Name, an ASCII identifier: a letter or _, then letters, digits and _";
 
 /** Values for a template's public definitions, by name. */
 export type TemplateValues = Readonly<Record<string, unknown>>;
@@ -118,6 +122,7 @@ function envScope(env: DefinitionEnv | null, errs: ReadError[]): Scope {
     const level: Scope = { parent: scope, defs: new Map() };
     for (const [name, entry] of Object.entries((levels[d] as DefinitionEnv).defs)) {
       const path = `$env[${d}].${name}`;
+      if (!isName(name)) err(errs, path, NOT_A_NAME);
       if (!isMap(entry) || !isKind(entry.kind as string) || !("value" in entry)) {
         err(errs, path, "an environment entry is {kind, value}, with a definition kind");
         continue;
@@ -269,6 +274,7 @@ function scopeOf(node: unknown, parent: Scope, path: string, errs: ReadError[], 
     }
     for (const [name, d] of Object.entries(isMap(defs) ? defs : {})) {
       const p = join(join(blockPath, kind), name);
+      if (!isName(name)) err(errs, p, NOT_A_NAME);
       if (scope.defs.has(name)) err(errs, p, `'${name}' is defined twice in this block`);
       if (!isMap(d) || Object.keys(d).some((k) => !["description", "value", "bound", "public"].includes(k))) {
         err(errs, p, "a definition is {description?, value?, bound?, public?}");

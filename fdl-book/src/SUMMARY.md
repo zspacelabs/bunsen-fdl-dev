@@ -50,3 +50,4 @@
   - [Four Forms per Concept](rust/forms.md)
   - [From a Document to a Bound Flow](rust/loading.md)
   - [Errors](rust/errors.md)
+  - [The Base Crate](rust/base.md)
