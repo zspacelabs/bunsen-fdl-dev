@@ -1,6 +1,6 @@
 image: {tensor: {dkind: float, dtype: f32, shape: [3, 64, 64]}}
 gain:  {f64: 1.5}
-bias:  {tensor_data: {dkind: float, dtype: f32, shape: [], value: 0.1}}
+bias:  {tensor_data: {dkind: float, dtype: f32, shape: [1], value: [0.1]}}
 meta:
   row:
     run_id: string

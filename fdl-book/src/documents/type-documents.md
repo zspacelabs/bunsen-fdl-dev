@@ -114,7 +114,7 @@ CheckRefDoc = {
   - `Tensor`: `{tensor: {dkind, dtype, rank}}` or `{tensor: {dkind, dtype, shape}}`.
     - `dkind`: An element kind: `float`, `int` or `bool`.
     - `dtype`: One of fdl's dtypes ([Terms](../contracts/terms.md#semantic-base-types)), of kind `dkind`.
-    - `rank`: The number of axes, each of any size: `rank: 3` is `shape: [_, _, _]`.
+    - `rank`: The number of axes, each of any size: `rank: 3` is `shape: [_, _, _]`. At least 1: `rank: 0` and `shape: []` are refused, for now, since burn has no rank-0 tensor ([RowContract](../contracts/row-contract.md#types)).
     - `shape`: One `AxisSizeDoc` per axis.
   - `TensorData`: `{tensor_data: {dkind, dtype, rank}}` or `{tensor_data: {dkind, dtype, shape}}`, as `Tensor`.
   - `Bool`: `bool`.
@@ -157,7 +157,7 @@ columns:
   scale:
     occurs: maybe
     type:
-      sig: {tensor_data: {dkind: float, dtype: f32, rank: 0}}
+      sig: {tensor_data: {dkind: float, dtype: f32, rank: 1}}
   meta:
     type:
       row:
@@ -183,7 +183,7 @@ ValueDescriptionDoc
 
 - `RowDescriptionDoc`: A written RowDescription: a map of name to description.
 - `ValueDescriptionDoc`: A written ValueDescription, tagged by key like a `SigDoc`; the scalar kinds and `unit` are bare tags.
-  - `Tensor`, `TensorData`: `{tensor: {dkind, dtype, shape}}`, `{tensor_data: {…}}`.
+  - `Tensor`, `TensorData`: `{tensor: {dkind, dtype, shape}}`, `{tensor_data: {…}}`. A `TensorData`'s shape has at least one axis, for now ([RowContract](../contracts/row-contract.md#types)).
   - `Row`: `{row: {name: description, …}}`.
   - `List`: `{list: [description, …]}`.
 

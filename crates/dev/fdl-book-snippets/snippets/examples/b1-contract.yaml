@@ -10,7 +10,7 @@ columns:                                     # ①
   bias:
     occurs: maybe                            # ④
     type:
-      sig: {tensor_data: {dkind: float, dtype: f32, rank: 0}}
+      sig: {tensor_data: {dkind: float, dtype: f32, rank: 1}}
   meta:
     type:
       row:                                     # ⑤

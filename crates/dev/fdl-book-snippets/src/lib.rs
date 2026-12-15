@@ -363,6 +363,72 @@ mod tests {
         }
     }
 
+    /// No rank 0, for now (burn has no rank-0 tensor): a `tensor` or
+    /// `tensor_data` sig or description has at least one axis.
+    #[test]
+    fn a_tensor_has_an_axis() {
+        for (definition, doc, valid) in [
+            (
+                "ValueDescription",
+                "{tensor_data: {dkind: float, dtype: f32, shape: [1]}}",
+                true,
+            ),
+            (
+                "ValueDescription",
+                "{tensor_data: {dkind: float, dtype: f32, shape: []}}",
+                false,
+            ),
+            (
+                "ValueDescription",
+                "{tensor_data: {dkind: float, dtype: f32, shape: [1], x: 1}}",
+                false,
+            ),
+            (
+                "ValueDescription",
+                "{tensor: {dkind: float, dtype: f32, shape: [3, 64]}}",
+                true,
+            ),
+            (
+                "ValueDescription",
+                "{tensor: {dkind: float, dtype: f32, shape: []}}",
+                false,
+            ),
+            ("Sig", "{tensor: {dkind: float, dtype: f32, rank: 1}}", true),
+            (
+                "Sig",
+                "{tensor: {dkind: float, dtype: f32, rank: 0}}",
+                false,
+            ),
+            (
+                "Sig",
+                "{tensor: {dkind: float, dtype: f32, shape: []}}",
+                false,
+            ),
+            (
+                "Sig",
+                "{tensor_data: {dkind: int, dtype: u8, rank: 0}}",
+                false,
+            ),
+            (
+                "Sig",
+                "{tensor_data: {dkind: int, dtype: u8, shape: []}}",
+                false,
+            ),
+            (
+                "Sig",
+                "{tensor_data: {dkind: int, dtype: u8, shape: [_]}}",
+                true,
+            ),
+        ] {
+            let value: Value = serde_saphyr::from_str(doc).unwrap();
+            assert_eq!(
+                validator(definition).is_valid(&value),
+                valid,
+                "{definition}: {doc}"
+            );
+        }
+    }
+
     /// Documents `parse_template` refuses: each must fail the schema.
     #[test]
     fn refused_documents_fail_the_schema() {

@@ -50,7 +50,7 @@ columns:
     type:
       sig: f64
       checks: [{check: in_range, config: {lo: 0, hi: 0.5}}]
-  scale: {occurs: maybe, type: {sig: {tensor_data: {dkind: float, dtype: f32, rank: 0}}}}
+  scale: {occurs: maybe, type: {sig: {tensor_data: {dkind: float, dtype: f32, rank: 1}}}}
   meta:
     type:
       row:
@@ -69,7 +69,7 @@ describe("reading", () => {
     const dt = col(R, "dt").type;
     expect(dt.kind === "leaf" && dt.checks[0]?.check).toBe("in_range");
     expect(rowContractDoc(R).columns).toMatchObject({
-      scale: { occurs: "maybe", type: { sig: { tensor_data: { dkind: "float", dtype: "f32", rank: 0 } } } },
+      scale: { occurs: "maybe", type: { sig: { tensor_data: { dkind: "float", dtype: "f32", rank: 1 } } } },
     });
   });
 
@@ -197,7 +197,7 @@ describe("fits", () => {
     const fewer = rc(`
 columns:
   E: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
-  scale: {occurs: maybe, type: {sig: {tensor_data: {dkind: float, dtype: f32, rank: 0}}}}
+  scale: {occurs: maybe, type: {sig: {tensor_data: {dkind: float, dtype: f32, rank: 1}}}}
   dt: {occurs: maybe, type: {sig: f64}}
   extra: {occurs: maybe, type: {sig: unit}}
   meta: {type: {row: {undeclared: allow, columns: {}}}}
@@ -313,7 +313,7 @@ select: {e: E}
 write: {energy?: u?}
 op:
   accepts: {columns: {e: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}}}
-  yields: {columns: {u: {occurs: maybe, type: {sig: {tensor_data: {dkind: float, dtype: f64, rank: 0}}}}}}
+  yields: {columns: {u: {occurs: maybe, type: {sig: {tensor_data: {dkind: float, dtype: f64, rank: 1}}}}}}
 `);
     const res = apply(T, rc(FLOW_ROW));
     expect(res.records).toEqual([]);
@@ -1036,6 +1036,19 @@ describe("marks on the put side", () => {
   });
 });
 
+describe("no rank 0, for now: burn has no rank-0 tensor", () => {
+  const at = (meta: string) => errorPaths(readRowContract, y(`{columns: {x: {type: {sig: ${meta}}}}}`));
+
+  test("a tensor or tensor_data sig of rank 0 is refused, written as rank or as shape", () => {
+    for (const v of ["tensor", "tensor_data"]) {
+      expect(at(`{${v}: {dkind: float, dtype: f32, rank: 0}}`)).toEqual([`columns.x.type.sig.${v}.rank`]);
+      expect(at(`{${v}: {dkind: float, dtype: f32, shape: []}}`)).toEqual([`columns.x.type.sig.${v}.shape`]);
+      expect(at(`{${v}: {dkind: float, dtype: f32, rank: 1}}`)).toEqual([]);
+      expect(at(`{${v}: {dkind: float, dtype: f32, shape: [_]}}`)).toEqual([]);
+    }
+  });
+});
+
 describe("readers follow the book's defaults", () => {
   test("finite: false is the default, so `{f64: {finite: false}}` and `f64` are one sig", () => {
     expect(rowContractDoc(rc("{columns: {x: {type: {sig: {f64: {finite: false}}}}}}"))).toEqual(
@@ -1110,14 +1123,27 @@ describe("the value form reads only rows the data model allows", () => {
     const dtype: Record<string, string> = { float: "f32", int: "i64", bool: "bool" };
     const t = (dkind: string, shape: string, value: string) =>
       paths(`{x: {tensor_data: {dkind: ${dkind}, dtype: ${dtype[dkind]}, shape: ${shape}, value: ${value}}}}`);
-    expect(t("float", "[]", "0.1")).toEqual([]);
+    expect(t("float", "[1]", "[0.1]")).toEqual([]);
     expect(t("float", "[2, 2]", "[[1, 2], [3, .inf]]")).toEqual([]);
     expect(t("int", "[3]", "[1, 2, 3]")).toEqual([]);
     expect(t("bool", "[2]", "[true, false]")).toEqual([]);
     expect(t("float", "[2, 2]", "[[1, 2], [3]]")).toEqual(["x.tensor_data.value"]);
     expect(t("float", "[2]", "[[1], [2]]")).toEqual(["x.tensor_data.value"]);
-    expect(t("float", "[]", "[1]")).toEqual(["x.tensor_data.value"]);
+    expect(t("float", "[1]", "1")).toEqual(["x.tensor_data.value"]);
     expect(t("int", "[2]", "[1, 2.5]")).toEqual(["x.tensor_data.value"]);
     expect(t("bool", "[1]", "[1]")).toEqual(["x.tensor_data.value"]);
+  });
+
+  test("a row holds no rank-0 tensor or tensor_data, for now: burn has no rank-0 tensor", () => {
+    expect(paths("{x: {tensor: {dkind: float, dtype: f32, shape: []}}}")).toEqual(["x.tensor.shape"]);
+    expect(paths("{x: {tensor: {dkind: float, dtype: f32}}}")).toEqual(["x.tensor.shape"]);
+    expect(paths("{x: {tensor_data: {dkind: float, dtype: f32, shape: [], value: 0.1}}}")).toEqual([
+      "x.tensor_data.shape",
+    ]);
+    expect(paths("{x: {tensor_data: {dkind: float, dtype: f32}}}")).toEqual(["x.tensor_data.shape"]);
+    expect(paths("{x: {tensor_data: {dkind: float, dtype: f32, shape: [1], value: [0.1]}}}")).toEqual([]);
+    expect(paths("{x: {row: {y: {tensor_data: {dkind: float, dtype: f32, shape: []}}}}}")).toEqual([
+      "x.row.y.tensor_data.shape",
+    ]);
   });
 });

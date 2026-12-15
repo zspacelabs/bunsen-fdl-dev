@@ -1,0 +1,22 @@
+[package]
+name = "bunsen-fdl-rows"
+description = "fdl's rows: an owned tree of names to namespaces and immutable shared values, with the row-level edits of fdl's transactions and the unpackers op bodies read through. Contract-agnostic."
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+repository.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+bunsen = { workspace = true }
+bunsen-dyn-values = { path = "../bunsen-dyn-values" }
+bunsen-fdl-base = { path = "../bunsen-fdl-base" }
+
+[dev-dependencies]
+# A test device (`cpu_device()`, flex) and `ErrorMatcher`.
+bunsen = { workspace = true, features = ["testing"] }
+bunsen-dyn-values = { path = "../bunsen-dyn-values", features = ["testing"] }
