@@ -5,7 +5,7 @@
 // outcome shows up as a diff in review.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { PROBLEM_CATEGORIES, PROBLEM_CODES } from "@fdl/model";
+import { PROBLEM_CATEGORIES, PROBLEM_CODES, REFUSAL_CASES } from "@fdl/model";
 import { parseYaml, YAML_PROBLEM_CODES } from "@fdl/yaml";
 import { describe, expect, test } from "vitest";
 import {
@@ -91,6 +91,27 @@ describe("the corpus", () => {
       for (const problem of o.problems ?? []) if (problem.code !== undefined) used.add(problem.code);
     }
     for (const code of used) expect(book.has(code), `${code} is not on the book's list`).toBe(true);
+  });
+
+  test("the book's refusal cases are the implementation's, each with its category, and the corpus's cases are on it", () => {
+    const page = readFileSync(join(REPO, "fdl-book/src/semantics/building-a-flow.md"), "utf8");
+    const section = page.slice(page.indexOf("\n## Refusal Records"));
+    // Its table of messages and fixes: `| `Case`(, when) | category | message | fix |`, a case on one row or more.
+    const rows = [...section.matchAll(/^\| `([A-Z][A-Za-z]+)`[^|]* \| ([a-z]+) \|/gm)].map(
+      (m) => [(m[1] as string).replace(/[A-Z]/g, (c, i) => (i ? "_" : "") + c.toLowerCase()), m[2] as string] as const,
+    );
+    const book = new Map<string, string>();
+    for (const [kase, category] of rows) {
+      expect(book.get(kase) ?? category, `${kase}: one category on every row`).toBe(category);
+      book.set(kase, category);
+    }
+    expect(Object.fromEntries([...book].sort())).toEqual(Object.fromEntries(Object.entries(REFUSAL_CASES).sort()));
+    const dir = join(CORPUS, "expected");
+    for (const p of readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((p) => p.endsWith(".yaml"))) {
+      const o = parseYaml(readFileSync(join(dir, p), "utf8")) as Doc;
+      for (const problem of o.problems ?? [])
+        if (problem.case !== undefined) expect(book.has(problem.case), `${p}: ${problem.case}`).toBe(true);
+    }
   });
 
   test("a malformed case is refused", () => {

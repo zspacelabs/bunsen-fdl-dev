@@ -189,7 +189,7 @@ Blocked = {
   - `origin`: Where the value at `column` was born, if it exists.
   - `rule`: The coercion rule tried for this column, if one applies, and how it went.
   - `fix`: A suggested change, where one exists.
-- `RefusalCase`: Why a column was refused.
+- `RefusalCase`: Why a column was refused. Each case has one category, the table below's, from the four of [Document Problems](../documents/problems.md#categories): a column that isn't there to read or edit is `absent`, an op row left open is `malformed`, and every other case, a rule of assembly broken, is a `constraint`. The record doesn't hold the category: it follows from the case.
   - `New`: A read of a column no earlier stage state has held, the flow's input included.
   - `Gone`: A read of a column that an earlier stage dropped, whether it came from the flow's input or was written by a stage. Its origin is the dropped value's birth.
   - `WeakInput`: A required read of a column optional on the flow's input.
@@ -218,21 +218,21 @@ Blocked = {
   - `stage`: The earlier stage.
   - `why`: How it stops the edit.
 
-| Case | Message | Fix |
-|----|----|----|
-| `New`, edit reaches, not permitted | c isn't in the flow's row at stage n; Extend would add it, but isn't permitted for c | permit c in the extend policy, or declare c on F.accepts |
-| `New`, edit blocked | c isn't in the flow's row at stage n; Extend's edit wouldn't reach it: stage k stops it (and, if not permitted, permitting it wouldn't help) | per `blocked`: keep c through stage k |
-| `Gone` | c was dropped at stage k | read c before stage k, or stop dropping it there |
-| `WeakInput`, not permitted | stage n+1 requires c; the flow's input has it as optional | permit c in the strengthen policy, or make c required on F.accepts |
-| `WeakStage` | c is optional as written by stage k's process | make stage k's op output required, or accept optional here |
-| `WrongType`, carried from the input, not permitted | stage n+1 needs c narrower than the flow's input declares it | permit c in the strengthen policy, or narrow c on F.accepts |
-| `WrongType`, otherwise | c's sig is s₁ (from origin); stage n+1 needs s₂, and they have no meet, or c isn't carried from the input | none: change the reader or the writer |
-| `WriteDeclared` | stage n+1 writes c, which is declared | use update |
-| `UpdateUndeclared` | stage n+1 updates c, which isn't declared | use write |
-| `DropUndeclared` | stage n+1 drops c, which isn't declared | remove the drop |
-| `ParentWeak` | stage n+1 writes, updates or projects c into a namespace that may be absent | make the namespace Always, or write, update or project it whole |
-| `ParentOpen` | stage n+1 edits c inside an open namespace | close the namespace |
-| `OpMismatch` | select or a target of Tₙ₊₁ disagrees with its op | per the mismatch |
-| `TargetConflict` | Tₙ₊₁'s edits name c and a path overlapping it (c itself, or inside it), in two of write, update and drop, or two of its op paths overlap; `column` is the containing path | keep one, or edit inside c without editing c |
-| `OpenRow` | an op row of Tₙ₊₁ is open | set `undeclared: deny` |
-| `Unmarked` | stage n+1 names c, and its link l may be absent there, but isn't marked | write c with every Maybe link marked: `l?` |
+| Case | Category | Message | Fix |
+|----|----|----|----|
+| `New`, edit reaches, not permitted | absent | c isn't in the flow's row at stage n; Extend would add it, but isn't permitted for c | permit c in the extend policy, or declare c on F.accepts |
+| `New`, edit blocked | absent | c isn't in the flow's row at stage n; Extend's edit wouldn't reach it: stage k stops it (and, if not permitted, permitting it wouldn't help) | per `blocked`: keep c through stage k |
+| `Gone` | absent | c was dropped at stage k | read c before stage k, or stop dropping it there |
+| `WeakInput`, not permitted | constraint | stage n+1 requires c; the flow's input has it as optional | permit c in the strengthen policy, or make c required on F.accepts |
+| `WeakStage` | constraint | c is optional as written by stage k's process | make stage k's op output required, or accept optional here |
+| `WrongType`, carried from the input, not permitted | constraint | stage n+1 needs c narrower than the flow's input declares it | permit c in the strengthen policy, or narrow c on F.accepts |
+| `WrongType`, otherwise | constraint | c's sig is s₁ (from origin); stage n+1 needs s₂, and they have no meet, or c isn't carried from the input | none: change the reader or the writer |
+| `WriteDeclared` | constraint | stage n+1 writes c, which is declared | use update |
+| `UpdateUndeclared` | absent | stage n+1 updates c, which isn't declared | use write |
+| `DropUndeclared` | absent | stage n+1 drops c, which isn't declared | remove the drop |
+| `ParentWeak` | constraint | stage n+1 writes, updates or projects c into a namespace that may be absent | make the namespace Always, or write, update or project it whole |
+| `ParentOpen` | constraint | stage n+1 edits c inside an open namespace | close the namespace |
+| `OpMismatch` | constraint | select or a target of Tₙ₊₁ disagrees with its op | per the mismatch |
+| `TargetConflict` | constraint | Tₙ₊₁'s edits name c and a path overlapping it (c itself, or inside it), in two of write, update and drop, or two of its op paths overlap; `column` is the containing path | keep one, or edit inside c without editing c |
+| `OpenRow` | malformed | an op row of Tₙ₊₁ is open | set `undeclared: deny` |
+| `Unmarked` | constraint | stage n+1 names c, and its link l may be absent there, but isn't marked | write c with every Maybe link marked: `l?` |
