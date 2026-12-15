@@ -4,3 +4,4 @@
 outcome: refused
 problems:
   - path: stages[0].$definitions.config.$ref
+    code: bad_name

@@ -4,3 +4,4 @@
 outcome: refused
 problems:
   - path: $definitions.row.r
+    code: depends_on_itself

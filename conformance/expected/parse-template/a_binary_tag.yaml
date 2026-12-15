@@ -4,3 +4,4 @@
 outcome: refused
 problems:
   - path: stages[0].op.config.n
+    code: unknown_tag

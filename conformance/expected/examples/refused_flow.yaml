@@ -4,8 +4,16 @@
 outcome: refused
 problems:
   - path: accepts.columns.a.b
+    code: bad_name
   - path: accepts.columns.count.type.sig.u64.min
+    code: wrong_kind
   - path: label
+    code: not_one_line
   - path: stages[0].op.config
+    code: misplaced_key
   - path: stages[1].drop
+    code: misplaced_key
   - path: stages[2].take.x
+    code: duplicate_path
+    related:
+      - stages[2].select.x

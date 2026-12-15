@@ -60,6 +60,6 @@ values:
 
 **Why not now.** Neither resolution is needed by the spec's examples, and a value without references is a plain document that every reader reads alike. Refusing them now changes the meaning of no text later: either resolution can be added and gives meaning only to values the spec refuses today.
 
-**What the spec does instead.** A caller's value is reference-free: a plain document of its definition's kind, read before it is substituted. A `{$ref}` in it is refused at the value, `values.scoring.$ref`; a config keeps the escape `$$ref` for a literal `$ref` key ([`template_to_doc`](../documents/templates.md#template_to_doc-and-doc_to_template)). A caller that wants to share a value between several settings writes it out in each.
+**What the spec does instead.** A caller's value is reference-free: a plain document of its definition's kind, read before it is substituted. A `{$ref}` in it is refused at the value, `$values.scoring.$ref`; a config keeps the escape `$$ref` for a literal `$ref` key ([`template_to_doc`](../documents/templates.md#template_to_doc-and-doc_to_template)). A caller that wants to share a value between several settings writes it out in each.
 
 **Links.** [Templates](../documents/templates.md#template_to_doc-and-doc_to_template), where caller values are read.

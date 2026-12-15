@@ -6,7 +6,7 @@ export interface ProblemsProps {
   readonly problems: readonly Problem[];
 }
 
-/** A list of problems, each with its path; nothing when there are none. */
+/** A list of problems, each with its path and its code, if it has one; nothing when there are none. */
 export function Problems({ source, problems }: ProblemsProps) {
   if (!problems.length) return null;
   return (
@@ -18,7 +18,8 @@ export function Problems({ source, problems }: ProblemsProps) {
         {problems.map((p, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: the same path and message may repeat.
           <li key={i}>
-            <code className="path">{p.path}</code> {p.message}
+            <code className="path">{p.path}</code> {p.code !== undefined && <code className="muted">{p.code}</code>}{" "}
+            {p.message}
           </li>
         ))}
       </ul>

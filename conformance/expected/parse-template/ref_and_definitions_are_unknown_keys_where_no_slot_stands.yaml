@@ -4,4 +4,6 @@
 outcome: refused
 problems:
   - path: stages[0].op.$definitions
+    code: unknown_key
   - path: stages[0].op.process
+    code: wrong_kind

@@ -4,3 +4,4 @@
 outcome: refused
 problems:
   - path: $definitions.config.k.bound
+    code: misplaced_key

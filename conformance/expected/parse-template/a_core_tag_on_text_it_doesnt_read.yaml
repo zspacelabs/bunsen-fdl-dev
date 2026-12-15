@@ -4,4 +4,6 @@
 outcome: refused
 problems:
   - path: stages[0].op.config.b
+    code: tag_mismatch
   - path: stages[0].op.config.i
+    code: tag_mismatch

@@ -50,6 +50,11 @@ export function TemplatesView({ example, onSelect, onOpenFlow }: TemplatesViewPr
           <h3>Interface</h3>
           {view.yamlError !== null ? (
             <p className="muted">The template must be YAML before its interface can be read.</p>
+          ) : view.invalid.length > 0 ? (
+            <>
+              <p className="muted">The template isn't valid, so it has no interface: fix these first.</p>
+              <Problems source="Template validity" problems={view.invalid} />
+            </>
           ) : view.entries.length === 0 ? (
             <p className="muted">No public root definitions: nothing to set.</p>
           ) : (
@@ -81,7 +86,11 @@ export function TemplatesView({ example, onSelect, onOpenFlow }: TemplatesViewPr
           </div>
           <div>
             <h3>Signature</h3>
-            <pre className="yaml">{view.signature}</pre>
+            {view.signature === null ? (
+              <p className="muted">The template isn't valid, so it has no signature.</p>
+            ) : (
+              <pre className="yaml">{view.signature}</pre>
+            )}
           </div>
         </div>
       )}

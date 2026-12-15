@@ -4,3 +4,4 @@
 outcome: refused
 problems:
   - path: columns.x.type.sig.tensor.dkind
+    code: unknown_variant

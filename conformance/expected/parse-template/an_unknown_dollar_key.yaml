@@ -4,4 +4,6 @@
 outcome: refused
 problems:
   - path: $expr
+    code: unknown_key
   - path: accepts.$param
+    code: unknown_key

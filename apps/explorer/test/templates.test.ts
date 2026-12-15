@@ -17,7 +17,7 @@ describe("Templates presets", () => {
   test("every preset resolves cleanly to a well-formed flow", () => {
     for (const p of TEMPLATE_PRESETS) {
       const v = templateView(exampleText(p.id), none);
-      expect([v.yamlError, v.schema, v.errors], p.id).toEqual([null, [], []]);
+      expect([v.yamlError, v.schema, v.invalid, v.errors], p.id).toEqual([null, [], [], []]);
       const doc = parseText(v.resolved ?? "");
       expect(doc.ok).toBe(true);
       if (doc.ok) expect(flowView(checkFlowValue(doc.value)).wellFormed, p.id).toBe(true);
@@ -63,8 +63,30 @@ accepts: {columns: {g: {type: {sig: {$ref: gain}}}, f: {type: {sig: {$ref: featu
       ["gain", false, "f64:\n  min: 0\n  max: 10\n"],
       ["feature", true, ""],
     ]);
-    expect(v.errors.map((e) => e.path)).toContain("$definitions.sig.gain");
-    expect(v.errors.map((e) => e.path)).toContain("$definitions.sig.feature");
+    expect(v.errors.map((e) => [e.path, e.code])).toEqual([
+      ["$definitions.sig.feature", "unbound"],
+      ["$values.gain", "outside_bound"],
+    ]);
+    // Unbound is no validity problem: the template has its interface and its signature.
+    expect(v.invalid).toEqual([]);
+    expect(v.signature).not.toBeNull();
+  });
+
+  test("an invalid template shows its validity problems in place of its interface and signature", () => {
+    const text = `
+$definitions:
+  sig: {x: {public: true, value: f64}}
+  config: {x: {public: true, value: {}}}
+accepts: {columns: {a: {type: {sig: {$ref: nowhere}}}}}
+`;
+    const v = templateView(text, none);
+    expect(v.entries).toEqual([]);
+    expect(v.signature).toBeNull();
+    expect(v.invalid.map((e) => [e.path, e.code])).toEqual([
+      ["$definitions", "duplicate_definition"],
+      ["accepts.columns.a.type.sig.$ref", "unresolved_reference"],
+    ]);
+    expect(v.resolved).not.toBeNull();
   });
 
   test("YAML that doesn't parse", () => {

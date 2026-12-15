@@ -4,4 +4,6 @@
 outcome: refused
 problems:
   - path: drop[0]
+    code: bad_path
   - path: select.x
+    code: bad_path

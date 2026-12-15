@@ -3,4 +3,5 @@
 # implementation, then bless and review the diff; don't edit this file by hand.
 outcome: refused
 problems:
-  - path: values.image
+  - path: $values.image
+    code: not_public

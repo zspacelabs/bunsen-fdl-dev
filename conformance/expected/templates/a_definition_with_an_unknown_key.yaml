@@ -4,3 +4,4 @@
 outcome: refused
 problems:
   - path: $definitions.sig.x.tensor
+    code: unknown_key

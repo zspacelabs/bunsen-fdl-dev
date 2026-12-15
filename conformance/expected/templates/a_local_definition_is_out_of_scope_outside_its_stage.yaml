@@ -4,3 +4,4 @@
 outcome: refused
 problems:
   - path: yields.columns.mask.type.sig.$ref
+    code: unresolved_reference

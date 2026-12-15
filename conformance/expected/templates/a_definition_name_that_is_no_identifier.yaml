@@ -4,3 +4,4 @@
 outcome: refused
 problems:
   - path: $definitions.sig.my-sig
+    code: bad_name

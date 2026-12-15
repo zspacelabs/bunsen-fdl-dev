@@ -1,0 +1,7 @@
+# conformance/cases/templates.yaml, case a_definitions_block_that_isnt_a_map: template_validity.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: refused
+problems:
+  - path: $definitions
+    code: wrong_kind

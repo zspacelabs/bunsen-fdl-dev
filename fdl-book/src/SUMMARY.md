@@ -45,6 +45,7 @@
   - [Templates](documents/templates.md)
   - [Schema](documents/schema.md)
   - [Reading and Writing](documents/reading-and-writing.md)
+  - [Document Problems](documents/problems.md)
   - [Validation](documents/validation.md)
   - [Conformance](documents/conformance.md)
 - [Rust Implementation](rust/index.md)

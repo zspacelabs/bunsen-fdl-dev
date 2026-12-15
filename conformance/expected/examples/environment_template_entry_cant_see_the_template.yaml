@@ -4,3 +4,4 @@
 outcome: refused
 problems:
   - path: $env[0].feature_map.$ref
+    code: unresolved_reference

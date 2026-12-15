@@ -4,4 +4,10 @@
 outcome: refused
 problems:
   - path: $definitions.sig.a
+    code: depends_on_itself
+    related:
+      - $definitions.sig.b
   - path: $definitions.sig.b
+    code: depends_on_itself
+    related:
+      - $definitions.sig.a

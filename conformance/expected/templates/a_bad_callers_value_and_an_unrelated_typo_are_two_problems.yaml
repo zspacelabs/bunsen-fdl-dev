@@ -1,0 +1,11 @@
+# conformance/cases/templates.yaml, case a_bad_callers_value_and_an_unrelated_typo_are_two_problems: template_to_doc.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: refused
+problems:
+  - path: $definitions.row.bundle.value.columns.mask
+    code: missing_field
+  - path: $definitions.row.bundle.value.columns.mask.tpye
+    code: unknown_key
+  - path: $values.image.tensor.dtype
+    code: missing_field

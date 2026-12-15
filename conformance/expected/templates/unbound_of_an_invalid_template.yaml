@@ -1,0 +1,7 @@
+# conformance/cases/templates.yaml, case unbound_of_an_invalid_template: unbound.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: refused
+problems:
+  - path: $definitions.sig.y.value.$ref
+    code: unresolved_reference

@@ -1,5 +1,5 @@
 // YAML 1.2's core schema, as the Rust crates read fdl documents.
-import { MAX_DOCUMENT_INTEGER, parseYaml, stringifyYaml, YamlError } from "@fdl/yaml";
+import { MAX_DOCUMENT_INTEGER, parseYaml, stringifyYaml, YAML_PROBLEM_CODES, YamlError } from "@fdl/yaml";
 import { describe, expect, test } from "vitest";
 
 /** The paths `parseYaml` refuses `text` at; empty if it reads. */
@@ -137,5 +137,45 @@ describe("keys, aliases", () => {
   test("an alias is a copy of its anchor's node; one inside its own node is refused", () => {
     expect(parseYaml("{a: &x {n: 1}, b: *x}")).toEqual({ a: { n: 1 }, b: { n: 1 } });
     expect(refusedAt("a: &x [*x]")).toEqual(["a[0]"]);
+  });
+});
+
+describe("problem codes", () => {
+  /** `path code` for each problem `parseYaml` refuses `text` with. */
+  function coded(text: string): string[] {
+    try {
+      parseYaml(text);
+      return [];
+    } catch (e) {
+      expect(e).toBeInstanceOf(YamlError);
+      return (e as YamlError).problems.map((p) => `${p.path} ${p.code}`);
+    }
+  }
+
+  test.each([
+    ["{a: [}", ["(root) yaml_syntax"]],
+    ["a: *nope", ["(root) yaml_syntax"]],
+    ["a: 1\na: 2", ["(root) duplicate_key"]],
+    ["? [x]\n: 1", ["(root) key_not_text"]],
+    ["{a: !mine 1, b: !!binary aGk=, c: !mine [1]}", ["a unknown_tag", "b unknown_tag", "c unknown_tag"]],
+    ["{a: !!int 1.5, b: !!map [1], c: !!seq 1}", ["a tag_mismatch", "b tag_mismatch", "c tag_mismatch"]],
+    ["a: &x [*x]", ["a[0] recursive_alias"]],
+    ["a: 9007199254740992", ["a integer_out_of_range"]],
+  ])("%s", (text, want) => {
+    expect(coded(text)).toEqual(want);
+  });
+
+  test("aliases that expand past the reader's limit", () => {
+    const levels = ["a: &a [x, x, x, x, x, x, x, x, x, x]"];
+    for (let i = 1; i < 6; i++) {
+      const prev = String.fromCharCode(96 + i);
+      const name = String.fromCharCode(97 + i);
+      levels.push(`${name}: &${name} [${Array(10).fill(`*${prev}`).join(", ")}]`);
+    }
+    expect(coded(levels.join("\n"))).toEqual(["(root) alias_limit"]);
+  });
+
+  test("every code is one of the categories", () => {
+    for (const c of Object.values(YAML_PROBLEM_CODES)) expect(["malformed", "constraint"]).toContain(c);
   });
 });

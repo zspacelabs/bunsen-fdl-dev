@@ -4,3 +4,4 @@
 outcome: refused
 problems:
   - path: $definitions.flow
+    code: unknown_key

@@ -6,6 +6,8 @@
  * it is read.
  */
 
+import type { ProblemCode } from "./problems.js";
+
 // ── data ─────────────────────────────────────────────────────────────────────
 
 /**
@@ -17,11 +19,18 @@ export type ValueNode = null | boolean | number | string | readonly ValueNode[] 
 /** A ConfigValue: a map of ValueNodes. An omitted config is `{}`. */
 export type ConfigValue = { readonly [key: string]: ValueNode };
 
-/** A problem found reading a document: where, and what. */
+/**
+ * A problem found reading a document: where, what case of problem it is
+ * (its stable code), and a message for a person.
+ */
 export interface ReadError {
   /** The path into the document, keys joined by `.`, list items as `[i]`; `(root)` for the document. */
   readonly path: string;
+  /** The problem's code, from the book's list (`PROBLEM_CODES`): what a tool or a test compares. */
+  readonly code: ProblemCode;
   readonly message: string;
+  /** The other places the problem involves, where there are some: every definition of a name defined twice, say. */
+  readonly related?: readonly string[];
 }
 
 // ── sigs ─────────────────────────────────────────────────────────────────────
