@@ -1,0 +1,10 @@
+# conformance/cases/parse-template.yaml, case a_float_literal_is_never_refused_for_its_size: parse_template.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  stages:
+    - op:
+        process: p
+        config:
+          n: 1.8446744073709552e+19

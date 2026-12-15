@@ -1,0 +1,12 @@
+{
+  "name": "@fdl/conformance",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The TypeScript runner of the conformance corpus (conformance/ at the repository root): a vitest suite that checks every case against its expected file, and rewrites them with `pnpm run conformance:bless`. Tests only: nothing is built or published.",
+  "type": "module",
+  "devDependencies": {
+    "@fdl/model": "workspace:*",
+    "@fdl/templates": "workspace:*",
+    "@fdl/yaml": "workspace:*"
+  }
+}

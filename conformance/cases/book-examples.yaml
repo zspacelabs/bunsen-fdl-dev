@@ -1,0 +1,417 @@
+# The book's annotated examples and example flows (the snippets crate's
+# examples/ and flows/, which the book includes), read with doc_to_ir and
+# written back in canonical form, their transactions applied, and their flows
+# appended to and assembled: so every outcome the book's examples state is
+# pinned in a file, beside the templates the templates case file covers.
+label: The Book's Examples
+cases:
+  # ── doc_to_ir, written back by ir_to_doc ────────────────────────────────
+  - id: c1_row_contract
+    operation: doc_to_ir
+    concept: row_contract
+    document: {file: crates/dev/fdl-book-snippets/snippets/examples/c1-row-contract.yaml}
+
+  - id: c3_row_transaction_contract
+    why: take is written back as the select and drop it stands for
+    operation: doc_to_ir
+    concept: row_transaction_contract
+    document: {file: crates/dev/fdl-book-snippets/snippets/examples/c3-row-transaction-contract.yaml}
+
+  - id: c4_row_process_flow_contract
+    operation: doc_to_ir
+    document: {file: crates/dev/fdl-book-snippets/snippets/examples/c4-row-process-flow-contract.yaml}
+
+  - id: b1_contract
+    operation: doc_to_ir
+    concept: row_contract
+    document: {file: crates/dev/fdl-book-snippets/snippets/examples/b1-contract.yaml}
+
+  - id: b2_contract_a
+    operation: doc_to_ir
+    concept: row_contract
+    document: {file: crates/dev/fdl-book-snippets/snippets/examples/b2-contracts.yaml, key: A}
+
+  - id: b2_contract_b
+    operation: doc_to_ir
+    concept: row_contract
+    document: {file: crates/dev/fdl-book-snippets/snippets/examples/b2-contracts.yaml, key: B}
+
+  - id: b3_transaction
+    operation: doc_to_ir
+    concept: row_transaction_contract
+    document: {file: crates/dev/fdl-book-snippets/snippets/examples/b3-transaction.yaml}
+
+  - id: b3_project
+    operation: doc_to_ir
+    concept: row_transaction_contract
+    document: {file: crates/dev/fdl-book-snippets/snippets/examples/b3-project.yaml}
+
+  - id: b5_flow
+    operation: doc_to_ir
+    document: {file: crates/dev/fdl-book-snippets/snippets/examples/b5-flow.yaml}
+
+  - id: b6_flow
+    operation: doc_to_ir
+    document: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-flow.yaml}
+
+  - id: b7_open_out
+    operation: doc_to_ir
+    document: {file: crates/dev/fdl-book-snippets/snippets/examples/b7-open-out.yaml}
+
+  - id: b8_scalars_contract
+    operation: doc_to_ir
+    concept: row_contract
+    document: {file: crates/dev/fdl-book-snippets/snippets/examples/b8-scalars.yaml, key: contract}
+
+  - id: b9_meet_contract
+    operation: doc_to_ir
+    concept: row_contract
+    document: {file: crates/dev/fdl-book-snippets/snippets/examples/b9-meet.yaml, key: contract}
+
+  - id: b10_renames
+    operation: doc_to_ir
+    document: {file: crates/dev/fdl-book-snippets/snippets/examples/b10-renames.yaml}
+
+  - id: b11_lists_contract
+    operation: doc_to_ir
+    concept: row_contract
+    document: {file: crates/dev/fdl-book-snippets/snippets/examples/b11-lists.yaml, key: contract}
+
+  - id: b11_lists_wider
+    operation: doc_to_ir
+    concept: row_contract
+    document: {file: crates/dev/fdl-book-snippets/snippets/examples/b11-lists.yaml, key: wider}
+
+  - id: b12_flow
+    operation: doc_to_ir
+    document: {file: crates/dev/fdl-book-snippets/snippets/examples/b12-flow.yaml}
+
+  - id: b12_op_paths_dotted
+    operation: doc_to_ir
+    concept: row_transaction_contract
+    document: {file: crates/dev/fdl-book-snippets/snippets/examples/b12-op-paths.yaml, key: dotted}
+
+  - id: b12_op_paths_nested
+    why: a map value constructs the namespace its key names; it is written as the dotted form
+    operation: doc_to_ir
+    concept: row_transaction_contract
+    document: {file: crates/dev/fdl-book-snippets/snippets/examples/b12-op-paths.yaml, key: nested}
+    result_equals: {result_of: b12_op_paths_dotted}
+
+  - id: b13_shapes_contract
+    operation: doc_to_ir
+    concept: row_contract
+    document: {file: crates/dev/fdl-book-snippets/snippets/examples/b13-shapes.yaml, key: contract}
+
+  - id: b13_shapes_flow
+    operation: doc_to_ir
+    document: {file: crates/dev/fdl-book-snippets/snippets/examples/b13-shapes.yaml, key: flow}
+
+  - id: counter_source_sink
+    operation: doc_to_ir
+    document: {file: crates/dev/fdl-book-snippets/snippets/flows/counter-source-sink.yaml}
+
+  - id: fdtd_leapfrog
+    operation: doc_to_ir
+    document: {file: crates/dev/fdl-book-snippets/snippets/flows/fdtd-leapfrog.yaml}
+
+  - id: image_normalize
+    operation: doc_to_ir
+    document: {file: crates/dev/fdl-book-snippets/snippets/flows/image-normalize.yaml}
+
+  - id: namespace_meta
+    operation: doc_to_ir
+    document: {file: crates/dev/fdl-book-snippets/snippets/flows/namespace-meta.yaml}
+
+  - id: optional_scale
+    operation: doc_to_ir
+    document: {file: crates/dev/fdl-book-snippets/snippets/flows/optional-scale.yaml}
+
+  # ── apply: One Transaction, Start to Finish ─────────────────────────────
+  - id: b3_transaction_applied
+    operation: apply
+    row: {file: crates/dev/fdl-book-snippets/snippets/examples/b3-row-contract.yaml}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b3-transaction.yaml}
+    result_equals: {file: crates/dev/fdl-book-snippets/snippets/examples/b3-result.yaml}
+
+  - id: b3_project_applied
+    operation: apply
+    row: {file: crates/dev/fdl-book-snippets/snippets/examples/b3-result.yaml}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b3-project.yaml}
+
+  # ── apply: Refused Transactions, at b3's row ────────────────────────────
+  - id: b4_unfed_input
+    operation: apply
+    row: {file: crates/dev/fdl-book-snippets/snippets/examples/b3-row-contract.yaml}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b4-transactions.yaml, key: unfed_input}
+
+  - id: b4_missing_output
+    operation: apply
+    row: {file: crates/dev/fdl-book-snippets/snippets/examples/b3-row-contract.yaml}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b4-transactions.yaml, key: missing_output}
+
+  - id: b4_update_and_drop
+    operation: apply
+    row: {file: crates/dev/fdl-book-snippets/snippets/examples/b3-row-contract.yaml}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b4-transactions.yaml, key: update_and_drop}
+
+  - id: b4_open_op_row
+    operation: apply
+    row: {file: crates/dev/fdl-book-snippets/snippets/examples/b3-row-contract.yaml}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b4-transactions.yaml, key: open_op_row}
+
+  - id: b4_write_declared
+    operation: apply
+    row: {file: crates/dev/fdl-book-snippets/snippets/examples/b3-row-contract.yaml}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b4-transactions.yaml, key: write_declared}
+
+  - id: b4_update_undeclared
+    operation: apply
+    row: {file: crates/dev/fdl-book-snippets/snippets/examples/b3-row-contract.yaml}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b4-transactions.yaml, key: update_undeclared}
+
+  - id: b4_drop_undeclared
+    operation: apply
+    row: {file: crates/dev/fdl-book-snippets/snippets/examples/b3-row-contract.yaml}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b4-transactions.yaml, key: drop_undeclared}
+
+  - id: b4_wrong_type
+    operation: apply
+    row: {file: crates/dev/fdl-book-snippets/snippets/examples/b3-row-contract.yaml}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b4-transactions.yaml, key: wrong_type}
+
+  - id: b4_not_in_row
+    operation: apply
+    row: {file: crates/dev/fdl-book-snippets/snippets/examples/b3-row-contract.yaml}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b4-transactions.yaml, key: not_in_row}
+
+  - id: b4_required_read_of_optional
+    operation: apply
+    row: {file: crates/dev/fdl-book-snippets/snippets/examples/b3-row-contract.yaml}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b4-transactions.yaml, key: required_read_of_optional}
+
+  - id: b4_unmarked_read
+    operation: apply
+    row: {file: crates/dev/fdl-book-snippets/snippets/examples/b3-row-contract.yaml}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b4-transactions.yaml, key: unmarked_read}
+
+  - id: b4_optional_read_of_optional
+    operation: apply
+    row: {file: crates/dev/fdl-book-snippets/snippets/examples/b3-row-contract.yaml}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b4-transactions.yaml, key: optional_read_of_optional}
+
+  # ── apply: Namespaces, at b12's input ───────────────────────────────────
+  - id: b12_overlapping
+    operation: apply
+    row: {file: crates/dev/fdl-book-snippets/snippets/examples/b12-flow.yaml, key: accepts}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b12-refused.yaml, key: overlapping}
+
+  - id: b12_into_maybe
+    operation: apply
+    row: {file: crates/dev/fdl-book-snippets/snippets/examples/b12-flow.yaml, key: accepts}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b12-refused.yaml, key: into_maybe}
+
+  - id: b12_dotted
+    operation: apply
+    row: {file: crates/dev/fdl-book-snippets/snippets/examples/b12-flow.yaml, key: accepts}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b12-op-paths.yaml, key: dotted}
+
+  - id: b12_nested
+    operation: apply
+    row: {file: crates/dev/fdl-book-snippets/snippets/examples/b12-flow.yaml, key: accepts}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b12-op-paths.yaml, key: nested}
+
+  - id: b12_from_op_paths
+    operation: apply
+    row: {file: crates/dev/fdl-book-snippets/snippets/examples/b12-flow.yaml, key: accepts}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b12-op-paths.yaml, key: from_op_paths}
+
+  - id: b12_overlapping_op_paths
+    operation: apply
+    row: {file: crates/dev/fdl-book-snippets/snippets/examples/b12-flow.yaml, key: accepts}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b12-op-paths.yaml, key: overlapping_op_paths}
+
+  # ── append: Assembly, each candidate as stage 3 of b6's flow ────────────
+  - id: b6_read_a_fixed_input
+    operation: append
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-flow.yaml}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-appends.yaml, key: read_a}
+
+  - id: b6_read_c_fixed_input
+    operation: append
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-flow.yaml}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-appends.yaml, key: read_c}
+
+  - id: b6_read_seed_fixed_input
+    operation: append
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-flow.yaml}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-appends.yaml, key: read_seed}
+
+  - id: b6_read_hint_fixed_input
+    operation: append
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-flow.yaml}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-appends.yaml, key: read_hint}
+
+  - id: b6_read_b_fixed_input
+    operation: append
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-flow.yaml}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-appends.yaml, key: read_b}
+
+  - id: b6_read_a_i64_fixed_input
+    operation: append
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-flow.yaml}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-appends.yaml, key: read_a_i64}
+
+  - id: b6_read_a_unit_fixed_input
+    operation: append
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-flow.yaml}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-appends.yaml, key: read_a_unit}
+
+  - id: b6_read_tmp_fixed_input
+    operation: append
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-flow.yaml}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-appends.yaml, key: read_tmp}
+
+  - id: b6_read_a_seed_fixed_input
+    operation: append
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-flow.yaml}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-appends.yaml, key: read_a_seed}
+
+  - id: b6_read_c_extend_allow
+    operation: append
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-flow.yaml}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-appends.yaml, key: read_c}
+    rules: {extend: allow}
+
+  - id: b6_read_c_extend_named_c
+    operation: append
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-flow.yaml}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-appends.yaml, key: read_c}
+    rules: {extend: {named: [c]}}
+    result_equals: {result_of: b6_read_c_extend_allow}
+
+  - id: b6_read_c_extend_named_d
+    why: refused as new, and the record says permitting extend would help
+    operation: append
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-flow.yaml}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-appends.yaml, key: read_c}
+    rules: {extend: {named: [d]}}
+
+  - id: b6_read_c_strengthen_allow
+    operation: append
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-flow.yaml}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-appends.yaml, key: read_c}
+    rules: {strengthen: allow}
+
+  - id: b6_read_hint_strengthen_allow
+    operation: append
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-flow.yaml}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-appends.yaml, key: read_hint}
+    rules: {strengthen: allow}
+
+  - id: b6_read_a_unit_strengthen_allow
+    operation: append
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-flow.yaml}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-appends.yaml, key: read_a_unit}
+    rules: {strengthen: allow}
+
+  - id: b6_read_seed_both_allow
+    operation: append
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-flow.yaml}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-appends.yaml, key: read_seed}
+    rules: {extend: allow, strengthen: allow}
+
+  - id: b6_read_tmp_both_allow
+    operation: append
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-flow.yaml}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-appends.yaml, key: read_tmp}
+    rules: {extend: allow, strengthen: allow}
+
+  - id: b6_read_b_both_allow
+    operation: append
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-flow.yaml}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-appends.yaml, key: read_b}
+    rules: {extend: allow, strengthen: allow}
+
+  - id: b6_read_c_extend_allow_after_a_project
+    why: an edit that fails, the stage-2 project not keeping c (b6-edit-failed)
+    operation: append
+    flow:
+      file: crates/dev/fdl-book-snippets/snippets/examples/b6-flow.yaml
+      edits: [{set: "stages[1]", to: {label: keep_outputs, project: {a: a, hint?: hint?, b?: b?}}}]
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-appends.yaml, key: read_c}
+    rules: {extend: allow}
+
+  - id: b6_read_bias_extend_into_an_open_namespace
+    operation: append
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-extend-open.yaml, key: flow}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-extend-open.yaml, key: read_bias}
+    rules: {extend: allow}
+
+  - id: b6_read_bias_fixed_input
+    operation: append
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-extend-open.yaml, key: flow}
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-extend-open.yaml, key: read_bias}
+
+  - id: append_to_a_flow_with_an_open_output
+    why: a flow under construction is prefix well formed only with its input and output closed
+    operation: append
+    flow:
+      file: crates/dev/fdl-book-snippets/snippets/examples/b6-flow.yaml
+      edits: [{set: yields.undeclared, to: allow}]
+    transaction: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-appends.yaml, key: read_a}
+
+  - id: assemble_a_flow_with_an_open_input
+    operation: assemble
+    flow:
+      file: crates/dev/fdl-book-snippets/snippets/examples/b6-flow.yaml
+      edits: [{set: accepts.undeclared, to: allow}]
+
+  # ── assemble: each flow's stages appended one by one ────────────────────
+  - id: b5_flow_assembled
+    operation: assemble
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b5-flow.yaml}
+
+  - id: b6_flow_assembled
+    operation: assemble
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-flow.yaml}
+
+  - id: b7_open_out_assembled
+    operation: assemble
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b7-open-out.yaml}
+
+  - id: b10_renames_assembled
+    operation: assemble
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b10-renames.yaml}
+
+  - id: b12_flow_assembled
+    operation: assemble
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b12-flow.yaml}
+
+  - id: b13_shapes_flow_assembled
+    operation: assemble
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b13-shapes.yaml, key: flow}
+
+  - id: c4_assembled
+    operation: assemble
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/c4-row-process-flow-contract.yaml}
+
+  - id: counter_source_sink_assembled
+    operation: assemble
+    flow: {file: crates/dev/fdl-book-snippets/snippets/flows/counter-source-sink.yaml}
+
+  - id: fdtd_leapfrog_assembled
+    operation: assemble
+    flow: {file: crates/dev/fdl-book-snippets/snippets/flows/fdtd-leapfrog.yaml}
+
+  - id: image_normalize_assembled
+    operation: assemble
+    flow: {file: crates/dev/fdl-book-snippets/snippets/flows/image-normalize.yaml}
+
+  - id: namespace_meta_assembled
+    operation: assemble
+    flow: {file: crates/dev/fdl-book-snippets/snippets/flows/namespace-meta.yaml}
+
+  - id: optional_scale_assembled
+    operation: assemble
+    flow: {file: crates/dev/fdl-book-snippets/snippets/flows/optional-scale.yaml}

@@ -1,0 +1,48 @@
+# conformance/cases/book-examples.yaml, case b12_nested: apply.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  columns:
+    bundle:
+      type:
+        row:
+          columns:
+            image:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    rank: 3
+            mask:
+              type:
+                sig:
+                  tensor:
+                    dkind: bool
+                    dtype: bool
+                    rank: 2
+    meta:
+      occurs: maybe
+      type:
+        row:
+          columns:
+            host:
+              occurs: maybe
+              type:
+                sig: string
+    copy:
+      type:
+        row:
+          columns:
+            image:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    rank: 3
+            host:
+              occurs: maybe
+              type:
+                sig: string

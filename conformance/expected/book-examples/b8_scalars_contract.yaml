@@ -1,0 +1,29 @@
+# conformance/cases/book-examples.yaml, case b8_scalars_contract: doc_to_ir.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  columns:
+    gain:
+      type:
+        sig:
+          f64:
+            min: 0
+            max: 4
+            finite: true
+    count:
+      type:
+        sig: u64
+    name:
+      type:
+        sig:
+          string:
+            max_len: 8
+    model:
+      type:
+        sig:
+          ext:
+            type_name: unet_weights
+    stats:
+      type:
+        sig: value_node

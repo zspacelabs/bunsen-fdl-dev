@@ -1,0 +1,9 @@
+# conformance/cases/book-examples.yaml, case b4_unmarked_read: apply.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: refused
+problems:
+  - column: n
+    case: unmarked
+  - column: note
+    case: unmarked

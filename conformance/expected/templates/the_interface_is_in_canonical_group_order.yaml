@@ -1,0 +1,18 @@
+# conformance/cases/templates.yaml, case the_interface_is_in_canonical_group_order: interface.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  - name: z
+    kind: sig
+  - name: a
+    kind: sig
+    value: f64
+  - name: r
+    kind: row
+    value:
+      columns: {}
+  - name: k
+    kind: config
+    value:
+      n: 1

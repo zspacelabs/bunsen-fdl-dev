@@ -1,0 +1,19 @@
+# conformance/cases/book-examples.yaml, case assemble_a_flow_with_an_open_input: assemble.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: invalid
+result:
+  accepts:
+    undeclared: allow
+    columns:
+      a:
+        type:
+          sig: f64
+      seed:
+        type:
+          sig: u64
+      hint:
+        occurs: maybe
+        type:
+          sig: string
+  stages: []

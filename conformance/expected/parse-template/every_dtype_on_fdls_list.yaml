@@ -1,0 +1,104 @@
+# conformance/cases/parse-template.yaml, case every_dtype_on_fdls_list: parse_template.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  columns:
+    a:
+      type:
+        sig:
+          tensor:
+            dkind: float
+            dtype: f64
+            rank: 1
+    b:
+      type:
+        sig:
+          tensor:
+            dkind: float
+            dtype: f32
+            rank: 1
+    c:
+      type:
+        sig:
+          tensor:
+            dkind: float
+            dtype: flex32
+            rank: 1
+    d:
+      type:
+        sig:
+          tensor:
+            dkind: float
+            dtype: f16
+            rank: 1
+    e:
+      type:
+        sig:
+          tensor:
+            dkind: float
+            dtype: bf16
+            rank: 1
+    f:
+      type:
+        sig:
+          tensor:
+            dkind: int
+            dtype: i64
+            rank: 1
+    g:
+      type:
+        sig:
+          tensor:
+            dkind: int
+            dtype: i32
+            rank: 1
+    h:
+      type:
+        sig:
+          tensor:
+            dkind: int
+            dtype: i16
+            rank: 1
+    i:
+      type:
+        sig:
+          tensor:
+            dkind: int
+            dtype: i8
+            rank: 1
+    j:
+      type:
+        sig:
+          tensor_data:
+            dkind: int
+            dtype: u64
+            rank: 1
+    k:
+      type:
+        sig:
+          tensor_data:
+            dkind: int
+            dtype: u32
+            rank: 1
+    l:
+      type:
+        sig:
+          tensor_data:
+            dkind: int
+            dtype: u16
+            rank: 1
+    m:
+      type:
+        sig:
+          tensor_data:
+            dkind: int
+            dtype: u8
+            rank: 1
+    n:
+      type:
+        sig:
+          tensor_data:
+            dkind: bool
+            dtype: bool
+            rank: 1

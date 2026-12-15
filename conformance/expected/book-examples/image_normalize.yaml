@@ -1,0 +1,143 @@
+# conformance/cases/book-examples.yaml, case image_normalize: doc_to_ir.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  label: image_normalize
+  description: |
+    Uploads a `u8` image and normalizes it per channel:
+    `input = (image - mean) / std`.
+
+    An optional `label` rides along untouched.
+  accepts:
+    columns:
+      image:
+        type:
+          sig:
+            tensor_data:
+              dkind: int
+              dtype: u8
+              rank: 3
+      stats:
+        type:
+          row:
+            columns:
+              mean:
+                type:
+                  sig:
+                    tensor_data:
+                      dkind: float
+                      dtype: f32
+                      rank: 1
+              std:
+                type:
+                  sig:
+                    tensor_data:
+                      dkind: float
+                      dtype: f32
+                      rank: 1
+      label:
+        occurs: maybe
+        type:
+          sig: string
+  yields:
+    columns:
+      input:
+        type:
+          sig:
+            tensor:
+              dkind: float
+              dtype: f32
+              rank: 3
+          checks:
+            - check: finite
+      label:
+        occurs: maybe
+        type:
+          sig: string
+  stages:
+    - label: upload
+      select:
+        pixels: image
+      drop:
+        - image
+      write:
+        x: x
+      op:
+        process: upload_image
+        config:
+          to: f32
+          scale: 0.00392156862745098
+        accepts:
+          columns:
+            pixels:
+              type:
+                sig:
+                  tensor_data:
+                    dkind: int
+                    dtype: u8
+                    rank: 3
+        yields:
+          columns:
+            x:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    rank: 3
+    - label: normalize
+      description: Per-channel `(x - mean) / std`, channels last.
+      select:
+        x: x
+        stats: stats
+      drop:
+        - stats
+      update:
+        x: x
+      op:
+        process: normalize
+        config:
+          channel_axis: -1
+        accepts:
+          columns:
+            x:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    rank: 3
+            stats:
+              type:
+                row:
+                  columns:
+                    mean:
+                      type:
+                        sig:
+                          tensor_data:
+                            dkind: float
+                            dtype: f32
+                            rank: 1
+                    std:
+                      type:
+                        sig:
+                          tensor_data:
+                            dkind: float
+                            dtype: f32
+                            rank: 1
+        yields:
+          columns:
+            x:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    rank: 3
+                checks:
+                  - check: finite
+    - label: present
+      project:
+        input: x
+      carry: true

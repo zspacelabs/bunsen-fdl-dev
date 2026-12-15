@@ -1,0 +1,104 @@
+# conformance/cases/book-examples.yaml, case b5_flow: doc_to_ir.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  label: denoise_threshold
+  description: |
+    Smooths **image**, then thresholds it at **level**.
+    `level` is a parameter: read once, then released.
+  accepts:
+    columns:
+      image:
+        type:
+          sig:
+            tensor:
+              dkind: float
+              dtype: f32
+              rank: 3
+      level:
+        type:
+          sig:
+            f64:
+              min: 0
+              max: 1
+      note:
+        occurs: maybe
+        type:
+          sig: string
+  yields:
+    columns:
+      image:
+        type:
+          sig:
+            tensor:
+              dkind: float
+              dtype: f32
+              rank: 3
+      mask:
+        type:
+          sig:
+            tensor:
+              dkind: bool
+              dtype: bool
+              rank: 3
+      note:
+        occurs: maybe
+        type:
+          sig: string
+  stages:
+    - label: smooth
+      select:
+        x: image
+      update:
+        image: x
+      op:
+        process: gaussian_blur
+        config:
+          sigma: 1.5
+        accepts:
+          columns:
+            x:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    rank: 3
+        yields:
+          columns:
+            x:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    rank: 3
+    - label: threshold
+      select:
+        x: image
+        t: level
+      write:
+        mask: m
+      op:
+        accepts:
+          columns:
+            x:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    rank: 3
+            t:
+              type:
+                sig: f64
+        yields:
+          columns:
+            m:
+              type:
+                sig:
+                  tensor:
+                    dkind: bool
+                    dtype: bool
+                    rank: 3

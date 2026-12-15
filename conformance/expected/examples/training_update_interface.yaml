@@ -1,0 +1,30 @@
+# conformance/cases/examples.yaml, case training_update_interface: interface.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  - name: features
+    kind: sig
+    description: The batch's inputs.
+    value:
+      tensor:
+        dkind: float
+        dtype: f32
+        rank: 2
+  - name: targets
+    kind: sig
+    description: The batch's labels.
+    value:
+      tensor:
+        dkind: int
+        dtype: i64
+        rank: 1
+  - name: optimizer
+    kind: config
+    description: The optimizer and its settings.
+    value:
+      kind: adam
+      betas:
+        - 0.9
+        - 0.999
+      eps: 1e-8

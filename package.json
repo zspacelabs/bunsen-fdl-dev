@@ -11,7 +11,8 @@
     "build": "pnpm -r build",
     "check": "biome check",
     "typecheck": "pnpm generate && tsc -p tsconfig.json && tsc -p apps/explorer/tsconfig.json",
-    "test": "pnpm generate && vitest run"
+    "test": "pnpm generate && vitest run",
+    "conformance:bless": "FDL_CONFORMANCE_BLESS=1 vitest run packages/conformance"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

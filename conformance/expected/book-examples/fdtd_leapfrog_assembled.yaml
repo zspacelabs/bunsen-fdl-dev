@@ -1,0 +1,98 @@
+# conformance/cases/book-examples.yaml, case fdtd_leapfrog_assembled: assemble.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  accepts:
+    columns:
+      fields:
+        type:
+          row:
+            columns:
+              E:
+                type:
+                  sig:
+                    tensor:
+                      dkind: float
+                      dtype: f32
+                      rank: 3
+              H:
+                type:
+                  sig:
+                    tensor:
+                      dkind: float
+                      dtype: f32
+                      rank: 3
+      dt:
+        type:
+          sig:
+            f64:
+              min: 0
+              max: 0.5
+              finite: true
+      seed:
+        type:
+          sig: u64
+  stages:
+    - edits: []
+      row:
+        columns:
+          fields:
+            type:
+              row:
+                columns:
+                  E:
+                    type:
+                      sig:
+                        tensor:
+                          dkind: float
+                          dtype: f32
+                          rank: 3
+                  H:
+                    type:
+                      sig:
+                        tensor:
+                          dkind: float
+                          dtype: f32
+                          rank: 3
+          dt:
+            type:
+              sig:
+                f64:
+                  min: 0
+                  max: 0.5
+                  finite: true
+          seed:
+            type:
+              sig: u64
+    - edits: []
+      row:
+        columns:
+          fields:
+            type:
+              row:
+                columns:
+                  E:
+                    type:
+                      sig:
+                        tensor:
+                          dkind: float
+                          dtype: f32
+                          rank: 3
+                  H:
+                    type:
+                      sig:
+                        tensor:
+                          dkind: float
+                          dtype: f32
+                          rank: 3
+          dt:
+            type:
+              sig:
+                f64:
+                  min: 0
+                  max: 0.5
+                  finite: true
+          seed:
+            type:
+              sig: u64

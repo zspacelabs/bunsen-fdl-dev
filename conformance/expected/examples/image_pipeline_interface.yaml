@@ -1,0 +1,40 @@
+# conformance/cases/examples.yaml, case image_pipeline_interface: interface.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  - name: pixels
+    kind: sig
+    description: The decoded image, channels first.
+    bound:
+      tensor:
+        dkind: float
+        dtype: f32
+        rank: 3
+    value:
+      tensor:
+        dkind: float
+        dtype: f32
+        shape:
+          - 3
+          - _
+          - _
+  - name: resize
+    kind: config
+    description: The resize stage's settings.
+    value:
+      height: 224
+      width: 224
+      filter: bilinear
+  - name: normalize
+    kind: config
+    description: Per-channel mean and standard deviation.
+    value:
+      mean:
+        - 0.485
+        - 0.456
+        - 0.406
+      std:
+        - 0.229
+        - 0.224
+        - 0.225

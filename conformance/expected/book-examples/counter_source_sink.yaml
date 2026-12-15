@@ -1,0 +1,32 @@
+# conformance/cases/book-examples.yaml, case counter_source_sink: doc_to_ir.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  label: count_and_print
+  description: A source that counts, then a sink that prints the count.
+  stages:
+    - label: count
+      write:
+        count: n
+      op:
+        process: counter
+        config:
+          start: 0
+        yields:
+          columns:
+            n:
+              type:
+                sig: u64
+    - label: print
+      select:
+        n: count
+      drop:
+        - count
+      op:
+        process: print
+        accepts:
+          columns:
+            n:
+              type:
+                sig: u64

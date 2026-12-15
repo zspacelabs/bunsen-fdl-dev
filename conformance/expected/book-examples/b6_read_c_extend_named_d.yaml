@@ -1,0 +1,15 @@
+# conformance/cases/book-examples.yaml, case b6_read_c_extend_named_d: append.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: refused
+problems:
+  - stage: 3
+    column: c
+    case: new
+    rule:
+      edit:
+        extend:
+          type:
+            sig: f64
+      permitted: false
+      blocked: []

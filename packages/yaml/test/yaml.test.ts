@@ -41,6 +41,14 @@ test("writing keeps non-finite numbers, and reads back the same", () => {
   expect(parseYaml(text)).toEqual(x);
 });
 
+test("writing a float beyond ±(2⁵³ − 1) with no fraction uses exponent form, and reads back the same", () => {
+  const x = { a: 2 ** 64, b: [-(2 ** 53) - 2, 1e300], c: MAX_DOCUMENT_INTEGER, d: 1.5 };
+  const text = stringifyYaml(x);
+  expect(text).toContain("a: 1.8446744073709552e+19");
+  expect(text).toContain("c: 9007199254740991");
+  expect(parseYaml(text)).toEqual(x);
+});
+
 describe("dates are text", () => {
   test("a date-like scalar is text, in a config as anywhere", () => {
     expect(parseYaml("{at: 2026-12-07, ts: 2026-12-07T10:00:00Z, n: null, t: ~}")).toEqual({

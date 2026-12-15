@@ -1,0 +1,270 @@
+# conformance/cases/examples.yaml, case training_update_assembled: assemble.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  accepts:
+    columns:
+      batch:
+        type:
+          row:
+            columns:
+              inputs:
+                type:
+                  sig:
+                    tensor:
+                      dkind: float
+                      dtype: f32
+                      rank: 2
+              labels:
+                type:
+                  sig:
+                    tensor:
+                      dkind: int
+                      dtype: i64
+                      rank: 1
+              weights:
+                occurs: maybe
+                type:
+                  sig:
+                    tensor:
+                      dkind: float
+                      dtype: f32
+                      rank: 1
+      params:
+        type:
+          sig:
+            ext:
+              type_name: model_params
+      optim:
+        type:
+          row:
+            columns:
+              lr:
+                type:
+                  sig:
+                    f64:
+                      min: 0
+                      finite: true
+              iteration:
+                type:
+                  sig: u64
+      clip:
+        occurs: maybe
+        type:
+          sig:
+            f64:
+              min: 0
+              finite: true
+  stages:
+    - edits: []
+      row:
+        columns:
+          batch:
+            type:
+              row:
+                columns:
+                  inputs:
+                    type:
+                      sig:
+                        tensor:
+                          dkind: float
+                          dtype: f32
+                          rank: 2
+                  labels:
+                    type:
+                      sig:
+                        tensor:
+                          dkind: int
+                          dtype: i64
+                          rank: 1
+                  weights:
+                    occurs: maybe
+                    type:
+                      sig:
+                        tensor:
+                          dkind: float
+                          dtype: f32
+                          rank: 1
+          params:
+            type:
+              sig:
+                ext:
+                  type_name: model_params
+          optim:
+            type:
+              row:
+                columns:
+                  lr:
+                    type:
+                      sig:
+                        f64:
+                          min: 0
+                          finite: true
+                  iteration:
+                    type:
+                      sig: u64
+          clip:
+            occurs: maybe
+            type:
+              sig:
+                f64:
+                  min: 0
+                  finite: true
+          metrics:
+            type:
+              row:
+                columns:
+                  loss:
+                    type:
+                      sig:
+                        f64:
+                          min: 0
+          grads:
+            type:
+              sig:
+                ext:
+                  type_name: model_grads
+    - edits: []
+      row:
+        columns:
+          batch:
+            type:
+              row:
+                columns:
+                  inputs:
+                    type:
+                      sig:
+                        tensor:
+                          dkind: float
+                          dtype: f32
+                          rank: 2
+                  labels:
+                    type:
+                      sig:
+                        tensor:
+                          dkind: int
+                          dtype: i64
+                          rank: 1
+                  weights:
+                    occurs: maybe
+                    type:
+                      sig:
+                        tensor:
+                          dkind: float
+                          dtype: f32
+                          rank: 1
+          params:
+            type:
+              sig:
+                ext:
+                  type_name: model_params
+          optim:
+            type:
+              row:
+                columns:
+                  lr:
+                    type:
+                      sig:
+                        f64:
+                          min: 0
+                          finite: true
+                  iteration:
+                    type:
+                      sig: u64
+          clip:
+            occurs: maybe
+            type:
+              sig:
+                f64:
+                  min: 0
+                  finite: true
+          metrics:
+            type:
+              row:
+                columns:
+                  loss:
+                    type:
+                      sig:
+                        f64:
+                          min: 0
+                  grad_norm:
+                    occurs: maybe
+                    type:
+                      sig:
+                        f64:
+                          min: 0
+          grads:
+            type:
+              sig:
+                ext:
+                  type_name: model_grads
+    - edits: []
+      row:
+        columns:
+          batch:
+            type:
+              row:
+                columns:
+                  inputs:
+                    type:
+                      sig:
+                        tensor:
+                          dkind: float
+                          dtype: f32
+                          rank: 2
+                  labels:
+                    type:
+                      sig:
+                        tensor:
+                          dkind: int
+                          dtype: i64
+                          rank: 1
+                  weights:
+                    occurs: maybe
+                    type:
+                      sig:
+                        tensor:
+                          dkind: float
+                          dtype: f32
+                          rank: 1
+          params:
+            type:
+              sig:
+                ext:
+                  type_name: model_params
+          optim:
+            type:
+              row:
+                columns:
+                  lr:
+                    type:
+                      sig:
+                        f64:
+                          min: 0
+                          finite: true
+                  iteration:
+                    type:
+                      sig: u64
+          clip:
+            occurs: maybe
+            type:
+              sig:
+                f64:
+                  min: 0
+                  finite: true
+          metrics:
+            type:
+              row:
+                columns:
+                  loss:
+                    type:
+                      sig:
+                        f64:
+                          min: 0
+                  grad_norm:
+                    occurs: maybe
+                    type:
+                      sig:
+                        f64:
+                          min: 0

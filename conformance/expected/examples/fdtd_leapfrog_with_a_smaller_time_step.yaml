@@ -1,0 +1,144 @@
+# conformance/cases/examples.yaml, case fdtd_leapfrog_with_a_smaller_time_step: template_to_doc.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  label: fdtd_leapfrog_tick
+  description: |
+    One Yee leapfrog tick on a 3D grid: H advances from the curl of E, then E
+    from the curl of the new H. The field sig and the time step's limits are
+    the template's interface.
+  accepts:
+    columns:
+      fields:
+        type:
+          row:
+            columns:
+              E:
+                type:
+                  sig:
+                    tensor:
+                      dkind: float
+                      dtype: f32
+                      rank: 3
+              H:
+                type:
+                  sig:
+                    tensor:
+                      dkind: float
+                      dtype: f32
+                      rank: 3
+      dt:
+        type:
+          sig:
+            f64:
+              min: 0
+              max: 0.25
+              finite: true
+      seed:
+        type:
+          sig: u64
+  yields:
+    columns:
+      fields:
+        type:
+          row:
+            columns:
+              E:
+                type:
+                  sig:
+                    tensor:
+                      dkind: float
+                      dtype: f32
+                      rank: 3
+              H:
+                type:
+                  sig:
+                    tensor:
+                      dkind: float
+                      dtype: f32
+                      rank: 3
+      dt:
+        type:
+          sig:
+            f64:
+              min: 0
+              max: 0.25
+              finite: true
+  stages:
+    - label: update_h
+      description: H ← H − dt · curl E
+      select:
+        e: fields.E
+        h: fields.H
+        dt: dt
+      update:
+        fields.H: h
+      op:
+        process: maxwell::yee_update_h
+        accepts:
+          columns:
+            e:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    rank: 3
+            h:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    rank: 3
+            dt:
+              type:
+                sig: f64
+        yields:
+          columns:
+            h:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    rank: 3
+    - label: update_e
+      description: E ← E + dt · curl H
+      select:
+        e: fields.E
+        h: fields.H
+        dt: dt
+      update:
+        fields.E: e
+      op:
+        process: maxwell::yee_update_e
+        accepts:
+          columns:
+            e:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    rank: 3
+            h:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    rank: 3
+            dt:
+              type:
+                sig: f64
+        yields:
+          columns:
+            e:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    rank: 3

@@ -1,0 +1,12 @@
+# conformance/cases/parse-template.yaml, case octal_and_hex: parse_template.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  stages:
+    - op:
+        process: p
+        config:
+          o: 15
+          x: 31
+          upper: 0X1F

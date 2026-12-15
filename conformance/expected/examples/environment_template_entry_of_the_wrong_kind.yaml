@@ -1,0 +1,8 @@
+# conformance/cases/examples.yaml, case environment_template_entry_of_the_wrong_kind: template_to_doc.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: refused
+problems:
+  - path: accepts.columns.features.type.sig.$ref
+  - path: stages[0].op.accepts.columns.x.type.sig.$ref
+  - path: yields.columns.features.type.sig.$ref

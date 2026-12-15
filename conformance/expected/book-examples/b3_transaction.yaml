@@ -1,0 +1,52 @@
+# conformance/cases/book-examples.yaml, case b3_transaction: doc_to_ir.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  label: apply_gain
+  description: |
+    Scales **image** by **gain**, and reports a histogram.
+  select:
+    img: image
+    g: gain
+  drop:
+    - gain
+  write:
+    histogram: hist
+  update:
+    image: img
+  op:
+    process: scale_image
+    config:
+      clamp: true
+    accepts:
+      columns:
+        img:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                rank: 3
+        g:
+          type:
+            sig: f64
+    yields:
+      columns:
+        img:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                rank: 3
+        hist:
+          type:
+            sig:
+              tensor_data:
+                dkind: int
+                dtype: u32
+                rank: 1
+        peak:
+          type:
+            sig: f64

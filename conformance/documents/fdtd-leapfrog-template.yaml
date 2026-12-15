@@ -1,0 +1,64 @@
+# The FDTD leapfrog tick as a template: one public field sig shared by both namespaced fields and both ops, a bounded public time step, and a private row for the field pair.
+label: fdtd_leapfrog_tick
+description: |
+  One Yee leapfrog tick on a 3D grid: H advances from the curl of E, then E
+  from the curl of the new H. The field sig and the time step's limits are
+  the template's interface.
+$definitions:
+  sig:
+    field:
+      public: true
+      description: Each field component's sig.
+      bound: {tensor: {dkind: float, rank: 3, dtype: f32}}
+      value: {tensor: {dkind: float, dtype: f32, rank: 3}}
+    time_step:
+      public: true
+      description: The time step, within the Courant limit.
+      bound: {f64: {min: 0, max: 1, finite: true}}
+      value: {f64: {min: 0, max: 0.5, finite: true}}
+  row:
+    fields:
+      value:
+        columns:
+          E: {type: {sig: {$ref: field}}}
+          H: {type: {sig: {$ref: field}}}
+  column:
+    dt: {value: {type: {sig: {$ref: time_step}}}}
+accepts:
+  columns:
+    fields: {type: {row: {$ref: fields}}}
+    dt:     {$ref: dt}
+    seed:   {type: {sig: u64}}
+yields:
+  columns:
+    fields: {type: {row: {$ref: fields}}}
+    dt:     {$ref: dt}
+stages:
+  - label: update_h
+    description: H ← H − dt · curl E
+    select: {e: fields.E, h: fields.H, dt: dt}
+    update: {fields.H: h}
+    op:
+      process: maxwell::yee_update_h
+      accepts:
+        columns:
+          e:  {type: {sig: {$ref: field}}}
+          h:  {type: {sig: {$ref: field}}}
+          dt: {type: {sig: f64}}
+      yields:
+        columns:
+          h:  {type: {sig: {$ref: field}}}
+  - label: update_e
+    description: E ← E + dt · curl H
+    select: {e: fields.E, h: fields.H, dt: dt}
+    update: {fields.E: e}
+    op:
+      process: maxwell::yee_update_e
+      accepts:
+        columns:
+          e:  {type: {sig: {$ref: field}}}
+          h:  {type: {sig: {$ref: field}}}
+          dt: {type: {sig: f64}}
+      yields:
+        columns:
+          e:  {type: {sig: {$ref: field}}}

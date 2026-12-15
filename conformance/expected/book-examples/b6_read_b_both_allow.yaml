@@ -1,0 +1,10 @@
+# conformance/cases/book-examples.yaml, case b6_read_b_both_allow: append.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: refused
+problems:
+  - stage: 3
+    column: b
+    case: weak_stage
+    origin:
+      stage: 1

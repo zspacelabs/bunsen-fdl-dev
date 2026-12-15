@@ -1,0 +1,16 @@
+# conformance/cases/book-examples.yaml, case b11_lists_wider: doc_to_ir.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  columns:
+    segments:
+      type:
+        list:
+          of:
+            row:
+              undeclared: allow
+              columns:
+                label:
+                  type:
+                    sig: string

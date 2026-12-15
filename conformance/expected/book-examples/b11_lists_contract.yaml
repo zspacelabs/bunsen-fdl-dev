@@ -1,0 +1,29 @@
+# conformance/cases/book-examples.yaml, case b11_lists_contract: doc_to_ir.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  columns:
+    segments:
+      type:
+        list:
+          of:
+            row:
+              columns:
+                mask:
+                  type:
+                    sig:
+                      tensor:
+                        dkind: bool
+                        dtype: bool
+                        rank: 2
+                label:
+                  type:
+                    sig: string
+                score:
+                  type:
+                    sig:
+                      f64:
+                        min: 0
+                        max: 1
+          max_len: 3

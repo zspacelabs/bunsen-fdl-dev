@@ -1,0 +1,105 @@
+# conformance/cases/examples.yaml, case interface_template_assembled: assemble.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  accepts:
+    columns:
+      image:
+        type:
+          sig:
+            tensor:
+              dkind: float
+              dtype: f32
+              shape:
+                - 3
+                - 128
+                - 128
+      boxes:
+        type:
+          list:
+            of:
+              sig:
+                tensor_data:
+                  dkind: int
+                  dtype: i64
+                  shape:
+                    - 4
+            max_len: 2
+      note:
+        type:
+          sig:
+            string:
+              max_len: 80
+  stages:
+    - edits: []
+      row:
+        columns:
+          image:
+            type:
+              sig:
+                tensor:
+                  dkind: float
+                  dtype: f32
+                  shape:
+                    - 3
+                    - 128
+                    - 128
+          boxes:
+            type:
+              list:
+                of:
+                  sig:
+                    tensor_data:
+                      dkind: int
+                      dtype: i64
+                      shape:
+                        - 4
+                max_len: 2
+          note:
+            type:
+              sig:
+                string:
+                  max_len: 80
+          crop:
+            type:
+              sig:
+                tensor:
+                  dkind: float
+                  dtype: f32
+                  rank: 3
+    - edits: []
+      row:
+        columns:
+          image:
+            type:
+              sig:
+                tensor:
+                  dkind: float
+                  dtype: f32
+                  shape:
+                    - 3
+                    - 128
+                    - 128
+          boxes:
+            type:
+              list:
+                of:
+                  sig:
+                    tensor_data:
+                      dkind: int
+                      dtype: i64
+                      shape:
+                        - 4
+                max_len: 2
+          note:
+            type:
+              sig:
+                string:
+                  max_len: 80
+          score:
+            type:
+              sig:
+                f64:
+                  min: 0
+                  max: 1

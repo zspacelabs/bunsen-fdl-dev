@@ -1,0 +1,6 @@
+# conformance/cases/parse-template.yaml, case an_underscored_integer_as_a_limit: parse_template.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: refused
+problems:
+  - path: columns.x.type.sig.u64.max

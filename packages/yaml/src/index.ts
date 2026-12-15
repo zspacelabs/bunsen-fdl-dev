@@ -21,7 +21,7 @@
  * both numbers: whether a literal was an integer decides only the bound
  * above, and a reader of an integer field checks that its number is one.
  */
-import { type Document, isAlias, isMap, isScalar, isSeq, type Node, parseDocument, type Scalar, stringify } from "yaml";
+import { Document, isAlias, isMap, isScalar, isSeq, type Node, parseDocument, type Scalar, visit } from "yaml";
 
 /** The largest integer a document may hold: 2⁵³ − 1, which every reader holds exactly. */
 export const MAX_DOCUMENT_INTEGER = Number.MAX_SAFE_INTEGER;
@@ -226,7 +226,20 @@ export function parseYaml(text: string): unknown {
   return out;
 }
 
-/** Writes plain data as YAML, non-finite numbers as `.inf`, `-.inf` and `.nan`. */
+/**
+ * Writes plain data as YAML that {@link parseYaml} reads back to the same
+ * data: non-finite numbers as `.inf`, `-.inf` and `.nan`, and a number with
+ * no fraction beyond ±(2⁵³ − 1) (a float: no document integer is that big)
+ * in exponent form, `1.8446744073709552e+19`, since written as digits it
+ * would be an integer literal the reader refuses.
+ */
 export function stringifyYaml(value: unknown): string {
-  return stringify(value, { schema: "core", version: "1.2", lineWidth: 0 });
+  const doc = new Document(value, { schema: "core", version: "1.2" });
+  visit(doc, {
+    Scalar(_, node) {
+      const v = node.value;
+      if (typeof v === "number" && Number.isInteger(v) && Math.abs(v) > MAX_DOCUMENT_INTEGER) node.format = "EXP";
+    },
+  });
+  return doc.toString({ lineWidth: 0 });
 }

@@ -11,6 +11,7 @@ import {
   templateInterface,
   templateSignature,
   templateToDoc,
+  templateValidity,
 } from "@fdl/templates";
 import { parseYaml } from "@fdl/yaml";
 import { describe, expect, test } from "vitest";
@@ -319,6 +320,33 @@ describe("template validity: every value and bound is of its group's kind", () =
   });
 });
 
+describe("templateValidity: template validity alone, an unbound definition no problem", () => {
+  const paths = (t: unknown, env: DefinitionEnv | null = null) => templateValidity(t, env).map((e) => e.path);
+
+  test("a template with unbound definitions is valid, though it can't yet become a document", () => {
+    const t = parseYaml(
+      "{$definitions: {sig: {s: {public: true}}}, accepts: {columns: {x: {type: {sig: {$ref: s}}}}}}",
+    );
+    expect(paths(t)).toEqual([]);
+    expect(expand(t).paths).toEqual(["$definitions.sig.s"]);
+  });
+
+  test("every other problem of template_to_doc's is a validity problem, at the same path", () => {
+    const t = parseYaml(
+      "{$definitions: {sig: {a: {value: {$ref: b}}, b: {value: {$ref: a}}, u: {public: true}}, type: {t: {value: {sig: {$ref: missing}}}}}}",
+    );
+    expect(paths(t).sort()).toEqual(["$definitions.sig.a", "$definitions.sig.b", "$definitions.type.t.value.sig.$ref"]);
+    expect(paths(example("b5-template"))).toEqual([]);
+  });
+
+  test("an environment makes a free reference valid, and its entries are reported at $env[d]", () => {
+    const t = parseYaml("{accepts: {columns: {x: {type: {sig: {$ref: img}}}}}}");
+    expect(paths(t)).toEqual(["accepts.columns.x.type.sig.$ref"]);
+    expect(paths(t, { defs: { img: { kind: "sig", value: "f64" } } })).toEqual([]);
+    expect(paths(t, { defs: { img: { kind: "sig", value: { $ref: "img" } } } })).toEqual(["$env[0].img"]);
+  });
+});
+
 describe("definition environments: a lexical chain of maps, falling through to the parent", () => {
   const f32 = { tensor: { dkind: "float", dtype: "f32", rank: 3 } };
   const f16 = { tensor: { dkind: "float", dtype: "f16", rank: 3 } };
@@ -441,6 +469,22 @@ describe("a caller's values: plain documents of their kind, read before substitu
     const t = parseYaml("$definitions: {row: {r: {public: true}}}\naccepts: {$ref: r}");
     const r = { $definitions: { sig: { s: { value: "f64" } } }, columns: { x: { type: { sig: "f64" } } } };
     expect(expand(t, { r }).paths).toEqual(["values.r.$definitions"]);
+  });
+
+  test("a refused value is reported once, where the caller wrote it, not where a definition uses it", () => {
+    // b12's private row bundle refers to image: it gives nothing there, and bundle is not read again.
+    const { paths } = expand(example("b12-template"), { image: { tensor: { dkind: "float", rank: 3 } } });
+    expect(paths).toEqual(["values.image.tensor.dtype"]);
+    // So does a reference to a definition that is unbound, or defined twice.
+    const unbound = parseYaml(
+      "$definitions: {sig: {s: {public: true}}, row: {r: {value: {columns: {x: {type: {sig: {$ref: s}}}}}}}}",
+    );
+    expect(expand(unbound).paths).toEqual(["$definitions.sig.s"]);
+    expect(templateValidity(unbound)).toEqual([]);
+    const twice = parseYaml(
+      "$definitions: {sig: {s: {value: f64}}, config: {s: {value: {}}}, row: {r: {value: {columns: {x: {type: {sig: {$ref: s}}}}}}}}",
+    );
+    expect(expand(twice).paths).toEqual(["$definitions"]);
   });
 
   test("a caller's config keeps the documents' escape: $$ref is a literal $ref key", () => {

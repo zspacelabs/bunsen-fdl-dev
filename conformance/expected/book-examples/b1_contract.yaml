@@ -1,0 +1,37 @@
+# conformance/cases/book-examples.yaml, case b1_contract: doc_to_ir.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  columns:
+    image:
+      type:
+        sig:
+          tensor:
+            dkind: float
+            dtype: f32
+            rank: 3
+    gain:
+      type:
+        sig: f64
+        checks:
+          - check: in_range
+            config:
+              lo: 0
+              hi: 4
+    bias:
+      occurs: maybe
+      type:
+        sig:
+          tensor_data:
+            dkind: float
+            dtype: f32
+            rank: 1
+    meta:
+      type:
+        row:
+          undeclared: allow
+          columns:
+            run_id:
+              type:
+                sig: string

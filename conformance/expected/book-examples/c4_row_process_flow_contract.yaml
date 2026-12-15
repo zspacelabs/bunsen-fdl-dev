@@ -1,0 +1,88 @@
+# conformance/cases/book-examples.yaml, case c4_row_process_flow_contract: doc_to_ir.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  label: blur_threshold
+  description: Blurs the image, then thresholds it at level into a mask.
+  accepts:
+    columns:
+      image:
+        type:
+          sig:
+            tensor:
+              dkind: float
+              dtype: f32
+              rank: 3
+      level:
+        type:
+          sig:
+            f64:
+              min: 0
+              max: 1
+  yields:
+    columns:
+      mask:
+        type:
+          sig:
+            tensor:
+              dkind: bool
+              dtype: bool
+              rank: 3
+  stages:
+    - label: blur
+      select:
+        x: image
+      update:
+        image: y
+      op:
+        process: vision::gaussian_blur
+        config:
+          sigma: 1.5
+        accepts:
+          columns:
+            x:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    rank: 3
+        yields:
+          columns:
+            y:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    rank: 3
+    - label: threshold
+      select:
+        x: image
+        t: level
+      write:
+        mask: m
+      op:
+        process: vision::threshold
+        accepts:
+          columns:
+            x:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    rank: 3
+            t:
+              type:
+                sig: f64
+        yields:
+          columns:
+            m:
+              type:
+                sig:
+                  tensor:
+                    dkind: bool
+                    dtype: bool
+                    rank: 3

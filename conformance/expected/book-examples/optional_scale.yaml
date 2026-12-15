@@ -1,0 +1,89 @@
+# conformance/cases/book-examples.yaml, case optional_scale: doc_to_ir.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  label: scale_with_default
+  description: Scales x, by scale if given, else by 1.
+  accepts:
+    columns:
+      x:
+        type:
+          sig:
+            tensor:
+              dkind: float
+              dtype: f32
+              rank: 2
+      scale:
+        occurs: maybe
+        type:
+          sig:
+            f64:
+              finite: true
+  yields:
+    columns:
+      x:
+        type:
+          sig:
+            tensor:
+              dkind: float
+              dtype: f32
+              rank: 2
+  stages:
+    - label: default_scale
+      select:
+        s?: scale?
+      update:
+        scale: s
+      op:
+        process: default
+        config:
+          value: 1
+        accepts:
+          columns:
+            s:
+              occurs: maybe
+              type:
+                sig:
+                  f64:
+                    finite: true
+        yields:
+          columns:
+            s:
+              type:
+                sig:
+                  f64:
+                    finite: true
+    - label: scale_x
+      select:
+        x: x
+        s: scale
+      drop:
+        - scale
+      update:
+        x: y
+      op:
+        process: scale
+        accepts:
+          columns:
+            x:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    rank: 2
+            s:
+              type:
+                sig:
+                  f64:
+                    finite: true
+        yields:
+          columns:
+            y:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    rank: 2

@@ -1,0 +1,6 @@
+# conformance/cases/templates-environments.yaml, case a_reached_entry_not_of_its_kind_is_refused_at_the_entry: template_to_doc.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: refused
+problems:
+  - path: $env[0].bad

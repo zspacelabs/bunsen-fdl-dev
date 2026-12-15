@@ -1,0 +1,15 @@
+# conformance/cases/templates.yaml, case an_anchor_and_its_alias_are_expanded: template_to_doc.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  accepts:
+    columns:
+      x:
+        type:
+          sig: f64
+  yields:
+    columns:
+      y:
+        type:
+          sig: f64
