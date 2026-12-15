@@ -24,23 +24,23 @@ import {
   valueIds,
   valueIdText,
 } from "@fdl/model";
-import { ROOT_DEFINITION } from "@fdl/schema";
+import { ROOT_DEFINITIONS } from "@fdl/schema";
 import { parseText, readProblems, schemaProblems } from "./doc";
 import type { DocumentCheck } from "./rows";
 
-/** A flow document's text, checked against the schema's root definition and read. */
+/** A flow document's text, checked against the contract schema's root definition and read. */
 export function checkFlowDocument(text: string): DocumentCheck<Flow> {
   const parsed = parseText(text);
   if (!parsed.ok) return { yamlError: parsed.error, schema: [], read: [], value: null };
   return checkFlowValue(parsed.value);
 }
 
-/** A parsed flow document, checked against the schema's root definition and read. */
+/** A parsed flow document, checked against the contract schema's root definition and read. */
 export function checkFlowValue(value: unknown): DocumentCheck<Flow> {
   const r = read(readFlow, value);
   return {
     yamlError: null,
-    schema: schemaProblems(ROOT_DEFINITION, value),
+    schema: schemaProblems("contract", ROOT_DEFINITIONS.contract, value),
     read: readProblems(r.errors),
     value: r.value,
   };

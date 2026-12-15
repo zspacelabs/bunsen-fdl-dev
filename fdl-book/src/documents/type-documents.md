@@ -132,14 +132,14 @@ CheckRefDoc = {
   - `check`: The check's name.
   - `config`: A `ConfigValue`. Omitted: `{}`.
 
-Field rules, checked by `doc_to_ir`:
+Field rules, checked by `doc_to_ir`. Those about a spelling (a `Name`, a bound name, a dtype on fdl's list) and the integer bound are form too, and `parse_template` refuses them first; the rest are `doc_to_ir`'s alone ([Form and Field Rules](reading-and-writing.md#form-and-field-rules)).
 
 - A type has exactly one of `sig`, `row` and `list`; `checks` only with `sig` (a list's go inside `list`).
 - A list's `min_len` is not above its `max_len`.
 - Every column name is a `Name`: an ASCII identifier, a letter or `_`, then letters, digits and `_` ([Why Names Are Identifiers](../contracts/terms.md#why-names-are-identifiers)). Namespaces are written as nesting, never as dotted keys.
 - `dtype` is one of fdl's dtypes, and `dkind` is its kind ([Why fdl Owns Its Dtypes](../contracts/terms.md#why-fdl-owns-its-dtypes)); any other dtype is refused.
 - A `check` is a bound name: snake_case segments joined by `::`.
-- A scalar's `min` is not above its `max`, nor its `min_len` above its `max_len`; an `I64`'s limits are integers, a `U64`'s non-negative integers, and for now both lie within ±(2⁵³ − 1), as do `i64` and `u64` values written in a document: a larger integer is refused, never rounded. The schema's `DocumentInt` says the same. An integer literal past that bound is refused by the YAML reader wherever it stands, free-form data included ([YAML 1.2](reading-and-writing.md#yaml-12)); this field rule still holds for an integral float written past it (`1e20`).
+- A scalar's `min` is not above its `max`, nor its `min_len` above its `max_len`; an `I64`'s limits are integers, a `U64`'s non-negative integers, and for now both lie within ±(2⁵³ − 1), as do `i64` and `u64` values written in a document: a larger integer is refused, never rounded. The schemas' `DocumentInt` says the same. An integer literal past that bound is refused by the YAML reader wherever it stands, free-form data included ([YAML 1.2](reading-and-writing.md#yaml-12)); an integral float written past it (`1e20`) is refused where the form takes an integer (a limit, a rank, an axis, a length), by `parse_template`.
 - An `F64`'s `min` and `max` are orderable: numbers or infinities, never NaN, which lies within no order (`{f64: {min: .nan}}` would not even fit itself). The infinities are limits (`{f64: {min: -.inf}}`), and a quoted `'.inf'` is text, refused like any other string. The schema refuses a NaN limit too: a limit is an `ExtendedNumber` (a number, `.inf` or `-.inf`), while free-form data may hold any `FloatNumber`, `.nan` included.
 - The writer emits a scalar kind with no limits as its bare tag.
 - A tensor sig has exactly one of `rank` and `shape`. The writer emits `rank` when every axis is `_`, and `shape` otherwise; `rank` is a written form of one fact, the shape.
@@ -271,7 +271,7 @@ RowTransactionOpDoc = {
   - `accepts`: Omitted: the empty closed row.
   - `yields`: Omitted: the empty closed row.
 
-Field rules, checked by `doc_to_ir`:
+Field rules, checked by `doc_to_ir`; paths and names spelled as their rules say are form too, as above:
 
 - `project` stands alone: beside it only `label`, `description` and `carry`, so `take` with `project` is refused, as `select` with it is. `carry` only with `project`.
 - A `label` is one non-empty line.

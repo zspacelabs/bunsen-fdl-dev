@@ -15,6 +15,7 @@ import {
   columnDoc,
   type Flow,
   flowDoc,
+  formProblems,
   type InputEditRecord,
   isMap,
   type ReadError,
@@ -395,15 +396,19 @@ export function run(c: Case, resultOf: ResultOf): Outcome {
         if (e instanceof YamlError) return documentProblems(e.problems);
         throw e;
       }
-      // TypeScript has no form-only reader: it reads a flow template through
-      // template_to_doc and doc_to_ir, and the other concepts with their
-      // document readers. The corpus's parse_template cases are written so
-      // that this gives the same problems (conformance/README.md).
+      // TypeScript has no template reader of its own: it reads a flow
+      // template through template_to_doc (which checks the document it gives
+      // for its form), and the other concepts with their document readers,
+      // keeping the form's problems: field rules are doc_to_ir's. The
+      // corpus's parse_template cases are written so that this gives the
+      // same problems (conformance/README.md).
       const k = concept(b.concept);
-      if (k === "row_process_flow_contract") {
-        const out = templateToDoc(doc, {}, errs);
-        if (!errs.length) readFlow(out, "", errs);
-      } else docToIr(k, doc, errs);
+      if (k === "row_process_flow_contract") templateToDoc(doc, {}, errs);
+      else {
+        const read: ReadError[] = [];
+        docToIr(k, doc, read);
+        errs.push(...formProblems(read));
+      }
       return errs.length ? documentProblems(errs) : { outcome: "accepted", result: doc };
     }
     case "template_validity": {

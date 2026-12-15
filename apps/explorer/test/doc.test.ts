@@ -17,8 +17,10 @@ describe("documents", () => {
   });
 
   test("schema problems carry their paths", () => {
-    expect(schemaProblems("RowContract", { columns: { x: { type: { sig: "f64" } } } })).toEqual([]);
-    const ps = schemaProblems("RowContract", { columns: { x: { occurs: "often", type: { sig: "f64" } } } });
+    expect(schemaProblems("contract", "RowContractDoc", { columns: { x: { type: { sig: "f64" } } } })).toEqual([]);
+    const ps = schemaProblems("contract", "RowContractDoc", {
+      columns: { x: { occurs: "often", type: { sig: "f64" } } },
+    });
     expect(ps.length).toBeGreaterThan(0);
     expect(ps.map((p) => p.path)).toContain("columns.x.occurs");
   });

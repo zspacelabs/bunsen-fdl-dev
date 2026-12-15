@@ -25,6 +25,7 @@ pinned here too.
 | Case file | What it pins |
 |----|----|
 | `parse-template.yaml` | `parse_template`: form problems; names, dtypes and rank; and YAML 1.2 as fdl reads it (scalars, tags, integers, keys, anchors). |
+| `doc-to-ir.yaml` | `doc_to_ir`'s field rules, each broken alone in a document whose form `parse_template` reads. |
 | `templates.yaml` | Template validity, `template_to_doc` with caller values, `interface`, `unbound`, `template_signature`, on the book's templates and small inline ones. |
 | `templates-environments.yaml` | `template_to_doc` and validity with a definition environment. |
 | `book-examples.yaml` | `doc_to_ir` of the book's documents, `apply` of its transactions, `append` of Assembly's candidates under each rule set, and `assemble` and `validate` (both modes) of every example flow. |
@@ -105,10 +106,12 @@ such; every other operation reads it as a document.
   corpus's mistake, not a result. `assemble` takes a flow with at least one stage. `assemble` appends the flow's stages
   one by one to the flow with its input and output and no stages, and stops at the first that isn't appended.
 
-**`parse_template`'s inputs.** An implementation may read further than form at this stage, resolving references and
-applying the documents' field rules; the corpus's `parse_template` cases are written so that this gives the same
-answer. Each input is a valid template apart from the problems it is about, with no unbound definition, no field rule
-broken but those it is about, and template syntax only in a flow.
+**`parse_template`'s inputs.** `parse_template` checks form alone; a field rule's code is `doc_to_ir`'s
+([Form and Field Rules](../fdl-book/src/documents/reading-and-writing.md#form-and-field-rules)). A runner whose reader
+checks form and field rules in one pass reports only the form's problems for this operation, and one without a template
+reader of its own may read a flow template through `template_to_doc`, which checks the document it gives for its form:
+the corpus's `parse_template` cases are written so that this gives the same answer. Each input is a valid template
+apart from the problems it is about, with no unbound definition, and template syntax only in a flow.
 
 ## Expected Files
 
@@ -161,6 +164,10 @@ Runners today:
 | Rust | `crates/dev/fdl-conformance`, over `bunsen-fdl-templates`: `parse_template`, `template_validity`, `template_to_doc`, `interface`, `unbound`, `template_signature`; it skips `doc_to_ir`, `apply`, `append`, `assemble` and `validate`, counted, with their reason | `cargo test -p fdl-conformance -- --nocapture` (the counts) | none: it checks only |
 
 The expected files of the operations Rust skips are TypeScript's alone until a Rust contracts crate has them.
+
+The [schemas](../fdl-book/src/documents/schema.md)' tests read every case's documents too (`fdl-book-snippets` in Rust,
+`@fdl/schema` in TypeScript), and check each schema against its stage on them, both ways: a new case is a new probe for
+them, and a disagreement is a schema's bug or a stage's.
 
 ## Adding a Case
 

@@ -23,6 +23,7 @@
  */
 import {
   fits,
+  formProblems,
   isMap,
   isName,
   type ProblemCode,
@@ -30,6 +31,7 @@ import {
   type RowContract,
   readColumn,
   readConfig,
+  readFlow,
   readRowContract,
   readSig,
   readValueType,
@@ -143,7 +145,10 @@ function within(path: string, at: string): boolean {
  * reference replaced by what it names and every `$definitions` block
  * removed. Problems are pushed onto `errs`, with their paths in the template,
  * a caller's value's under `$values.<name>`, and an environment entry's at
- * `$env[d].<name>`.
+ * `$env[d].<name>`. A valid template whose body, outside any definition,
+ * isn't of a flow document's form is invalid too: its form problems are
+ * pushed, as `parse_template` finds them (a field rule broken is
+ * `doc_to_ir`'s, not a problem here).
  */
 export function templateToDoc(
   doc: unknown,
@@ -155,6 +160,14 @@ export function templateToDoc(
   const given = new Expansion(errs, NO_VALUES).readValues(doc, values);
   const out = new Expansion(errs, given).flow(doc, envScope(env, errs));
   dedupe(errs, from);
+  if (errs.length === from) {
+    // The result is a document: a body malformed outside any definition
+    // makes the template invalid. Its form only; its field rules are
+    // doc_to_ir's.
+    const read: ReadError[] = [];
+    readFlow(out, "", read);
+    errs.push(...formProblems(read));
+  }
   return out;
 }
 

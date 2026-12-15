@@ -1,0 +1,41 @@
+# The rules of fdl's reading stages that its JSON Schemas can't state, by
+# problem code, and why. Each schema accepts exactly what its stage accepts
+# (template: parse_template; contract: doc_to_ir) but for these: the
+# both-ways tests leave out a document whose every problem carries a code
+# listed here for that schema, and count it. Included by
+# fdl-book/src/documents/schema.md.
+- codes: [yaml_syntax, duplicate_key, key_not_text, unknown_tag, tag_mismatch, recursive_alias, alias_limit]
+  schemas: [template, contract]
+  why: >-
+    A schema checks the data a YAML reader gives, never the text: a text the
+    reader refuses gives it nothing to check.
+- codes: [integer_out_of_range]
+  schemas: [template, contract]
+  why: >-
+    An integer literal beyond ±(2⁵³ − 1) is refused wherever it stands, in
+    free-form data too, while a float literal of any size is not; JSON Schema
+    sees one number for `9007199254740993` and `9007199254740993.0`, so it
+    can't refuse the one and keep the other. (Where a field takes an integer,
+    an i64 or u64 limit, a rank, a length, the schemas do state the bound.)
+- codes: [min_above_max]
+  schemas: [contract]
+  why: >-
+    A limit not above its other end compares two values of one document;
+    JSON Schema compares a value only with constants.
+- codes: [duplicate_path]
+  schemas: [contract]
+  why: >-
+    A path is compared with its marks left out and its nesting flattened (`a`
+    and `a?`, `{x: {a: w}}` and `x.a`, a select key and a take key). The
+    schema refuses only a drop list that repeats one path exactly as
+    written.
+- codes: [mark_conflict]
+  schemas: [contract]
+  why: >-
+    A path take drops, dropped again with other marks, compares a take's
+    values with drop's items, unmarked.
+- codes: [shape_mismatch]
+  schemas: [contract]
+  why: >-
+    A tensor value's data against the shape its description states compares
+    an array's lengths with a product of other values.

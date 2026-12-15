@@ -1,6 +1,6 @@
 /** Reading the editors' YAML, and the problems found in it, each with its path. */
 import type { ReadError } from "@fdl/model";
-import { type DefinitionName, validate } from "@fdl/schema";
+import { type DefinitionName, type SchemaName, validate } from "@fdl/schema";
 import { parseYaml, stringifyYaml } from "@fdl/yaml";
 
 /** A problem, where it is (a dotted path, `(root)` for the document), and what it is. */
@@ -35,13 +35,17 @@ export function pointerToPath(pointer: string): string {
 }
 
 /**
- * Every way `value` fails the schema's `definition`, one problem per path
+ * Every way `value` fails `schema`'s `definition`, one problem per path
  * and message (Ajv reports each failed branch of a `oneOf`, often twice).
  */
-export function schemaProblems(definition: DefinitionName, value: unknown): Problem[] {
+export function schemaProblems<S extends SchemaName>(
+  schema: S,
+  definition: DefinitionName<S>,
+  value: unknown,
+): Problem[] {
   const seen = new Set<string>();
   const out: Problem[] = [];
-  for (const e of validate(definition, value)) {
+  for (const e of validate(schema, definition, value)) {
     const p = { path: pointerToPath(e.instancePath), message: e.message };
     const key = `${p.path}\u0000${p.message}`;
     if (!seen.has(key)) {

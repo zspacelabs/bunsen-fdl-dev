@@ -770,3 +770,30 @@ describe("problem codes and related paths", () => {
     expect(expand(t, {}, env({ kind: "flow", value: 1 })).coded).toEqual(["$env[0].e unknown_variant"]);
   });
 });
+
+describe("template_to_doc gives a document", () => {
+  test("a body malformed outside any definition makes the template invalid: its form's problems, at their paths", () => {
+    const errs: ReadError[] = [];
+    templateToDoc(
+      parseYaml("{accepts: {columns: {x: {type: {sig: f64}}}}, stagse: [], stages: [{op: {proc: p}}]}"),
+      {},
+      errs,
+    );
+    expect(errs.map((e) => `${e.path} ${e.code}`)).toEqual(["stagse unknown_key", "stages[0].op.proc unknown_key"]);
+  });
+
+  test("a field rule the body breaks is doc_to_ir's: the document is given, and doc_to_ir refuses it", () => {
+    const errs: ReadError[] = [];
+    const out = templateToDoc(parseYaml('{label: "two\\nlines", stages: [{op: {config: {k: 1}}}]}'), {}, errs);
+    expect(errs).toEqual([]);
+    const read: ReadError[] = [];
+    readFlow(out, "", read);
+    expect(read.map((e) => `${e.path} ${e.code}`)).toEqual(["label not_one_line", "stages[0].op.config misplaced_key"]);
+  });
+
+  test("a body is checked only when the template is otherwise valid: its problems are the template's", () => {
+    const errs: ReadError[] = [];
+    templateToDoc(parseYaml("{accepts: {$ref: nope}, stagse: []}"), {}, errs);
+    expect(errs.map((e) => `${e.path} ${e.code}`)).toEqual(["accepts.$ref unresolved_reference"]);
+  });
+});

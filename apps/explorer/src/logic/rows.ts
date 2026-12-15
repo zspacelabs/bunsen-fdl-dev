@@ -35,14 +35,14 @@ export interface DocumentCheck<T> {
   readonly value: T | null;
 }
 
-/** A row contract's text, checked against the schema's `RowContract` and read. */
+/** A row contract's text, checked against the contract schema's `RowContractDoc` and read. */
 export function checkContract(text: string): DocumentCheck<RowContract> {
   const parsed = parseText(text);
   if (!parsed.ok) return { yamlError: parsed.error, schema: [], read: [], value: null };
   const r = read(readRowContract, parsed.value);
   return {
     yamlError: null,
-    schema: schemaProblems("RowContract", parsed.value),
+    schema: schemaProblems("contract", "RowContractDoc", parsed.value),
     read: readProblems(r.errors),
     value: r.value,
   };

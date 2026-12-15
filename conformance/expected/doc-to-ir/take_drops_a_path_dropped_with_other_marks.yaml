@@ -1,0 +1,9 @@
+# conformance/cases/doc-to-ir.yaml, case take_drops_a_path_dropped_with_other_marks: doc_to_ir.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: refused
+problems:
+  - path: take.n?
+    code: mark_conflict
+    related:
+      - drop[0]

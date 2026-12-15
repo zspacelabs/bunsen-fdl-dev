@@ -1,0 +1,110 @@
+# doc_to_ir's field rules (fdl-book/src/documents/type-documents.md): the
+# rules of the Doc types beyond their form, each broken alone in a document
+# parse_template reads. parse_template leaves them to doc_to_ir
+# (fdl-book/src/documents/problems.md), and so does the template schema; the
+# contract schema states those JSON Schema can.
+label: doc_to_ir's field rules
+cases:
+  # ── types and sigs ──────────────────────────────────────────────────────
+  - id: a_type_with_a_sig_and_a_row
+    operation: doc_to_ir
+    concept: row_contract
+    document: {text: "{columns: {x: {type: {sig: f64, row: {}}}}}"}
+
+  - id: a_tensor_with_rank_and_shape
+    operation: doc_to_ir
+    concept: row_contract
+    document: {text: "{columns: {x: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 2, shape: [_, 3]}}}}}}"}
+
+  - id: a_dkind_that_isnt_its_dtypes_kind
+    operation: doc_to_ir
+    concept: row_contract
+    document: {text: "{columns: {x: {type: {sig: {tensor: {dkind: int, dtype: f32, rank: 1}}}}}}"}
+
+  - id: checks_on_a_row
+    operation: doc_to_ir
+    concept: row_contract
+    document: {text: "{columns: {x: {type: {row: {}, checks: [{check: finite}]}}}}"}
+
+  - id: checks_beside_a_list
+    operation: doc_to_ir
+    concept: row_contract
+    document: {text: "{columns: {x: {type: {list: {of: {sig: f64}}, checks: [{check: finite}]}}}}"}
+
+  - id: a_min_above_its_max
+    why: a rule the contract schema can't state (it compares two values)
+    operation: doc_to_ir
+    concept: row_contract
+    document: {text: "{columns: {x: {type: {sig: {f64: {min: 2, max: 1}}}}}}"}
+
+  - id: a_list_min_len_above_its_max_len
+    operation: doc_to_ir
+    concept: row_contract
+    document: {text: "{columns: {x: {type: {list: {of: {sig: f64}, min_len: 3, max_len: 1}}}}}"}
+
+  - id: a_nan_limit
+    operation: doc_to_ir
+    concept: row_contract
+    document: {text: "{columns: {x: {type: {sig: {f64: {max: .nan}}}}}}"}
+
+  # ── transactions and flows ──────────────────────────────────────────────
+  - id: a_label_on_two_lines
+    operation: doc_to_ir
+    document: {text: "{label: \"two\\nlines\"}"}
+
+  - id: a_blank_label
+    operation: doc_to_ir
+    document: {text: "{label: \"  \"}"}
+
+  - id: a_config_without_a_process
+    operation: doc_to_ir
+    concept: row_transaction_contract
+    document: {text: "{op: {config: {k: 1}}}"}
+
+  - id: a_key_beside_project
+    operation: doc_to_ir
+    concept: row_transaction_contract
+    document: {text: "{project: {a: a}, drop: [b]}"}
+
+  - id: carry_without_project
+    operation: doc_to_ir
+    concept: row_transaction_contract
+    document: {text: "{carry: true, drop: [a]}"}
+
+  - id: a_path_dropped_twice
+    operation: doc_to_ir
+    concept: row_transaction_contract
+    document: {text: "{drop: [a, a]}"}
+
+  - id: a_path_dropped_twice_with_other_marks
+    why: a rule the contract schema can't state (paths compare unmarked)
+    operation: doc_to_ir
+    concept: row_transaction_contract
+    document: {text: "{drop: [a, a?]}"}
+
+  - id: one_op_path_in_select_and_take
+    why: a rule the contract schema can't state (select and take are one map)
+    operation: doc_to_ir
+    concept: row_transaction_contract
+    document: {text: "{select: {x: a}, take: {x: b}}"}
+
+  - id: take_drops_a_path_dropped_with_other_marks
+    why: a rule the contract schema can't state
+    operation: doc_to_ir
+    concept: row_transaction_contract
+    document: {text: "{take: {n?: x?}, drop: [x]}"}
+
+  - id: a_mark_above_an_op_paths_leaf
+    operation: doc_to_ir
+    concept: row_transaction_contract
+    document: {text: "{select: {x?.a: w}}"}
+
+  - id: a_marked_namespace_key
+    operation: doc_to_ir
+    concept: row_transaction_contract
+    document: {text: "{select: {x?: {a: w}}}"}
+
+  - id: an_empty_constructed_namespace
+    operation: doc_to_ir
+    concept: row_transaction_contract
+    document: {text: "{select: {x: {}}}"}

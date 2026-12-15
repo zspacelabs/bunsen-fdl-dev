@@ -1,9 +1,13 @@
 # conformance/cases/parse-template.yaml, case a_dkind_that_isnt_its_dtypes_kind: parse_template.
 # Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
 # implementation, then bless and review the diff; don't edit this file by hand.
-outcome: refused
-problems:
-  - path: columns.x.type.sig.tensor.dkind
-    code: dkind_mismatch
-    related:
-      - columns.x.type.sig.tensor.dtype
+outcome: accepted
+result:
+  columns:
+    x:
+      type:
+        sig:
+          tensor:
+            dkind: int
+            dtype: f32
+            rank: 1

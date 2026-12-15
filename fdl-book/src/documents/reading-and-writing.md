@@ -13,10 +13,10 @@ text ──parse_template──▶ template ──template_to_doc──▶ docum
 
 | Operation | Takes | Gives | Refuses |
 |----|----|----|----|
-| `parse_template` | text | a template: a tree of the `{TYPE}TemplateDoc` types ([Templates](templates.md)) | YAML it doesn't read ([YAML 1.2](#yaml-12)): a tag other than the core ones, an integer beyond ±(2⁵³ − 1); an unknown key, a value of the wrong shape, a `config` that isn't a `ConfigValue` |
-| `template_to_doc` | a template, values for its interface, a scope | a document, with no references or definitions ([Templates](templates.md)) | an invalid template; an unfilled parameter; a value of the wrong kind, or one holding a reference or a `$definitions` block, each reported under `$values.<name>` |
+| `parse_template` | text | a template: a tree of the `{TYPE}TemplateDoc` types ([Templates](templates.md)) | YAML it doesn't read ([YAML 1.2](#yaml-12)): a tag other than the core ones, an integer beyond ±(2⁵³ − 1); a break of the form: an unknown key, a value of the wrong shape, a misspelled name or path, a dtype off fdl's list, a `config` that isn't a `ConfigValue`; never a field rule ([Form and Field Rules](#form-and-field-rules)) |
+| `template_to_doc` | a template, values for its interface, a scope | a document, with no references or definitions ([Templates](templates.md)) | an invalid template, a body malformed outside any definition included (its form, not its field rules); an unfilled parameter; a value of the wrong kind, or one holding a reference or a `$definitions` block, each reported under `$values.<name>` |
 | `doc_to_template` | a document | the document as a template | nothing |
-| `doc_to_ir` | a document | its semantic value | a Doc type's field rule |
+| `doc_to_ir` | a document | its semantic value | a break of the form; a Doc type's field rule |
 | `ir_to_doc` | a semantic value, legal or not | its document, in canonical form | nothing |
 | `write_template` | a template | text | nothing |
 | `validate` | a semantic value, a validator (which may hold binding interfaces) | a `ValidationReport` ([Validation](validation.md)) | a contract rule; with binding interfaces, a binding they refuse |
@@ -33,9 +33,26 @@ Deserialization: text to a template. It checks form only:
 - every value has the shape its field wants: a string, a number, a list or a map;
 - every `config` is a `ConfigValue` ([Terms, Types and Judgements](../contracts/terms.md)): `config: 2` and `config: [1, 2]` are refused; `.nan` and `.inf` are accepted, and so is a date-like scalar such as `2026-12-07`, which is text ([YAML 1.2](#yaml-12)).
 
-The shape `parse_template` accepts is given as a JSON Schema in [Schema](schema.md). The schema sees the data the YAML reader gives; how a scalar is written, and which written scalars are refused, is the reader's ([YAML 1.2](#yaml-12)).
+- every name, path and process or check name is spelled as its rule says, every dtype and dkind is on [fdl's lists](../contracts/terms.md#why-fdl-owns-its-dtypes), every tensor has an axis, and every integer of the form (a limit, a rank, an axis, a length) lies within ±(2⁵³ − 1), whether written as an integer or as a float with no fraction.
 
-It applies no contract rule. It doesn't check a label's single line, a `config` without a `process`, a repeated name in `drop`, well-formedness, applicability or the fold, and it resolves no name.
+What `parse_template` accepts is given as a JSON Schema, the template schema, in [Schema](schema.md); what `doc_to_ir` accepts, as the contract schema. A schema sees the data the YAML reader gives; how a scalar is written, and which written scalars are refused, is the reader's ([YAML 1.2](#yaml-12)).
+
+It applies no field rule and no contract rule. It doesn't check a label's single line, a `config` without a `process`, a repeated name in `drop`, a dkind against its dtype, well-formedness, applicability or the fold, and it resolves no name.
+
+### Form and Field Rules
+
+A document's rules are split between two stages, and each [problem code](problems.md#the-codes) is raised at one of them:
+
+| Stage | Checks | Codes |
+|----|----|----|
+| `parse_template` | **Form**: what each node is, read off the node alone: known keys, the kind of each value, variants and words of closed lists, required fields, spellings (names, paths, bound names, dtypes and dkinds on fdl's lists, axes), no rank 0, integers within ±(2⁵³ − 1); a template's `$definitions` blocks, definition records and `{$ref}` slots | `unknown_key`, `wrong_kind`, `not_one_variant`, `unknown_variant`, `unknown_dtype`, `missing_field`, `bad_name`, `bad_path`, `rank_zero`, `named_axis`, `integer_out_of_range`, `bare_definition`, and the YAML codes |
+| `doc_to_ir` | The form again, then the **field rules** of [Type Documents](type-documents.md): rules between fields of one node, or between nodes: a dkind is its dtype's kind, exactly one of `rank` and `shape`, exactly one of `sig`, `row` and `list`, `checks` only beside `sig`, a `config` with a `process`, `project` alone and `carry` beside it, limits in order and never NaN, a label on one line, marks where a path takes them, a constructed namespace with an entry, a path or a name written once | `field_conflict`, `misplaced_key`, `misplaced_mark`, `empty_namespace`, `not_one_line`, `dkind_mismatch`, `min_above_max`, `nan_limit`, `shape_mismatch`, `duplicate_path`, `mark_conflict`, `duplicate_name`; for a row's values, `integer_out_of_range` |
+
+Template validity and `template_to_doc` read definitions' values as their kind, field rules included, so a definition's value whose field rule breaks makes the template invalid; a template's body outside any definition is read for its form only, and its field rules are left to `doc_to_ir`. An implementation whose reader checks form and field rules in one pass reports only the form's problems at `parse_template`, as the TypeScript one does.
+
+- **Weighed:** checking everything that can be read off one node at `parse_template`, a dkind against its dtype, say (what the Rust reader first did); or the form alone there, every field rule at `doc_to_ir`.
+- **Chosen:** the form alone. A template is read before its names resolve, and its field rules may need the values a caller gives; and one line between the stages lets each have one schema that accepts exactly what it accepts ([Schema](schema.md)).
+- **What it costs:** a document whose dkind and dtype disagree passes `parse_template` and `template_to_doc`, and is refused only by `doc_to_ir`; an editor that wants to say so as the document is written calls `doc_to_ir`, or checks the contract schema.
 
 ### YAML 1.2
 

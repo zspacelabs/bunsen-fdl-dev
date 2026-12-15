@@ -10,7 +10,6 @@ use crate::{
     DocNodeValue,
     DocPart,
     DocPath,
-    DocProblem,
     DocProblemCode,
     DocReader,
     MapFields,
@@ -23,11 +22,11 @@ use crate::{
 /// written as its bare tag: `{f64: {}}`, `{f64: null}` and `f64` are one sig.
 ///
 /// A sig holds no slot: it is a leaf of the template form. Its reader
-/// applies the form's rules, and these field rules too, since they are read
-/// off one node: a dtype is one of fdl's ([`TensorDType`]), a dkind one of
-/// fdl's kinds and its dtype's kind, and a tensor has at least one axis.
-/// "Exactly one of `rank` and `shape`" beyond "at least one", limits in
-/// order, and no NaN limit are `doc_to_ir`'s.
+/// applies the form's rules only: a dtype is one of fdl's ([`TensorDType`]),
+/// a dkind one of fdl's kinds, a tensor has at least one of `rank` and
+/// `shape` and at least one axis. The field rules are `doc_to_ir`'s, so a
+/// sig may break them: a dkind that isn't its dtype's kind, both `rank` and
+/// `shape`, limits out of order, a NaN limit.
 #[derive(Debug, Clone, PartialEq)]
 pub enum SigDoc {
     /// `{tensor: {dkind, dtype, rank | shape}}`.
@@ -80,7 +79,8 @@ pub enum SigDoc {
 /// The fields of a tensor or tensor-data sig.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TensorSigDoc {
-    /// The element kind: its dtype's kind.
+    /// The element kind; a field rule, `doc_to_ir`'s, says it is its dtype's
+    /// kind.
     pub dkind: TensorDKind,
     /// One of fdl's dtypes.
     pub dtype: TensorDType,
@@ -244,23 +244,6 @@ fn read_element(
         },
     };
     let (dkind, dtype) = (dkind?, dtype?);
-    if dtype.dkind() != dkind {
-        reader.push(
-            DocProblem::new(
-                dkind_path,
-                DocProblemCode::DkindMismatch,
-                format!(
-                    "dtype {} is of kind {}, not {}",
-                    dtype.name(),
-                    dtype.dkind().name(),
-                    dkind.name()
-                ),
-            )
-            .with_related(vec![dtype_path])
-            .with_source(fields.get("dkind").and_then(|n| n.source)),
-        );
-        return None;
-    }
     Some((dkind, dtype))
 }
 
@@ -696,13 +679,19 @@ mod tests {
                 at("sig.tensor.dtype", UnknownDtype)
             ]
         );
+        // A dkind that isn't its dtype's kind is a field rule, doc_to_ir's:
+        // the form reads it.
         let (sig, problems) = read("{tensor: {dkind: int, dtype: f32, rank: 1}}");
-        assert_eq!(sig, None);
-        assert_eq!(problems, [at("sig.tensor.dkind", DkindMismatch)]);
-        let node = read_yaml_tree("{tensor: {dkind: int, dtype: f32, rank: 1}}").unwrap();
-        let mut r = DocReader::new();
-        SigDoc::read_doc(&node, &DocPath::root(), &mut r);
-        assert_eq!(r.problems()[0].related, [DocPath::parse("tensor.dtype")]);
+        assert_eq!(problems, []);
+        assert_eq!(
+            sig,
+            Some(SigDoc::Tensor(TensorSigDoc {
+                dkind: TensorDKind::Int,
+                dtype: TensorDType::F32,
+                rank: Some(1),
+                shape: None,
+            }))
+        );
         assert_eq!(
             codes("{tensor: {dkind: 1, dtype: [f32], rank: 1}}"),
             [

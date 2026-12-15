@@ -756,6 +756,28 @@ pub fn compare(
     (!why.is_empty()).then(|| why.join("\n    "))
 }
 
+/// The `result` of the case `id` of `file`, from its expected file: what an
+/// input `{result_of: id}` reads.
+///
+/// # Errors
+///
+/// No such case, an expected file that can't be read, or one with no result.
+pub fn earlier_result(
+    corpus: &Path,
+    file: &CaseFile,
+    id: &str,
+) -> Result<DocNode, CorpusError> {
+    let case = file
+        .cases
+        .iter()
+        .find(|c| c.id == id)
+        .ok_or_else(|| corpus_error(format!("result_of names no case {id}")))?;
+    let doc = read_file(&expected_file(corpus, case))?;
+    doc.get("result")
+        .cloned()
+        .ok_or_else(|| corpus_error(format!("{id} has no result")))
+}
+
 /// A run of the whole corpus: what ran, what passed, what was skipped, and
 /// every failure.
 #[derive(Debug, Default)]
@@ -815,17 +837,7 @@ pub fn run_corpus(corpus: &Path) -> Result<CorpusRun, CorpusError> {
     let mut out = CorpusRun::default();
     let files = case_files(corpus)?;
     for file in &files {
-        let result_of = |id: &str| -> Result<DocNode, CorpusError> {
-            let case = file
-                .cases
-                .iter()
-                .find(|c| c.id == id)
-                .ok_or_else(|| corpus_error(format!("result_of names no case {id}")))?;
-            let doc = read_file(&expected_file(corpus, case))?;
-            doc.get("result")
-                .cloned()
-                .ok_or_else(|| corpus_error(format!("{id} has no result")))
-        };
+        let result_of = |id: &str| earlier_result(corpus, file, id);
         for case in &file.cases {
             let op = case.operation.clone();
             if SKIPPED_OPERATIONS.iter().any(|(o, _)| *o == op) {
@@ -972,6 +984,26 @@ mod tests {
                 Step::Item(2)
             ]
         );
+    }
+
+    #[test]
+    fn an_earlier_result_is_read_from_its_expected_file() {
+        let files = case_files(&corpus()).unwrap();
+        let file = files.iter().find(|f| f.name == "templates").unwrap();
+        let accepted = file
+            .cases
+            .iter()
+            .find(|c| c.operation == "template_to_doc")
+            .unwrap();
+        let result = earlier_result(&corpus(), file, &accepted.id).unwrap();
+        assert!(result.get("stages").is_some(), "{result:?}");
+        assert!(earlier_result(&corpus(), file, "no_such_case").is_err());
+        let refused = file
+            .cases
+            .iter()
+            .find(|c| c.id == "a_body_malformed_outside_any_definition")
+            .unwrap();
+        assert!(earlier_result(&corpus(), file, &refused.id).is_err());
     }
 
     #[test]

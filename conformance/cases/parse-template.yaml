@@ -134,6 +134,7 @@ cases:
     input: {text: "{columns: {x: {type: {sig: {tensor: {dkind: uint, dtype: u8, rank: 1}}}}}}"}
 
   - id: a_dkind_that_isnt_its_dtypes_kind
+    why: the pairing is a field rule, doc_to_ir's; the form takes any dkind and any dtype from fdl's lists
     operation: parse_template
     concept: row_contract
     input: {text: "{columns: {x: {type: {sig: {tensor: {dkind: int, dtype: f32, rank: 1}}}}}}"}

@@ -3,6 +3,8 @@
 // other paths it involves where it has some.
 import {
   apply,
+  FIELD_RULE_CODES,
+  formProblems,
   PROBLEM_CATEGORIES,
   PROBLEM_CODES,
   REFUSAL_CASES,
@@ -159,6 +161,77 @@ describe("each code at its path", () => {
   });
 });
 
+describe("the stage split: form is parse_template's, field rules doc_to_ir's", () => {
+  test("the field rules' codes are the codes doc_to_ir alone raises", () => {
+    expect([...FIELD_RULE_CODES].sort()).toEqual([
+      "dkind_mismatch",
+      "duplicate_name",
+      "duplicate_path",
+      "empty_namespace",
+      "field_conflict",
+      "mark_conflict",
+      "min_above_max",
+      "misplaced_key",
+      "misplaced_mark",
+      "nan_limit",
+      "not_one_line",
+      "shape_mismatch",
+    ]);
+    for (const c of FIELD_RULE_CODES) expect(Object.keys(PROBLEM_CODES)).toContain(c);
+  });
+
+  test("a form-only reading keeps the form's problems and leaves the field rules out", () => {
+    const errs: ReadError[] = [];
+    readRowContract(
+      parseYaml("{columns: {x: {type: {sig: {tensor: {dkind: int, dtype: f32, rank: 1}}}}, 1st: {type: {sig: f64}}}}"),
+      "",
+      errs,
+    );
+    expect(errs.map((e) => e.code).sort()).toEqual(["bad_name", "dkind_mismatch"]);
+    expect(formProblems(errs).map((e) => `${e.path} ${e.code}`)).toEqual(["columns.1st bad_name"]);
+  });
+
+  test("past a field rule, every part is still read, so the form's problems are found", () => {
+    expect(problems(readRowContract, "{columns: {x: {type: {sig: {f64: {min: x}}, row: {colums: {}}}}}}")).toEqual([
+      "columns.x.type field_conflict",
+      "columns.x.type.sig.f64.min wrong_kind",
+      "columns.x.type.row.colums unknown_key",
+    ]);
+    expect(problems(readRowContract, sig("{tensor: {dkind: int, dtype: i32, rank: 0, shape: [x]}}"))).toEqual([
+      "columns.x.type.sig.tensor field_conflict",
+      "columns.x.type.sig.tensor.shape[0] named_axis",
+      "columns.x.type.sig.tensor.rank rank_zero",
+    ]);
+  });
+
+  test("carry beside no project is misplaced, a field rule; a key no transaction has is unknown, beside project too", () => {
+    expect(problems(readTransaction, "{carry: true, drop: [a]}")).toEqual(["carry misplaced_key"]);
+    expect(problems(readTransaction, "{carry: 1}")).toEqual(["carry wrong_kind"]);
+    expect(problems(readTransaction, "{project: {a: a}, steps: 1, drop: [b]}")).toEqual([
+      "steps unknown_key",
+      "drop misplaced_key",
+    ]);
+  });
+
+  test("every integer of the form is within ±(2⁵³ − 1): a rank, an axis, a length, a limit", () => {
+    const past = "1.0e20";
+    for (const [s, at] of [
+      [`{tensor: {dkind: int, dtype: i32, rank: ${past}}}`, "tensor.rank"],
+      [`{tensor: {dkind: int, dtype: i32, shape: [2, ${past}]}}`, "tensor.shape[1]"],
+      [`{string: {max_len: ${past}}}`, "string.max_len"],
+      [`{u64: {min: ${past}}}`, "u64.min"],
+    ] as const) {
+      expect(problems(readRowContract, sig(s))).toEqual([`columns.x.type.sig.${at} integer_out_of_range`]);
+    }
+    expect(problems(readRowContract, "{columns: {x: {type: {list: {of: {sig: f64}, min_len: 1.0e20}}}}}")).toEqual([
+      "columns.x.type.list.min_len integer_out_of_range",
+    ]);
+    expect(problems(readRowContract, sig("{tensor: {dkind: int, dtype: i32, rank: -1.0e20}}"))).toEqual([
+      "columns.x.type.sig.tensor.rank wrong_kind",
+    ]);
+  });
+});
+
 describe("refusal case categories", () => {
   test("every case has one of the categories", () => {
     for (const category of Object.values(REFUSAL_CASES)) expect(PROBLEM_CATEGORIES).toContain(category);
@@ -177,12 +250,12 @@ describe("refusal case categories", () => {
     expect(categories("drop: [nope]")).toEqual(["drop_undeclared absent"]);
   });
 
-  test("an open op row is malformed, a rule of assembly broken a constraint", () => {
+  test("an open op row is a constraint, as every rule of assembly broken is", () => {
     expect(
       categories(
         "{select: {v: a}, write: {w: v}, op: {accepts: {undeclared: allow, columns: {v: {type: {sig: f64}}}}}}",
       ),
-    ).toContain("open_row malformed");
+    ).toContain("open_row constraint");
     expect(categories("{select: {v: a}, write: {a: v}}")).toEqual(["write_declared constraint"]);
     expect(categories("{select: {v: a}, update: {a: v}, drop: [a]}")).toEqual(["target_conflict constraint"]);
   });
