@@ -15,7 +15,7 @@ import {
   valueNodeEquals,
   valueNodeKey,
 } from "@fdl/model";
-import { parseYaml } from "@fdl/yaml";
+import { parseYaml, YamlError } from "@fdl/yaml";
 import { describe, expect, test } from "vitest";
 import { col, contract, SNIPPETS } from "./support.js";
 
@@ -129,21 +129,30 @@ describe("i64 and u64 limits and values lie within ±(2⁵³ − 1), for now", (
     return [readValue(parseYaml(text), "", errs) !== null, errs.map((e) => e.path)] as const;
   };
 
-  test("a limit outside the range is refused, never rounded", () => {
+  test("an integer literal past the range is refused by the YAML reader, at its path, never rounded", () => {
     expect(sig("{u64: {max: 9007199254740991}}")).toEqual([true, []]);
     expect(sig("{i64: {min: -9007199254740991, max: 9007199254740991}}")).toEqual([true, []]);
+    expect(() => parseYaml("{u64: {max: 9007199254740993}}")).toThrow(YamlError);
+    expect(() => parseYaml("{u64: 9007199254740993}")).toThrow(YamlError);
+  });
+
+  // Data that reaches the reader by another way than an integer literal: a
+  // float literal, which the YAML reader keeps, or data built in code.
+  test("a limit outside the range is refused, never rounded", () => {
     // 2⁵³ itself, and 2⁵³ + 1, which a double rounds to 2⁵³.
-    expect(sig("{u64: {max: 9007199254740992}}")).toEqual([false, ["u64.max"]]);
-    expect(sig("{u64: {max: 9007199254740993}}")).toEqual([false, ["u64.max"]]);
-    expect(sig("{i64: {min: -9007199254740993}}")).toEqual([false, ["i64.min"]]);
+    expect(sig("{u64: {max: !!float 9007199254740992}}")).toEqual([false, ["u64.max"]]);
+    expect(sig("{u64: {max: 9007199254740993.0}}")).toEqual([false, ["u64.max"]]);
+    expect(sig("{i64: {min: -9007199254740993.0}}")).toEqual([false, ["i64.min"]]);
+    // An integral float within the range is an integer limit.
+    expect(sig("{u64: {max: !!float 3}}")).toEqual([true, []]);
   });
 
   test("a value written in a document is refused the same way", () => {
     expect(value("{u64: 9007199254740991}")).toEqual([true, []]);
-    expect(value("{u64: 9007199254740993}")).toEqual([false, ["u64"]]);
-    expect(value("{i64: -9007199254740993}")).toEqual([false, ["i64"]]);
+    expect(value("{u64: 9007199254740993.0}")).toEqual([false, ["u64"]]);
+    expect(value("{i64: -9007199254740993.0}")).toEqual([false, ["i64"]]);
     // f64 values are doubles: no such limit.
-    expect(value("{f64: 9007199254740993}")).toEqual([true, []]);
+    expect(value("{f64: 9007199254740993.0}")).toEqual([true, []]);
   });
 });
 

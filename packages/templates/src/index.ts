@@ -9,6 +9,10 @@
  * document root's definitions marked `public` are the template's interface:
  * a caller's value replaces the definition's own. A value must fit the
  * definition's bound.
+ *
+ * A caller's value is a plain document of its definition's kind: it holds no
+ * references and no definitions, and is read as its kind before it is
+ * substituted. Its problems are reported at `values.<name>`.
  */
 import {
   fits,
@@ -17,17 +21,18 @@ import {
   type ReadError,
   type RowContract,
   readColumn,
+  readConfig,
   readRowContract,
   readSig,
   readValueType,
 } from "@fdl/model";
 
-/** The definition kinds. */
+/** The definition kinds, in their canonical order. */
 export const DEFINITION_KINDS = ["sig", "type", "column", "row", "config"] as const;
 
 export type DefinitionKind = (typeof DEFINITION_KINDS)[number];
 
-/** Why a definition's name is refused. A refused name is still defined, so its uses resolve and say nothing more. */
+/** Why a definition's name is refused. */
 const NOT_A_NAME = "a definition name is a Name, an ASCII identifier: a letter or _, then letters, digits and _";
 
 /** Values for a template's public definitions, by name. */
@@ -35,16 +40,27 @@ export type TemplateValues = Readonly<Record<string, unknown>>;
 
 type DocMap = Record<string, unknown>;
 
+/** The keys of a definition record. */
+const RECORD_KEYS = ["description", "value", "bound", "public"];
+
+/** Where a caller's value `name` is reported. */
+function valuesPath(name: string): string {
+  return `values.${name}`;
+}
+
 interface Definition {
   readonly kind: DefinitionKind;
+  readonly name: string;
   /** Its value; undefined when it is unbound (already reported). */
   readonly body: unknown;
   readonly scope: Scope;
   readonly path: string;
-  /** Where its value was given: `<path>.value`, or the name, for a caller's value. */
+  /** Where its value was given: `<path>.value`, or `values.<name>`, for a caller's value. */
   readonly valuePath: string;
   /** An entry of an environment given from outside: its value is checked when a reference reaches it. */
   readonly outside?: true;
+  /** A name defined in several groups of one block: already reported, so a reference to it gives nothing. */
+  readonly ambiguous?: true;
 }
 
 /** One definition given from outside the template: its kind and its value. */
@@ -71,7 +87,19 @@ interface Scope {
   readonly defs: Map<string, Definition>;
   /** On the outermost scope: the definitions being expanded, to refuse one that depends on itself. */
   readonly active?: Set<Definition>;
+  /** On the outermost scope of a caller's value: it is a plain document, so a reference or a block in it is refused. */
+  readonly callerValue?: true;
 }
+
+/** The caller's values for the interface, read before any is substituted. */
+interface GivenValues {
+  /** The values read as their kind, as the caller wrote them. */
+  readonly accepted: ReadonlyMap<string, unknown>;
+  /** The names whose values were refused: their definitions give nothing. */
+  readonly refused: ReadonlySet<string>;
+}
+
+const NO_VALUES: GivenValues = { accepted: new Map(), refused: new Set() };
 
 function join(path: string, key: string): string {
   return path ? `${path}.${key}` : key;
@@ -85,15 +113,17 @@ function isKind(k: string): k is DefinitionKind {
   return (DEFINITION_KINDS as readonly string[]).includes(k);
 }
 
-/** `{$ref: name}`. */
-function isRef(x: unknown): x is { $ref: string } {
-  return isMap(x) && Object.keys(x).length === 1 && typeof x.$ref === "string";
+/** `{$ref: name}`: a map whose only key is `$ref`, whatever its name holds (a name that isn't text is refused). */
+function isRef(x: unknown): x is { $ref: unknown } {
+  return isMap(x) && Object.keys(x).length === 1 && "$ref" in x;
 }
 
 /**
  * `template_to_doc(t, values)`: the document a template stands for, every
  * reference replaced by what it names and every `$definitions` block
- * removed. Problems are pushed onto `errs`, with their paths in the template.
+ * removed. Problems are pushed onto `errs`, with their paths in the template,
+ * a caller's value's at `values.<name>`, and an environment entry's at
+ * `$env[d].<name>`.
  */
 export function templateToDoc(
   doc: unknown,
@@ -102,8 +132,8 @@ export function templateToDoc(
   env: DefinitionEnv | null = null,
 ): unknown {
   const from = errs.length;
-  checkValues(doc, values, errs);
-  const out = expandFlow(doc, envScope(env, errs), "", errs, values);
+  const given = readValues(doc, values, errs);
+  const out = expandFlow(doc, envScope(env, errs), "", errs, given);
   dedupe(errs, from);
   return out;
 }
@@ -129,6 +159,7 @@ function envScope(env: DefinitionEnv | null, errs: ReadError[]): Scope {
       }
       const def: Definition = {
         kind: entry.kind,
+        name,
         body: entry.value,
         scope: level,
         path,
@@ -142,16 +173,39 @@ function envScope(env: DefinitionEnv | null, errs: ReadError[]): Scope {
   return scope;
 }
 
-/** Refuses each name of `values` that isn't in the interface of `doc`. */
-function checkValues(doc: unknown, values: TemplateValues, errs: ReadError[]): void {
+/**
+ * Reads the caller's values, before any is substituted. Each must name a
+ * public root definition of `doc`, and be a plain document of its kind: no
+ * reference and no `$definitions` in it, and read as its kind. A config keeps
+ * the documents' escape: `$$ref` is a literal `$ref` key. Problems are
+ * reported at `values.<name>`; a refused value is not substituted.
+ */
+function readValues(doc: unknown, values: TemplateValues, errs: ReadError[]): GivenValues {
   const block = isMap(doc) && isMap(doc.$definitions) ? doc.$definitions : {};
-  for (const name of Object.keys(values)) {
-    const kind = DEFINITION_KINDS.find((k) => isMap(block[k]) && name in block[k]);
-    if (!kind) err(errs, name, `'${name}' is not in the template's interface`);
+  const accepted = new Map<string, unknown>();
+  const refused = new Set<string>();
+  for (const [name, value] of Object.entries(values)) {
+    const path = valuesPath(name);
+    const kinds = DEFINITION_KINDS.filter((k) => isMap(block[k]) && Object.hasOwn(block[k], name));
+    const kind = kinds[0];
+    if (!kind) err(errs, path, `'${name}' is not in the template's interface`);
     else if ((block[kind] as Record<string, DocMap>)[name]?.public !== true) {
-      err(errs, name, `'${name}' is private: not in the template's interface`);
+      err(errs, path, `'${name}' is private: not in the template's interface`);
     }
+    // A name defined in several groups is reported where it is defined; its value goes nowhere.
+    if (!kind || kinds.length > 1 || (block[kind] as Record<string, DocMap>)[name]?.public !== true) continue;
+    const before = errs.length;
+    const v = slot(kind, value, callerScope(), path, errs, NO_VALUES);
+    if (errs.length === before) readAsKind(kind, v, path, errs);
+    if (errs.length > before) refused.add(name);
+    else accepted.set(name, value);
   }
+  return { accepted, refused };
+}
+
+/** The scope a caller's value is read in: none of the template's names, and no references at all. */
+function callerScope(): Scope {
+  return { parent: null, defs: new Map(), callerValue: true };
 }
 
 /** Keeps each problem once: a definition reached from several places reports once. */
@@ -181,15 +235,17 @@ export interface InterfaceEntry {
 
 /**
  * `interface(t)`: the template's public root definitions, each one's name,
- * kind, description, bound and value, in the order they are written. Those
- * with no value are `unbound(t)`: a caller must give each one a value.
- * Malformed definitions are skipped; `templateToDoc` reports them.
+ * kind, description, bound and value, in the canonical group order (sig,
+ * type, column, row, config), and within a group in the order they are
+ * written. Those with no value are `unbound(t)`: a caller must give each one
+ * a value. Malformed definitions are skipped; `templateToDoc` reports them.
  */
 export function templateInterface(doc: unknown): InterfaceEntry[] {
   const block = isMap(doc) && isMap(doc.$definitions) ? doc.$definitions : {};
   const out: InterfaceEntry[] = [];
-  for (const [kind, defs] of Object.entries(block)) {
-    if (!isKind(kind) || !isMap(defs)) continue;
+  for (const kind of DEFINITION_KINDS) {
+    const defs = block[kind];
+    if (!isMap(defs)) continue;
     for (const [name, d] of Object.entries(defs)) {
       if (!isMap(d) || d.public !== true) continue;
       out.push({
@@ -214,8 +270,9 @@ function cloneDoc(x: unknown): unknown {
 
 /** The names a node refers to: every `{$ref: name}` in it. */
 function refsIn(x: unknown, out: Set<string> = new Set()): Set<string> {
-  if (isRef(x)) out.add(x.$ref);
-  else if (Array.isArray(x)) for (const e of x) refsIn(e, out);
+  if (isRef(x)) {
+    if (typeof x.$ref === "string") out.add(x.$ref);
+  } else if (Array.isArray(x)) for (const e of x) refsIn(e, out);
   else if (isMap(x)) for (const e of Object.values(x)) refsIn(e, out);
   return out;
 }
@@ -259,64 +316,133 @@ export function templateSignature(doc: unknown): DocMap {
 }
 
 /** Reads a node's `$definitions` block into a scope, or returns `parent` if it has none. */
-function scopeOf(node: unknown, parent: Scope, path: string, errs: ReadError[], values: TemplateValues): Scope {
+function scopeOf(node: unknown, parent: Scope, path: string, errs: ReadError[], given: GivenValues): Scope {
   if (!isMap(node) || !("$definitions" in node)) return parent;
+  const blockPath = join(path, "$definitions");
+  if (outermost(parent).callerValue) {
+    err(errs, blockPath, "a caller's value is a plain document of its kind: it holds no definitions");
+    return parent;
+  }
   // The document's root block is the one at path "": every other block is nested.
   const isRoot = path === "";
   const scope: Scope = { parent, defs: new Map() };
   const block = isMap(node.$definitions) ? node.$definitions : {};
-  const blockPath = join(path, "$definitions");
-  const bounded: [Definition, unknown][] = [];
-  for (const [kind, defs] of Object.entries(block)) {
+  for (const kind of Object.keys(block)) {
     if (!isKind(kind)) {
       err(errs, join(blockPath, kind), `unknown definition kind; expected one of: ${DEFINITION_KINDS.join(", ")}`);
+    }
+  }
+  // Every definition, in the canonical group order.
+  const all: Definition[] = [];
+  const bounded: [Definition, unknown][] = [];
+  for (const kind of DEFINITION_KINDS) {
+    const defs = block[kind];
+    for (const [name, d] of Object.entries(isMap(defs) ? defs : {})) {
+      const def = readDefinition(kind, name, d, scope, join(join(blockPath, kind), name), isRoot, errs, given);
+      all.push(def);
+      if (def.body !== undefined && isMap(d) && "bound" in d && kind !== "config") bounded.push([def, d.bound]);
+    }
+  }
+  // A name is defined once in a block, whatever its group. One defined in
+  // several groups is one problem, listing every definition of it in the
+  // canonical group order, none singled out; a reference to it gives nothing.
+  const byName = new Map<string, Definition[]>();
+  for (const def of all) byName.set(def.name, [...(byName.get(def.name) ?? []), def]);
+  for (const [name, defs] of byName) {
+    const first = defs[0] as Definition;
+    if (defs.length === 1) {
+      scope.defs.set(name, first);
       continue;
     }
-    for (const [name, d] of Object.entries(isMap(defs) ? defs : {})) {
-      const p = join(join(blockPath, kind), name);
-      if (!isName(name)) err(errs, p, NOT_A_NAME);
-      if (scope.defs.has(name)) err(errs, p, `'${name}' is defined twice in this block`);
-      if (!isMap(d) || Object.keys(d).some((k) => !["description", "value", "bound", "public"].includes(k))) {
-        err(errs, p, "a definition is {description?, value?, bound?, public?}");
-        continue;
-      }
-      if (kind === "config" && "bound" in d) err(errs, join(p, "bound"), "a config has no fit, so no bound");
-      if (!isRoot && d.public === true) err(errs, join(p, "public"), "a nested definition is always private");
-      const pub = isRoot && d.public === true;
-      if (!pub && !("value" in d)) err(errs, p, "a private definition needs a value: mark it public, or give it one");
-      const value = pub && name in values ? values[name] : d.value;
-      if (value === undefined && pub) err(errs, p, `'${name}' is unbound: give it a value`);
-      // An unbound definition still shadows: its uses resolve to it, and give nothing.
-      const valuePath = pub && name in values ? name : join(p, "value");
-      const def: Definition = { kind, body: value, scope, path: p, valuePath };
-      scope.defs.set(name, def);
-      if (value !== undefined && "bound" in d && kind !== "config") bounded.push([def, d.bound]);
-    }
+    const where = defs.map((d) => d.path).join(", ");
+    err(
+      errs,
+      blockPath,
+      `'${name}' is defined in ${defs.length} groups of one block: ${where}; a name is defined once`,
+    );
+    scope.defs.set(name, { ...first, body: undefined, ambiguous: true });
   }
   // Every definition is checked, used or not: each reference in it must
   // resolve, and its value must be of its group's kind. A value that is a
   // reference is checked where its definition is, so its problems are not
   // reported twice.
   const read = new Map<Definition, RowContract | null>();
-  for (const def of scope.defs.values()) {
+  for (const def of all) {
     if (def.body === undefined) continue;
     const before = errs.length;
-    const v = slot(def.kind, def.body, scope, def.path, errs, values);
+    const v = slot(def.kind, def.body, def.scope, def.valuePath, errs, given);
     // A value whose references failed is already refused; reading it would only repeat that.
-    if (v === null || def.kind === "config" || errs.length > before) continue;
-    read.set(def, asRow(def.kind, v, def.valuePath, isRef(def.body) ? [] : errs));
+    if (v === null || errs.length > before) continue;
+    read.set(def, readAsKind(def.kind, v, def.valuePath, isRef(def.body) ? [] : errs));
   }
   // value ≤ bound, on the two with their references resolved. A bound that
   // isn't of its group's kind is refused, never skipped.
   for (const [def, bound] of bounded) {
-    if (def.kind === "config") continue;
     const boundPath = join(def.path, "bound");
-    const b = slot(def.kind, bound, scope, boundPath, errs, values);
-    const rb = b === null ? null : asRow(def.kind, b, boundPath, isRef(bound) ? [] : errs);
+    const b = slot(def.kind, bound, scope, boundPath, errs, given);
+    const rb = b === null ? null : readAsKind(def.kind, b, boundPath, isRef(bound) ? [] : errs);
     const rv = read.get(def);
     if (rv && rb && fits(rv, rb).length) err(errs, def.path, "its value doesn't fit its bound");
   }
   return scope;
+}
+
+/**
+ * One definition of a block: a record `{description?, value?, bound?,
+ * public?}`. A public root definition takes the caller's value, if given. A
+ * definition that isn't a well-formed record is refused, and gives nothing.
+ */
+function readDefinition(
+  kind: DefinitionKind,
+  name: string,
+  d: unknown,
+  scope: Scope,
+  p: string,
+  isRoot: boolean,
+  errs: ReadError[],
+  given: GivenValues,
+): Definition {
+  // A definition refused here is already reported: its uses give nothing.
+  const broken: Definition = { kind, name, body: undefined, scope, path: p, valuePath: join(p, "value") };
+  // A refused name is still defined, so its uses resolve and say nothing more.
+  if (!isName(name)) err(errs, p, NOT_A_NAME);
+  const keys = isMap(d) ? Object.keys(d) : [];
+  // A bare value written where a record stands: one problem, at the definition.
+  if (!isMap(d) || (keys.length > 0 && !keys.some((k) => RECORD_KEYS.includes(k)))) {
+    err(errs, p, `a definition is a record; to give it a value, write \`${name}: {value: …}\``);
+    return broken;
+  }
+  const unknown = keys.filter((k) => !RECORD_KEYS.includes(k));
+  for (const k of unknown) {
+    err(errs, join(p, k), `unknown key '${k}'; a definition is {${RECORD_KEYS.join("?, ")}?}`);
+  }
+  if (unknown.length) return broken;
+  if (kind === "config" && "bound" in d) err(errs, join(p, "bound"), "a config has no fit, so no bound");
+  if (!isRoot && d.public === true) err(errs, join(p, "public"), "a nested definition is always private");
+  const pub = isRoot && d.public === true;
+  if (!pub && !("value" in d)) err(errs, p, "a private definition needs a value: mark it public, or give it one");
+  // A caller's value replaces the default; one that was refused gives nothing.
+  if (pub && given.refused.has(name)) return { ...broken, valuePath: valuesPath(name) };
+  if (pub && given.accepted.has(name)) {
+    const body = given.accepted.get(name);
+    return { kind, name, body, scope: callerScope(), path: p, valuePath: valuesPath(name) };
+  }
+  if (d.value === undefined && pub) err(errs, p, `'${name}' is unbound: give it a value`);
+  // An unbound definition still shadows: its uses resolve to it, and give nothing.
+  return { kind, name, body: d.value, scope, path: p, valuePath: join(p, "value") };
+}
+
+/**
+ * A value of `kind`, read as its kind: a config as a `ConfigValue`, and the
+ * others as the row fit compares them ({@link asRow}). Read problems are
+ * pushed onto `errs` at `path`.
+ */
+function readAsKind(kind: DefinitionKind, x: unknown, path: string, errs: ReadError[]): RowContract | null {
+  if (kind === "config") {
+    readConfig(x, path, errs);
+    return null;
+  }
+  return asRow(kind, x, path, errs);
 }
 
 /**
@@ -349,7 +475,7 @@ function lookup(scope: Scope | null, name: string): Definition | null {
   return null;
 }
 
-type Expand = (x: unknown, scope: Scope, path: string, errs: ReadError[], values: TemplateValues) => unknown;
+type Expand = (x: unknown, scope: Scope, path: string, errs: ReadError[], given: GivenValues) => unknown;
 
 const EXPAND: Readonly<Record<DefinitionKind, Expand>> = {
   sig: (x) => x,
@@ -369,22 +495,33 @@ function slot(
   scope: Scope,
   path: string,
   errs: ReadError[],
-  values: TemplateValues,
+  given: GivenValues,
 ): unknown {
   if (kind === "config" && isMap(x) && "$$ref" in x) {
     const { $$ref, ...rest } = x;
     return { ...rest, $ref: $$ref };
   }
-  if (!isRef(x)) return EXPAND[kind](x, scope, path, errs, values);
+  if (!isRef(x)) return EXPAND[kind](x, scope, path, errs, given);
+  const refPath = join(path, "$ref");
+  if (outermost(scope).callerValue) {
+    err(errs, refPath, "a caller's value is a plain document of its kind: it holds no references");
+    return null;
+  }
+  if (typeof x.$ref !== "string") {
+    err(errs, refPath, "a reference's name is text");
+    return null;
+  }
   const def = lookup(scope, x.$ref);
   if (!def) {
-    err(errs, join(path, "$ref"), `no definition '${x.$ref}' in scope`);
+    err(errs, refPath, `no definition '${x.$ref}' in scope`);
     return null;
   }
+  if (def.ambiguous) return null;
   if (def.kind !== kind) {
-    err(errs, join(path, "$ref"), `'${x.$ref}' is a ${def.kind}; this slot takes a ${kind}`);
+    err(errs, refPath, `'${x.$ref}' is a ${def.kind}; this slot takes a ${kind}`);
     return null;
   }
+  // A definition with no value (unbound, or refused) is already reported: its uses give nothing.
   if (def.body === undefined) return null;
   // A definition reached again while it is being expanded depends on itself,
   // directly or through the definitions its value refers to. Its body goes
@@ -396,13 +533,11 @@ function slot(
   }
   active.add(def);
   const before = errs.length;
-  const out = slot(kind, def.body, def.scope, def.path, errs, values);
+  const out = slot(kind, def.body, def.scope, def.valuePath, errs, given);
   active.delete(def);
   // An environment's entry is checked against its kind where it is used, as a
   // template's own definitions are where they are defined.
-  if (def.outside && out !== null && kind !== "config" && errs.length === before) {
-    asRow(kind, out, def.valuePath, errs);
-  }
+  if (def.outside && out !== null && errs.length === before) readAsKind(kind, out, def.valuePath, errs);
   return out;
 }
 
@@ -417,70 +552,70 @@ function withoutDefs(x: DocMap): DocMap {
   return y;
 }
 
-function expandRow(x: unknown, scope: Scope, path: string, errs: ReadError[], values: TemplateValues): unknown {
+function expandRow(x: unknown, scope: Scope, path: string, errs: ReadError[], given: GivenValues): unknown {
   if (!isMap(x)) return x;
-  const sc = scopeOf(x, scope, path, errs, values);
+  const sc = scopeOf(x, scope, path, errs, given);
   const y = withoutDefs(x);
   if (isMap(y.columns)) {
     const cols: DocMap = {};
     for (const [c, col] of Object.entries(y.columns)) {
-      cols[c] = slot("column", col, sc, join(join(path, "columns"), c), errs, values);
+      cols[c] = slot("column", col, sc, join(join(path, "columns"), c), errs, given);
     }
     y.columns = cols;
   }
   return y;
 }
 
-function expandColumn(x: unknown, scope: Scope, path: string, errs: ReadError[], values: TemplateValues): unknown {
+function expandColumn(x: unknown, scope: Scope, path: string, errs: ReadError[], given: GivenValues): unknown {
   if (!isMap(x)) return x;
   const y = { ...x };
-  if ("type" in y) y.type = slot("type", y.type, scope, join(path, "type"), errs, values);
+  if ("type" in y) y.type = slot("type", y.type, scope, join(path, "type"), errs, given);
   return y;
 }
 
-function expandType(x: unknown, scope: Scope, path: string, errs: ReadError[], values: TemplateValues): unknown {
+function expandType(x: unknown, scope: Scope, path: string, errs: ReadError[], given: GivenValues): unknown {
   if (!isMap(x)) return x;
   const y = { ...x };
-  if ("sig" in y) y.sig = slot("sig", y.sig, scope, join(path, "sig"), errs, values);
-  if ("row" in y) y.row = slot("row", y.row, scope, join(path, "row"), errs, values);
+  if ("sig" in y) y.sig = slot("sig", y.sig, scope, join(path, "sig"), errs, given);
+  if ("row" in y) y.row = slot("row", y.row, scope, join(path, "row"), errs, given);
   if (isMap(y.list) && "of" in y.list) {
-    y.list = { ...y.list, of: slot("type", y.list.of, scope, join(join(path, "list"), "of"), errs, values) };
+    y.list = { ...y.list, of: slot("type", y.list.of, scope, join(join(path, "list"), "of"), errs, given) };
   }
   if (Array.isArray(y.checks)) {
     y.checks = y.checks.map((c: unknown, i) =>
       isMap(c) && "config" in c
-        ? { ...c, config: slot("config", c.config, scope, `${join(path, "checks")}[${i}].config`, errs, values) }
+        ? { ...c, config: slot("config", c.config, scope, `${join(path, "checks")}[${i}].config`, errs, given) }
         : c,
     );
   }
   return y;
 }
 
-function expandTransaction(x: unknown, scope: Scope, path: string, errs: ReadError[], values: TemplateValues): unknown {
+function expandTransaction(x: unknown, scope: Scope, path: string, errs: ReadError[], given: GivenValues): unknown {
   if (!isMap(x)) return x;
-  const sc = scopeOf(x, scope, path, errs, values);
+  const sc = scopeOf(x, scope, path, errs, given);
   const y = withoutDefs(x);
   if (isMap(y.op)) {
     const op = { ...y.op };
     const opPath = join(path, "op");
     for (const k of ["accepts", "yields"]) {
-      if (k in op) op[k] = slot("row", op[k], sc, join(opPath, k), errs, values);
+      if (k in op) op[k] = slot("row", op[k], sc, join(opPath, k), errs, given);
     }
-    if ("config" in op) op.config = slot("config", op.config, sc, join(opPath, "config"), errs, values);
+    if ("config" in op) op.config = slot("config", op.config, sc, join(opPath, "config"), errs, given);
     y.op = op;
   }
   return y;
 }
 
-function expandFlow(x: unknown, scope: Scope, path: string, errs: ReadError[], values: TemplateValues): unknown {
+function expandFlow(x: unknown, scope: Scope, path: string, errs: ReadError[], given: GivenValues): unknown {
   if (!isMap(x)) return x;
-  const sc = scopeOf(x, scope, path, errs, values);
+  const sc = scopeOf(x, scope, path, errs, given);
   const y = withoutDefs(x);
   for (const k of ["accepts", "yields"]) {
-    if (k in y) y[k] = slot("row", y[k], sc, join(path, k), errs, values);
+    if (k in y) y[k] = slot("row", y[k], sc, join(path, k), errs, given);
   }
   if (Array.isArray(y.stages)) {
-    y.stages = y.stages.map((t: unknown, i) => expandTransaction(t, sc, `${join(path, "stages")}[${i}]`, errs, values));
+    y.stages = y.stages.map((t: unknown, i) => expandTransaction(t, sc, `${join(path, "stages")}[${i}]`, errs, given));
   }
   return y;
 }

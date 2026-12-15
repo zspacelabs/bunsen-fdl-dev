@@ -13,8 +13,8 @@ text ──parse_template──▶ template ──template_to_doc──▶ docum
 
 | Operation | Takes | Gives | Refuses |
 |----|----|----|----|
-| `parse_template` | text | a template: a tree of the `{TYPE}TemplateDoc` types ([Templates](templates.md)) | an unknown key, an unknown tag, a value of the wrong shape, a `config` that isn't a `ConfigValue` |
-| `template_to_doc` | a template, values for its interface, a scope | a document, with no references or definitions ([Templates](templates.md)) | an invalid template; an unfilled parameter; a value of the wrong kind |
+| `parse_template` | text | a template: a tree of the `{TYPE}TemplateDoc` types ([Templates](templates.md)) | YAML it doesn't read ([YAML 1.2](#yaml-12)): a tag other than the core ones, an integer beyond ±(2⁵³ − 1); an unknown key, a value of the wrong shape, a `config` that isn't a `ConfigValue` |
+| `template_to_doc` | a template, values for its interface, a scope | a document, with no references or definitions ([Templates](templates.md)) | an invalid template; an unfilled parameter; a value of the wrong kind, or one holding a reference |
 | `doc_to_template` | a document | the document as a template | nothing |
 | `doc_to_ir` | a document | its semantic value | a Doc type's field rule |
 | `ir_to_doc` | a semantic value, legal or not | its document, in canonical form | nothing |
@@ -31,13 +31,35 @@ Deserialization: text to a template. It checks form only:
 - every key is known; an unknown key is refused; `$ref` and `$definitions` are known where [Templates](templates.md) allows them;
 - every variant tag names a case: `occurs: sometimes` is refused;
 - every value has the shape its field wants: a string, a number, a list or a map;
-- every `config` is a `ConfigValue` ([Terms, Types and Judgements](../contracts/terms.md)): `config: 2`, `config: [1, 2]` and a date in a config are refused; `.nan` and `.inf` are accepted.
+- every `config` is a `ConfigValue` ([Terms, Types and Judgements](../contracts/terms.md)): `config: 2` and `config: [1, 2]` are refused; `.nan` and `.inf` are accepted, and so is a date-like scalar such as `2026-12-07`, which is text ([YAML 1.2](#yaml-12)).
 
-**YAML 1.2.** Documents are read with YAML 1.2's core schema: only `true` and `false` are booleans, so `y`, `yes` and `on` are names, not booleans, and a number with a leading `0` is decimal. The shape `parse_template` accepts is given as a JSON Schema in [Schema](schema.md).
-
-**YAML anchors and aliases.** A compliant parser supports standard YAML anchor and alias expansion (`&name`, `*name`): an alias stands for a copy of the node its anchor marks, and the document holds the expanded tree. The expansion is one-directional. The document doesn't record what was shared, and `write_template` never emits an anchor or an alias, so text written with them reads back as the same document but is written out expanded. A parser may limit how far aliases expand, and refuses a document past that limit.
+The shape `parse_template` accepts is given as a JSON Schema in [Schema](schema.md). The schema sees the data the YAML reader gives; how a scalar is written, and which written scalars are refused, is the reader's ([YAML 1.2](#yaml-12)).
 
 It applies no contract rule. It doesn't check a label's single line, a `config` without a `process`, a repeated name in `drop`, well-formedness, applicability or the fold, and it resolves no name.
+
+### YAML 1.2
+
+Documents are read with YAML 1.2's core schema. YAML 1.1 and the libraries that follow it read many plain scalars as something else (`yes` as a boolean, `017` as octal, `1_000` as a thousand, `2026-12-07` as a timestamp); the core schema gives every plain scalar one reading, so every implementation reads a text to the same tree.
+
+| Written | Read as | Note |
+|----|----|----|
+| `true`, `false` (also `True`, `TRUE`, …) | a boolean | `y`, `yes`, `on` and `no` are text, so they are names |
+| `~`, `null`, nothing | null | |
+| `17`, `-3`, `017` | an integer | decimal: a leading `0` doesn't make it octal, so `017` is 17 |
+| `0o17`, `0x1f` | an integer | octal 15 and hex 31; the core schema has no other bases, and no sign on them |
+| `1.5`, `1e3`, `.inf`, `-.inf`, `.nan` | a float | |
+| `1_000`, `2026-12-07`, `0X1F` | text | no core form matches them |
+| `9007199254740993` | refused, at its path | an integer beyond ±(2⁵³ − 1) |
+| `!!float 1`, `!!str 1` | the float 1, the text `"1"` | a core tag sets the kind |
+| `!!binary …`, `!!timestamp …`, `!mine …` | refused, at its path | any tag but the core ones |
+
+- **Tags.** The seven tags of the core schema are honored: `!!null`, `!!bool`, `!!int`, `!!float` and `!!str` on scalars, `!!seq` and `!!map` on lists and maps. A tag sets the scalar's kind: `!!float 1` is the float 1, `!!str 1` the text `"1"`; a text its tag doesn't read (`!!int 1.5`, `!!bool yes`) is refused. Any other tag (`!!binary`, `!!timestamp`, a custom `!mine`, the bare `!`) is refused at its path. The core tags name exactly the kinds of the data model; another tag brings a type it has no case for (bytes, a timestamp), or one only its own reader knows.
+- **Dates are text.** A date-like scalar is text, in a config as anywhere: the core schema has no timestamp type. Only an explicit `!!timestamp` is refused, as any other tag is.
+- **Integers within ±(2⁵³ − 1).** An integer literal beyond ±(2⁵³ − 1) is refused at its path, wherever it stands, free-form data (a `config`, a `value_node`) included; it is never rounded. Within that bound every reader holds an integer exactly, a JavaScript reader's doubles included, so no reader rounds one and every implementation reads the same number. A float literal is never refused for its size. The same bound holds for `I64` and `U64` limits and values ([Type Documents](type-documents.md)); the full range is [Future Work](../beyond/future/documents.md).
+- **A literal's kind is kept.** The reader keeps whether a number was written as an integer or a float. An `i64` or `u64` field takes an integer, or a float with no fraction (`3.0`); it refuses one with a fraction, and text (a quoted `'3'`). An `f64` field takes either. A `ValueNode` holds either as its one number case.
+- **Keys are text.** A key is its scalar's text as written (`0x1f: a` has the key `0x1f`, `1: a` the key `1`); a list or a map as a key is refused, and so is a key written twice.
+
+**YAML anchors and aliases.** A compliant parser supports standard YAML anchor and alias expansion (`&name`, `*name`): an alias stands for a copy of the node its anchor marks, and the document holds the expanded tree. The expansion is one-directional. The document doesn't record what was shared, and `write_template` never emits an anchor or an alias, so text written with them reads back as the same document but is written out expanded. A parser may limit how far aliases expand, and refuses a document past that limit.
 
 ## `doc_to_ir`
 

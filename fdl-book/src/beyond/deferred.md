@@ -44,3 +44,22 @@ It was stated with the namespaces an edit creates, `created(T, R)`, the names it
 **What the spec does instead.** A namespace is created only by writing it whole ([`write`](../contracts/row-transaction-contract.md#types)). A write or update below a namespace that may be absent is refused, `ParentWeak`; its fix is to make the namespace Always, or to write, update or project it whole ([Building a Flow](../semantics/building-a-flow.md#cases)).
 
 **Links.** [#23](https://github.com/zspacelabs/bunsen-fdl-dev/pull/23), the refusal it would have narrowed; [#12](https://github.com/zspacelabs/bunsen-fdl-dev/issues/12), the issue.
+
+## References in Caller Values
+
+**What it was.** A caller's value for a template's public definition could use references, as the template's own values do, and `template_to_doc` would resolve them. Where they resolve is the open choice; two resolutions were laid out, neither taken:
+
+```yaml
+# sig-flow-template: scoring is public; norm and scoring_default are private configs
+values:
+  scoring: {$ref: norm}
+```
+
+- **In the template's root scope.** A caller's reference resolves as a reference written in the template's root would: `{$ref: norm}` names the template's `norm`. It needs nothing beyond the template, and the TypeScript reader once did it. Its cost: a caller can reach the template's private definitions, so the interface leaks. Every private name becomes something a caller may depend on, and renaming or removing one can break a caller.
+- **In the caller's scope only.** A caller's reference resolves in the caller's own environment, never in the template's: names in the caller's text belong to the caller, as an environment entry's references resolve in its environment ([Names and Scope](../documents/templates.md#names-and-scope)). It is hygienic: the template's names, private or public, are invisible to it. Its cost: `template_to_doc` needs the caller's environment beside the values, and a rule for where a value's references are checked against their kinds, and how that meets a fragment's insertion into an outer template.
+
+**Why not now.** Neither resolution is needed by the spec's examples, and a value without references is a plain document that every reader reads alike. Refusing them now changes the meaning of no text later: either resolution can be added and gives meaning only to values the spec refuses today.
+
+**What the spec does instead.** A caller's value is reference-free: a plain document of its definition's kind, read before it is substituted. A `{$ref}` in it is refused at the value, `values.scoring.$ref`; a config keeps the escape `$$ref` for a literal `$ref` key ([`template_to_doc`](../documents/templates.md#template_to_doc-and-doc_to_template)). A caller that wants to share a value between several settings writes it out in each.
+
+**Links.** [Templates](../documents/templates.md#template_to_doc-and-doc_to_template), where caller values are read.
