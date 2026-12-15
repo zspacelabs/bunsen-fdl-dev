@@ -136,7 +136,7 @@ mod tests {
     fn read_yaml(path: &PathBuf) -> Value {
         let text = fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         let mut options = serde_saphyr::Options::default();
-        options.reject_non_finite_typeless_float = false;
+        options.non_finite_float_policy = serde_saphyr::NonFiniteFloatPolicy::AsString;
         // YAML 1.2's core schema: only true and false are booleans (`y` is a
         // name).
         options.strict_booleans = true;
@@ -330,7 +330,7 @@ mod tests {
     fn non_finite_floats_are_numbers() {
         let read = |doc: &str| -> Value {
             let mut options = serde_saphyr::Options::default();
-            options.reject_non_finite_typeless_float = false;
+            options.non_finite_float_policy = serde_saphyr::NonFiniteFloatPolicy::AsString;
             serde_saphyr::from_str_with_options(doc, options).unwrap()
         };
         let sig = validator("Sig");

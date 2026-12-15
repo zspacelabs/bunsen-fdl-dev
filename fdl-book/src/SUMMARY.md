@@ -54,3 +54,4 @@
   - [Errors](rust/errors.md)
   - [The Base Crate](rust/base.md)
   - [Rows at Run Time](rust/rows.md)
+  - [The Template Reader](rust/templates.md)

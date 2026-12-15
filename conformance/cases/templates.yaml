@@ -51,6 +51,23 @@ cases:
         - {set: "stages[0].op.yields.columns.y.type.sig.tensor.dtype", to: f16}
         - {set: "stages[1].op.accepts.columns.b.type.row.columns.image.type.sig.tensor.dtype", to: f16}
 
+  - id: every_checks_config_is_a_slot
+    why: a leaf's checks and a list's alike; a check's config is a position of a nameable kind
+    operation: template_to_doc
+    template:
+      inline:
+        $definitions: {config: {lim: {value: {lo: 0}}}}
+        accepts:
+          columns:
+            x: {type: {sig: f64, checks: [{check: in_range, config: {$ref: lim}}]}}
+            l: {type: {list: {of: {sig: f64}, checks: [{check: sorted, config: {$ref: lim}}]}}}
+    result_equals:
+      inline:
+        accepts:
+          columns:
+            x: {type: {sig: f64, checks: [{check: in_range, config: {lo: 0}}]}}
+            l: {type: {list: {of: {sig: f64}, checks: [{check: sorted, config: {lo: 0}}]}}}
+
   # ── template_to_doc: a caller's values ──────────────────────────────────
   - id: a_callers_value_holds_no_reference
     why: a caller's value is a plain document of its kind; its names would be the template's private ones
@@ -312,6 +329,14 @@ cases:
   - id: an_unbound_definitions_bound_is_checked
     operation: template_validity
     template: {inline: {$definitions: {sig: {x: {public: true, bound: {f64: {min: 2, max: 1}}}}}}}
+
+  - id: a_definition_records_own_fields_are_of_their_kinds
+    why: a description is text and public a boolean; the definition still stands, so its use says nothing more
+    operation: template_validity
+    template:
+      inline:
+        $definitions: {sig: {s: {value: f64, description: 3, public: yes}}}
+        accepts: {columns: {x: {type: {sig: {$ref: s}}}}}
 
   # ── interface, unbound, signature ───────────────────────────────────────
   - id: the_interface_of_b5_template

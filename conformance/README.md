@@ -158,8 +158,9 @@ Runners today:
 | Language | Runner | Check | Bless |
 |----|----|----|----|
 | TypeScript | `packages/conformance` (`@fdl/conformance`), a vitest suite over `@fdl/model` and `@fdl/templates` | `pnpm test` | `pnpm run conformance:bless` |
+| Rust | `crates/dev/fdl-conformance`, over `bunsen-fdl-templates`: `parse_template`, `template_validity`, `template_to_doc`, `interface`, `unbound`, `template_signature`; it skips `doc_to_ir`, `apply`, `append`, `assemble` and `validate`, counted, with their reason | `cargo test -p fdl-conformance -- --nocapture` (the counts) | none: it checks only |
 
-`validate`'s expected files are TypeScript's alone until a second implementation has a runner for it.
+The expected files of the operations Rust skips are TypeScript's alone until a Rust contracts crate has them.
 
 ## Adding a Case
 

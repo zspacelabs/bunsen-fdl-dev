@@ -20,4 +20,9 @@ fdl is specified once, in this book, and implemented more than once: in TypeScri
 
 **Why path and code.** A path alone catches a problem reported at the wrong place, or not at all, but not two different problems at one place, nor one problem called another; a message can't be compared, since each implementation words its own. A code per rule, from the book's list, closes that gap without fixing any wording: two implementations agree on a problem when they agree on where it is, what case it is, and what other places it names.
 
-**Not yet pinned:** satisfaction and fit, validation of a value that isn't a flow, validation with binding interfaces, `finalize` and `init`. Validation's expected files are written by TypeScript alone until the Rust contracts crate has a runner. A `parse_template` that checks form alone is what the book specifies; an implementation may read further at that stage, so the corpus's `parse_template` cases are written to have the same answer either way.
+## Runners
+
+- **TypeScript** (`packages/conformance`) runs every case, and its bless mode writes the expected files.
+- **Rust** (`crates/dev/fdl-conformance`, under `cargo test`) runs every case of the operations the [template reader](../rust/templates.md) implements: `parse_template`, template validity, `template_to_doc`, `interface`, `unbound` and `template_signature`. It skips the cases of `doc_to_ir`, `apply`, `append`, `assemble` and `validate`, each counted by operation with its reason, until a Rust contracts crate implements them; those expected files are TypeScript's alone until then. Where the two disagree on a case, the one the book contradicts is fixed, and the case pinned.
+
+**Not yet pinned:** satisfaction and fit, validation of a value that isn't a flow, validation with binding interfaces, `finalize` and `init`. A `parse_template` that checks form alone is what the book specifies; an implementation may read further at that stage, so the corpus's `parse_template` cases are written to have the same answer either way.
