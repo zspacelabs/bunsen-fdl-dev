@@ -1,0 +1,180 @@
+# conformance/cases/examples.yaml, case image_pipeline_validated_complete: validate.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  stages:
+    - columns:
+        encoded:
+          type:
+            sig:
+              tensor_data:
+                dkind: int
+                dtype: u8
+                rank: 1
+        source:
+          occurs: maybe
+          type:
+            sig:
+              string:
+                max_len: 256
+    - columns:
+        source:
+          occurs: maybe
+          type:
+            sig:
+              string:
+                max_len: 256
+        image:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                shape:
+                  - 3
+                  - _
+                  - _
+    - columns:
+        source:
+          occurs: maybe
+          type:
+            sig:
+              string:
+                max_len: 256
+        image:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                shape:
+                  - 3
+                  - _
+                  - _
+    - columns:
+        source:
+          occurs: maybe
+          type:
+            sig:
+              string:
+                max_len: 256
+        image:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                shape:
+                  - 3
+                  - _
+                  - _
+        stats:
+          type:
+            row:
+              columns:
+                mean:
+                  type:
+                    sig:
+                      tensor_data:
+                        dkind: float
+                        dtype: f32
+                        shape:
+                          - 3
+                std:
+                  type:
+                    sig:
+                      tensor_data:
+                        dkind: float
+                        dtype: f32
+                        shape:
+                          - 3
+    - columns:
+        image:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                shape:
+                  - 3
+                  - _
+                  - _
+        stats:
+          type:
+            row:
+              columns:
+                mean:
+                  type:
+                    sig:
+                      tensor_data:
+                        dkind: float
+                        dtype: f32
+                        shape:
+                          - 3
+                std:
+                  type:
+                    sig:
+                      tensor_data:
+                        dkind: float
+                        dtype: f32
+                        shape:
+                          - 3
+        source:
+          occurs: maybe
+          type:
+            sig:
+              string:
+                max_len: 256
+  value_ids:
+    - encoded:
+        birth: entry
+        name: encoded
+      source:
+        birth: entry
+        name: source
+    - source:
+        birth: entry
+        name: source
+      image:
+        birth:
+          stage: 1
+        name: image
+    - source:
+        birth: entry
+        name: source
+      image:
+        birth:
+          stage: 2
+        name: image
+    - source:
+        birth: entry
+        name: source
+      stats.mean:
+        birth:
+          stage: 3
+        name: stats.mean
+      stats.std:
+        birth:
+          stage: 3
+        name: stats.std
+      image:
+        birth:
+          stage: 3
+        name: image
+    - image:
+        birth:
+          stage: 3
+        name: image
+      stats.mean:
+        birth:
+          stage: 3
+        name: stats.mean
+      stats.std:
+        birth:
+          stage: 3
+        name: stats.std
+      source:
+        birth: entry
+        name: source
+  missing: []

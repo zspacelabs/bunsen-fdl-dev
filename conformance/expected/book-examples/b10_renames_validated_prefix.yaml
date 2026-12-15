@@ -1,0 +1,112 @@
+# conformance/cases/book-examples.yaml, case b10_renames_validated_prefix: validate.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  stages:
+    - columns:
+        image:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                rank: 3
+        seed:
+          type:
+            sig: u64
+        level:
+          type:
+            sig: f64
+    - columns:
+        image:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                rank: 3
+        level:
+          type:
+            sig: f64
+        run_seed:
+          type:
+            sig: u64
+    - columns:
+        image:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                rank: 3
+        level:
+          type:
+            sig: f64
+        run_seed:
+          type:
+            sig: u64
+        level0:
+          type:
+            sig: f64
+    - columns:
+        level:
+          type:
+            sig: f64
+        run_seed:
+          type:
+            sig: u64
+        level0:
+          type:
+            sig: f64
+        frame:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                rank: 3
+  value_ids:
+    - image:
+        birth: entry
+        name: image
+      seed:
+        birth: entry
+        name: seed
+      level:
+        birth: entry
+        name: level
+    - image:
+        birth: entry
+        name: image
+      level:
+        birth: entry
+        name: level
+      run_seed:
+        birth: entry
+        name: seed
+    - image:
+        birth: entry
+        name: image
+      level:
+        birth: entry
+        name: level
+      run_seed:
+        birth: entry
+        name: seed
+      level0:
+        birth: entry
+        name: level
+    - frame:
+        birth: entry
+        name: image
+      level:
+        birth: entry
+        name: level
+      run_seed:
+        birth: entry
+        name: seed
+      level0:
+        birth: entry
+        name: level
+  missing: []

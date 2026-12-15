@@ -1,7 +1,8 @@
 /**
  * The document problem codes: the stable, snake_case code each problem a
- * document reader or a template operation reports carries beside its path,
- * and the category of each (the book's Document Problems lists them).
+ * document reader, a template operation or a flow's validation reports
+ * carries beside its path, and the category of each (the book's Document
+ * Problems lists them).
  *
  * The YAML reader's own codes are `@fdl/yaml`'s; `integer_out_of_range` is
  * raised by both, with one meaning and one category.
@@ -12,7 +13,8 @@
  * that each implementation maps onto its own error categories.
  *
  * - `malformed`: present, but not what the document's form or field rules expect;
- * - `absent`: a name that doesn't resolve: a reference, a caller's value for no public definition, an unbound definition;
+ * - `absent`: a name that doesn't resolve: a reference, a caller's value for no public definition, an unbound definition,
+ *   an output column the stages don't give;
  * - `constraint`: a stated rule between values broke: out of range, defined twice, outside a bound;
  * - `unsupported`: a valid request fdl doesn't do yet (Future Work).
  */
@@ -21,7 +23,7 @@ export type ProblemCategory = "malformed" | "absent" | "constraint" | "unsupport
 /** The categories, in the book's order. */
 export const PROBLEM_CATEGORIES: readonly ProblemCategory[] = ["malformed", "absent", "constraint", "unsupported"];
 
-/** Every code `@fdl/model`'s readers and `@fdl/templates` report, with its category. */
+/** Every code `@fdl/model`'s readers and validation and `@fdl/templates` report, with its category. */
 export const PROBLEM_CODES = {
   // Form: the document's keys, kinds and spellings.
   unknown_key: "malformed",
@@ -61,6 +63,10 @@ export const PROBLEM_CODES = {
   duplicate_definition: "constraint",
   depends_on_itself: "constraint",
   outside_bound: "constraint",
+  // Validating a flow.
+  open_flow_row: "malformed",
+  output_absent: "absent",
+  output_unfit: "constraint",
 } as const satisfies Readonly<Record<string, ProblemCategory>>;
 
 /** A code of a problem `@fdl/model`'s readers or `@fdl/templates` report. */

@@ -200,6 +200,22 @@ export function AppendView({ example, onSelect, onOpenFlow }: AppendViewProps) {
               {view.exit.problems.length ? "fails" : "holds"}
             </span>
           </h4>
+          {view.exit.missing.length > 0 && (
+            <>
+              <p>
+                Left to do, <code>missing(F)</code>:
+              </p>
+              <ul className="shortfalls">
+                {view.exit.missing.map((m) => (
+                  <li key={m.column}>
+                    <code>{m.column}</code> {m.case}: {m.have && <code>{columnText(m.have)}</code>}
+                    {m.have && " → "}
+                    wants <code>{columnText(m.want)}</code>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
           <Problems source="Misses" problems={view.exit.problems} />
           {view.exit.released.length > 0 && (
             <p>

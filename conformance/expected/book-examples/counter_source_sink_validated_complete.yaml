@@ -1,0 +1,20 @@
+# conformance/cases/book-examples.yaml, case counter_source_sink_validated_complete: validate.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  stages:
+    - columns: {}
+    - columns:
+        count:
+          type:
+            sig: u64
+    - columns: {}
+  value_ids:
+    - {}
+    - count:
+        birth:
+          stage: 1
+        name: count
+    - {}
+  missing: []

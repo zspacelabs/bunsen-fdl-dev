@@ -1,0 +1,379 @@
+# conformance/cases/examples.yaml, case training_update_validated_complete: validate.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  stages:
+    - columns:
+        batch:
+          type:
+            row:
+              columns:
+                inputs:
+                  type:
+                    sig:
+                      tensor:
+                        dkind: float
+                        dtype: f32
+                        rank: 2
+                labels:
+                  type:
+                    sig:
+                      tensor:
+                        dkind: int
+                        dtype: i64
+                        rank: 1
+                weights:
+                  occurs: maybe
+                  type:
+                    sig:
+                      tensor:
+                        dkind: float
+                        dtype: f32
+                        rank: 1
+        params:
+          type:
+            sig:
+              ext:
+                type_name: model_params
+        optim:
+          type:
+            row:
+              columns:
+                lr:
+                  type:
+                    sig:
+                      f64:
+                        min: 0
+                        finite: true
+                iteration:
+                  type:
+                    sig: u64
+        clip:
+          occurs: maybe
+          type:
+            sig:
+              f64:
+                min: 0
+                finite: true
+    - columns:
+        batch:
+          type:
+            row:
+              columns:
+                inputs:
+                  type:
+                    sig:
+                      tensor:
+                        dkind: float
+                        dtype: f32
+                        rank: 2
+                labels:
+                  type:
+                    sig:
+                      tensor:
+                        dkind: int
+                        dtype: i64
+                        rank: 1
+                weights:
+                  occurs: maybe
+                  type:
+                    sig:
+                      tensor:
+                        dkind: float
+                        dtype: f32
+                        rank: 1
+        params:
+          type:
+            sig:
+              ext:
+                type_name: model_params
+        optim:
+          type:
+            row:
+              columns:
+                lr:
+                  type:
+                    sig:
+                      f64:
+                        min: 0
+                        finite: true
+                iteration:
+                  type:
+                    sig: u64
+        clip:
+          occurs: maybe
+          type:
+            sig:
+              f64:
+                min: 0
+                finite: true
+        metrics:
+          type:
+            row:
+              columns:
+                loss:
+                  type:
+                    sig:
+                      f64:
+                        min: 0
+        grads:
+          type:
+            sig:
+              ext:
+                type_name: model_grads
+    - columns:
+        batch:
+          type:
+            row:
+              columns:
+                inputs:
+                  type:
+                    sig:
+                      tensor:
+                        dkind: float
+                        dtype: f32
+                        rank: 2
+                labels:
+                  type:
+                    sig:
+                      tensor:
+                        dkind: int
+                        dtype: i64
+                        rank: 1
+                weights:
+                  occurs: maybe
+                  type:
+                    sig:
+                      tensor:
+                        dkind: float
+                        dtype: f32
+                        rank: 1
+        params:
+          type:
+            sig:
+              ext:
+                type_name: model_params
+        optim:
+          type:
+            row:
+              columns:
+                lr:
+                  type:
+                    sig:
+                      f64:
+                        min: 0
+                        finite: true
+                iteration:
+                  type:
+                    sig: u64
+        clip:
+          occurs: maybe
+          type:
+            sig:
+              f64:
+                min: 0
+                finite: true
+        metrics:
+          type:
+            row:
+              columns:
+                loss:
+                  type:
+                    sig:
+                      f64:
+                        min: 0
+                grad_norm:
+                  occurs: maybe
+                  type:
+                    sig:
+                      f64:
+                        min: 0
+        grads:
+          type:
+            sig:
+              ext:
+                type_name: model_grads
+    - columns:
+        batch:
+          type:
+            row:
+              columns:
+                inputs:
+                  type:
+                    sig:
+                      tensor:
+                        dkind: float
+                        dtype: f32
+                        rank: 2
+                labels:
+                  type:
+                    sig:
+                      tensor:
+                        dkind: int
+                        dtype: i64
+                        rank: 1
+                weights:
+                  occurs: maybe
+                  type:
+                    sig:
+                      tensor:
+                        dkind: float
+                        dtype: f32
+                        rank: 1
+        params:
+          type:
+            sig:
+              ext:
+                type_name: model_params
+        optim:
+          type:
+            row:
+              columns:
+                lr:
+                  type:
+                    sig:
+                      f64:
+                        min: 0
+                        finite: true
+                iteration:
+                  type:
+                    sig: u64
+        clip:
+          occurs: maybe
+          type:
+            sig:
+              f64:
+                min: 0
+                finite: true
+        metrics:
+          type:
+            row:
+              columns:
+                loss:
+                  type:
+                    sig:
+                      f64:
+                        min: 0
+                grad_norm:
+                  occurs: maybe
+                  type:
+                    sig:
+                      f64:
+                        min: 0
+  value_ids:
+    - batch.inputs:
+        birth: entry
+        name: batch.inputs
+      batch.labels:
+        birth: entry
+        name: batch.labels
+      batch.weights:
+        birth: entry
+        name: batch.weights
+      params:
+        birth: entry
+        name: params
+      optim.lr:
+        birth: entry
+        name: optim.lr
+      optim.iteration:
+        birth: entry
+        name: optim.iteration
+      clip:
+        birth: entry
+        name: clip
+    - batch.inputs:
+        birth: entry
+        name: batch.inputs
+      batch.labels:
+        birth: entry
+        name: batch.labels
+      batch.weights:
+        birth: entry
+        name: batch.weights
+      params:
+        birth: entry
+        name: params
+      optim.lr:
+        birth: entry
+        name: optim.lr
+      optim.iteration:
+        birth: entry
+        name: optim.iteration
+      clip:
+        birth: entry
+        name: clip
+      metrics.loss:
+        birth:
+          stage: 1
+        name: metrics.loss
+      grads:
+        birth:
+          stage: 1
+        name: grads
+    - batch.inputs:
+        birth: entry
+        name: batch.inputs
+      batch.labels:
+        birth: entry
+        name: batch.labels
+      batch.weights:
+        birth: entry
+        name: batch.weights
+      params:
+        birth: entry
+        name: params
+      optim.lr:
+        birth: entry
+        name: optim.lr
+      optim.iteration:
+        birth: entry
+        name: optim.iteration
+      clip:
+        birth: entry
+        name: clip
+      metrics.loss:
+        birth:
+          stage: 1
+        name: metrics.loss
+      metrics.grad_norm:
+        birth:
+          stage: 2
+        name: metrics.grad_norm
+      grads:
+        birth:
+          stage: 2
+        name: grads
+    - batch.inputs:
+        birth: entry
+        name: batch.inputs
+      batch.labels:
+        birth: entry
+        name: batch.labels
+      batch.weights:
+        birth: entry
+        name: batch.weights
+      optim.lr:
+        birth: entry
+        name: optim.lr
+      clip:
+        birth: entry
+        name: clip
+      metrics.loss:
+        birth:
+          stage: 1
+        name: metrics.loss
+      metrics.grad_norm:
+        birth:
+          stage: 2
+        name: metrics.grad_norm
+      params:
+        birth:
+          stage: 3
+        name: params
+      optim.iteration:
+        birth:
+          stage: 3
+        name: optim.iteration
+  missing: []

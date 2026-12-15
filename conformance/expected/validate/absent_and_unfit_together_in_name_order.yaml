@@ -1,0 +1,39 @@
+# conformance/cases/validate.yaml, case absent_and_unfit_together_in_name_order: validate.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: refused
+result:
+  stages:
+    - columns:
+        b:
+          type:
+            sig: i64
+        d:
+          type:
+            sig: f64
+  value_ids:
+    - b:
+        birth: entry
+        name: b
+      d:
+        birth: entry
+        name: d
+  missing:
+    - column: b
+      case: unfit
+      have:
+        type:
+          sig: i64
+      want:
+        type:
+          sig: f64
+    - column: c
+      case: absent
+      want:
+        type:
+          sig: f64
+problems:
+  - path: yields.columns.b
+    code: output_unfit
+  - path: yields.columns.c
+    code: output_absent

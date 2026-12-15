@@ -1,0 +1,81 @@
+# conformance/cases/book-examples.yaml, case c4_validated_complete: validate.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  stages:
+    - columns:
+        image:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                rank: 3
+        level:
+          type:
+            sig:
+              f64:
+                min: 0
+                max: 1
+    - columns:
+        image:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                rank: 3
+        level:
+          type:
+            sig:
+              f64:
+                min: 0
+                max: 1
+    - columns:
+        image:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                rank: 3
+        level:
+          type:
+            sig:
+              f64:
+                min: 0
+                max: 1
+        mask:
+          type:
+            sig:
+              tensor:
+                dkind: bool
+                dtype: bool
+                rank: 3
+  value_ids:
+    - image:
+        birth: entry
+        name: image
+      level:
+        birth: entry
+        name: level
+    - level:
+        birth: entry
+        name: level
+      image:
+        birth:
+          stage: 1
+        name: image
+    - level:
+        birth: entry
+        name: level
+      image:
+        birth:
+          stage: 1
+        name: image
+      mask:
+        birth:
+          stage: 2
+        name: mask
+  missing: []

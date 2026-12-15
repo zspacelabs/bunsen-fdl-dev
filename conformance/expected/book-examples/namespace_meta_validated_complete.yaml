@@ -1,0 +1,60 @@
+# conformance/cases/book-examples.yaml, case namespace_meta_validated_complete: validate.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  stages:
+    - columns:
+        state:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                rank: 2
+        meta:
+          type:
+            row:
+              undeclared: allow
+              columns:
+                run_id:
+                  type:
+                    sig: string
+    - columns:
+        state:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                rank: 2
+        meta:
+          type:
+            row:
+              undeclared: allow
+              columns:
+                run_id:
+                  type:
+                    sig: string
+        summary:
+          type:
+            sig: string
+  value_ids:
+    - state:
+        birth: entry
+        name: state
+      meta.run_id:
+        birth: entry
+        name: meta.run_id
+    - meta.run_id:
+        birth: entry
+        name: meta.run_id
+      summary:
+        birth:
+          stage: 1
+        name: summary
+      state:
+        birth:
+          stage: 1
+        name: state
+  missing: []

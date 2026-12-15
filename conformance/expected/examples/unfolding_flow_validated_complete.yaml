@@ -1,0 +1,84 @@
+# conformance/cases/examples.yaml, case unfolding_flow_validated_complete: validate.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: refused
+result:
+  stages:
+    - columns:
+        image:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                rank: 3
+        seed:
+          type:
+            sig: u64
+        note:
+          occurs: maybe
+          type:
+            sig: string
+    - columns:
+        image:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                rank: 3
+        note:
+          occurs: maybe
+          type:
+            sig: string
+    - columns:
+        image:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                rank: 3
+        note:
+          occurs: maybe
+          type:
+            sig: string
+  value_ids:
+    - image:
+        birth: entry
+        name: image
+      seed:
+        birth: entry
+        name: seed
+      note:
+        birth: entry
+        name: note
+    - image:
+        birth: entry
+        name: image
+      note:
+        birth: entry
+        name: note
+    - note:
+        birth: entry
+        name: note
+      image:
+        birth:
+          stage: 2
+        name: image
+problems:
+  - stage: 3
+    column: note
+    case: weak_input
+    origin: entry
+    rule:
+      edit:
+        strengthen:
+          type:
+            sig: string
+      permitted: false
+      blocked: []
+  - stage: 3
+    column: seed
+    case: gone
+    origin: entry

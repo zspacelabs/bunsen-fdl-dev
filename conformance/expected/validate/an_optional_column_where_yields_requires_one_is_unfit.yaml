@@ -1,0 +1,44 @@
+# conformance/cases/validate.yaml, case an_optional_column_where_yields_requires_one_is_unfit: validate.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: refused
+result:
+  stages:
+    - columns:
+        x:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                rank: 2
+        scale:
+          occurs: maybe
+          type:
+            sig:
+              f64:
+                finite: true
+  value_ids:
+    - x:
+        birth: entry
+        name: x
+      scale:
+        birth: entry
+        name: scale
+  missing:
+    - column: scale
+      case: unfit
+      have:
+        occurs: maybe
+        type:
+          sig:
+            f64:
+              finite: true
+      want:
+        type:
+          sig:
+            f64:
+              finite: true
+problems:
+  - path: yields.columns.scale
+    code: output_unfit

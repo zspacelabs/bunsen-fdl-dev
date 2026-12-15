@@ -117,10 +117,7 @@ export function fits(
       }
       continue;
     }
-    if (c2.occurs === "always" && c1.occurs !== "always") {
-      out.push({ path: p, message: `required by ${B}, only optional in ${A}` });
-    }
-    typeFits(c1.type, c2.type, p, out, names);
+    columnFits(c1, c2, p, out, names);
   }
   for (const name of R1.columns.keys()) {
     if (!R2.columns.has(name) && !open2) {
@@ -133,6 +130,24 @@ export function fits(
   if (open1 && !open2)
     out.push({ path: path || "(root)", message: `${A} allows undeclared columns, ${B} denies them` });
   return out;
+}
+
+/**
+ * `C₁ ≤ C₂` for one column at path `p`: a Maybe column doesn't fit an Always
+ * one, and the type must fit. Pushes the reasons it doesn't hold onto `out`;
+ * none means it does.
+ */
+export function columnFits(
+  c1: Column,
+  c2: Column,
+  p: string,
+  out: FitProblem[] = [],
+  names: FitNames = ["R₁", "R₂"],
+): FitProblem[] {
+  if (c2.occurs === "always" && c1.occurs !== "always") {
+    out.push({ path: p, message: `required by ${names[1]}, only optional in ${names[0]}` });
+  }
+  return typeFits(c1.type, c2.type, p, out, names);
 }
 
 /** `τ₁ ≤ τ₂`, pushing the reasons it doesn't hold onto `out`. */

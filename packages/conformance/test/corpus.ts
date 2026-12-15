@@ -27,6 +27,10 @@ import {
   rowContractDoc,
   type Transaction,
   transactionDoc,
+  VALIDATION_MODES,
+  type ValidationMode,
+  validate,
+  validationReportDoc,
 } from "@fdl/model";
 import {
   type DefinitionEnv,
@@ -62,6 +66,7 @@ const OPERATION_KEYS = {
   apply: { required: ["row", "transaction"], optional: [] },
   append: { required: ["flow", "transaction"], optional: ["rules"] },
   assemble: { required: ["flow"], optional: ["rules"] },
+  validate: { required: ["flow", "mode"], optional: [] },
 } as const;
 
 export type Operation = keyof typeof OPERATION_KEYS;
@@ -250,11 +255,16 @@ interface DocumentProblem {
   readonly related?: readonly string[];
 }
 
+/** Refused, with these document problems. */
+function documentProblems(errs: readonly DocumentProblem[]): Outcome {
+  return { outcome: "refused", problems: documentProblemDocs(errs) };
+}
+
 /**
  * Document problems: `{path, code, related?}` each, its message left out,
  * each once, sorted by path, then code, then related.
  */
-function documentProblems(errs: readonly DocumentProblem[]): Outcome {
+function documentProblemDocs(errs: readonly DocumentProblem[]): Doc[] {
   const docs = new Map<string, Doc>();
   for (const e of errs) {
     const d: Doc = { path: e.path, code: e.code };
@@ -262,12 +272,11 @@ function documentProblems(errs: readonly DocumentProblem[]): Outcome {
     docs.set(JSON.stringify(d), d);
   }
   const key = (d: Doc) => [d.path, d.code, (d.related ?? []).join("\n")] as const;
-  const problems = [...docs.values()].sort((a, b) => {
+  return [...docs.values()].sort((a, b) => {
     const [ka, kb] = [key(a), key(b)];
     for (let i = 0; i < ka.length; i++) if (ka[i] !== kb[i]) return (ka[i] as string) < (kb[i] as string) ? -1 : 1;
     return 0;
   });
-  return { outcome: "refused", problems };
 }
 
 function compareRecords(a: Doc, b: Doc): number {
@@ -360,6 +369,13 @@ function rules(x: unknown): AssemblyRules {
   return strict(readAssemblyRules, x, "the assembly rules");
 }
 
+function mode(x: unknown): ValidationMode {
+  if (!(VALIDATION_MODES as readonly unknown[]).includes(x)) {
+    throw new CorpusError(`unknown mode '${String(x)}'; expected one of ${VALIDATION_MODES.join(", ")}`);
+  }
+  return x as ValidationMode;
+}
+
 function env(x: unknown): DefinitionEnv | null {
   return x === undefined ? null : (x as DefinitionEnv);
 }
@@ -439,6 +455,14 @@ export function run(c: Case, resultOf: ResultOf): Outcome {
       if (last.outcome === "appended") return { outcome: "accepted", result };
       if (last.outcome === "invalid") return { outcome: "invalid", result };
       return { outcome: "refused", result, problems: last.records.map(appendRecord).sort(compareRecords) };
+    }
+    case "validate": {
+      const F: Flow = strict(readFlow, input("flow").doc(), "the flow");
+      const v = validate(F, mode(b.mode));
+      const result = validationReportDoc(v.report);
+      if (v.ok) return { outcome: "accepted", result };
+      const problems = [...documentProblemDocs(v.problems), ...v.records.map(appendRecord).sort(compareRecords)];
+      return { outcome: "refused", result, problems };
     }
   }
 }

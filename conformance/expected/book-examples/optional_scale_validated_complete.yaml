@@ -1,0 +1,60 @@
+# conformance/cases/book-examples.yaml, case optional_scale_validated_complete: validate.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  stages:
+    - columns:
+        x:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                rank: 2
+        scale:
+          occurs: maybe
+          type:
+            sig:
+              f64:
+                finite: true
+    - columns:
+        x:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                rank: 2
+        scale:
+          type:
+            sig:
+              f64:
+                finite: true
+    - columns:
+        x:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                rank: 2
+  value_ids:
+    - x:
+        birth: entry
+        name: x
+      scale:
+        birth: entry
+        name: scale
+    - x:
+        birth: entry
+        name: x
+      scale:
+        birth:
+          stage: 1
+        name: scale
+    - x:
+        birth:
+          stage: 2
+        name: x
+  missing: []

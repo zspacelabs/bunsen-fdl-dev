@@ -1,6 +1,6 @@
 # Document Problems
 
-Reading a document, and turning a template into one, can fail in many places at once. Each operation that reads (`parse_template`, `template_to_doc` and template validity, `doc_to_ir`, and `interface`, `unbound` and `template_signature`, which refuse an invalid template) reports every problem it finds ([Reports](../semantics/reports.md)), each as a record:
+Reading a document, and turning a template into one, can fail in many places at once. Each operation that reads (`parse_template`, `template_to_doc` and template validity, `doc_to_ir`, and `interface`, `unbound` and `template_signature`, which refuse an invalid template) reports every problem it finds ([Reports](../semantics/reports.md)), each as a record; so does [validation](validation.md) of a flow, for what it finds at a path of the flow's document:
 
 ```text
 DocumentProblem = {
@@ -24,7 +24,7 @@ Each code has one category: what happened, in a small set every implementation m
 | Category | What happened |
 |----|----|
 | `malformed` | Something in the document is present, but not what its form or its field rules expect: an unknown key, a value of the wrong kind, a tag fdl doesn't read, a name that isn't one. |
-| `absent` | A name doesn't resolve: a reference with no definition in scope, a caller's value for no public definition, a public definition given no value. |
+| `absent` | A name doesn't resolve: a reference with no definition in scope, a caller's value for no public definition, a public definition given no value, an output column the stages don't give. |
 | `constraint` | A stated rule between values broke: an integer out of range, a limit above its other end, a name defined twice, a value outside its bound. |
 | `unsupported` | A valid request fdl doesn't do yet: rank 0, a named axis ([Future Work](../beyond/future/types-and-presence.md)). |
 
@@ -32,7 +32,7 @@ The four are categories of the error model bunsen, the library fdl's Rust crates
 
 ## The Codes
 
-Where a code is raised: **`parse_template`** for the document's form, and the YAML it is written in; **`doc_to_ir`** for a Doc type's field rules ([Type Documents](type-documents.md)); **templates** for template validity and `template_to_doc` ([Templates](templates.md)), and so for `interface`, `unbound` and `template_signature`, which give an invalid template's validity problems. An implementation that reads further at `parse_template` than form, as the TypeScript one does, raises a field rule's code there, at the same path.
+Where a code is raised: **`parse_template`** for the document's form, and the YAML it is written in; **`doc_to_ir`** for a Doc type's field rules ([Type Documents](type-documents.md)); **templates** for template validity and `template_to_doc` ([Templates](templates.md)), and so for `interface`, `unbound` and `template_signature`, which give an invalid template's validity problems; **`validate`** for a flow's rules beyond its document's form ([Validation](validation.md)). An implementation that reads further at `parse_template` than form, as the TypeScript one does, raises a field rule's code there, at the same path.
 
 ### Reading YAML
 
@@ -90,6 +90,18 @@ Where a code is raised: **`parse_template`** for the document's form, and the YA
 | `reference_in_caller_value` | malformed | `template_to_doc` | A reference inside a caller's value. At its `$ref`. |
 | `definitions_in_caller_value` | malformed | `template_to_doc` | A `$definitions` block inside a caller's value, whatever its kind. At the block's key. |
 
+### Validation
+
+A flow's stage that doesn't apply is reported with refusal records, not codes (below); these are the problems validation finds at a path of the flow's document ([Validation](validation.md#problems)).
+
+| Code | Category | Raised by | Meaning |
+|----|----|----|----|
+| `open_flow_row` | malformed | `validate` | The flow's input or output allows undeclared columns; a flow's rows are closed. At `accepts.undeclared` or `yields.undeclared`. |
+| `output_absent` | absent | `validate`, complete mode | A column `F.yields` requires, which the last stage's row doesn't declare: an `Absent` shortfall. At `yields.columns.<c>`. |
+| `output_unfit` | constraint | `validate`, complete mode | A column the last stage's row declares, which, kept to the paths `F.yields` declares, doesn't fit `F.yields`' column: an `Unfit` shortfall. At `yields.columns.<c>`. |
+
+In prefix mode a shortfall is no problem, only an entry of the report's `missing`; the codes name the same two cases as `ShortfallCase`, as problems.
+
 ## Every Problem, Once
 
 - **Each at the node it is about.** A problem inside a definition's value is at its path through `value`, a problem with a caller's value under `$values.<name>`, never where a reference brings the value.
@@ -98,11 +110,11 @@ Where a code is raised: **`parse_template`** for the document's form, and the YA
 
 ## Problem Codes and Refusal Records
 
-`apply`, `append` and assembly refuse a transaction with refusal records ([Building a Flow](../semantics/building-a-flow.md)), not with document problems: a record is about a column at a stage of a semantic value, and its `case` (`WriteDeclared`, `OpMismatch`, …) is what a code is to a document problem, a stable name a tool reads. The two lists are separate: a document problem means the text can't become a semantic value, a refusal record that a value read can't take its next stage. They never share a name, and both are written in `snake_case` as data (`write_declared`, `op_mismatch`). Refusal records keep their shape, and take no category here; the Rust rendering of a refused append is [AppendError](../rust/errors.md#append-error).
+`apply`, `append`, assembly and validation refuse a transaction with refusal records ([Building a Flow](../semantics/building-a-flow.md)), not with document problems: a record is about a column at a stage of a semantic value, and its `case` (`WriteDeclared`, `OpMismatch`, …) is what a code is to a document problem, a stable name a tool reads. The two lists are separate: a document problem means the text can't become a semantic value, a refusal record that a value read can't take its next stage. They never share a name, and both are written in `snake_case` as data (`write_declared`, `op_mismatch`). Refusal records keep their shape, and take no category here; the Rust rendering of a refused append is [AppendError](../rust/errors.md#append-error).
 
 ## Why Codes per Rule
 
 - **Weighed:** messages alone, which is what the readers had; a code per place that raises a problem; a code per rule broken, shared by every place that breaks it; and for the categories, a list of fdl's own, or the categories of the Rust crates' error library.
 - **Chosen:** a code per rule (`wrong_kind` wherever a value is of the wrong kind), with a path to say where. A tool or a test reads the code without parsing text, and two implementations agree on a problem when they agree on its path and its code, whatever each says in its message. A code per place would fix each implementation's structure into the spec, and grow with every field. The categories are four of bunsen's, so the Rust crates need no table of their own, and the other implementations get a sorting that means the same.
-- **What it costs:** a code is coarser than a message: `missing_field` doesn't say which field (the path does). A new code is a change to this list, to every implementation and to the corpus's expected files. Some category choices are a judgement: a key written twice in YAML is `malformed` (it isn't YAML), while a name defined twice in a template is a `constraint` (a stated rule of templates); a tag fdl doesn't read is `malformed`, though `!!binary` is valid YAML, since a document is fdl's form of YAML; a caller's value for a private definition is `absent`, as a name that isn't there to be set; a quantized dtype is `unknown_dtype`, `malformed`, since a document has no spelling for one, and only a value library's quantized tensor, met at run time, is `unsupported`.
+- **What it costs:** a code is coarser than a message: `missing_field` doesn't say which field (the path does). A new code is a change to this list, to every implementation and to the corpus's expected files. Some category choices are a judgement: a key written twice in YAML is `malformed` (it isn't YAML), while a name defined twice in a template is a `constraint` (a stated rule of templates); a tag fdl doesn't read is `malformed`, though `!!binary` is valid YAML, since a document is fdl's form of YAML; a caller's value for a private definition is `absent`, as a name that isn't there to be set; a quantized dtype is `unknown_dtype`, `malformed`, since a document has no spelling for one, and only a value library's quantized tensor, met at run time, is `unsupported`; an open flow row is `malformed`, a break of the flow's own form, though `doc_to_ir` reads it (well-formedness is validation's, and a flow under construction is read before it is judged); a shortfall is `absent` when the column isn't there and a `constraint` when it is there and doesn't fit.
 - **What is planned:** the Rust crates raise document problems as bunsen errors of their category once a bunsen release brings that error model, the many problems of one run as one error that holds them all, each with its path and code; until then, their own error types carry the same paths and codes.
