@@ -2,14 +2,17 @@
  * The document problem codes: the stable, snake_case code each problem a
  * document reader, a template operation or a flow's validation reports
  * carries beside its path, and the category of each (the book's Document
- * Problems lists them).
+ * Problems lists them). And the category of each refusal record's case (the
+ * book's Building a Flow lists them).
  *
  * The YAML reader's own codes are `@fdl/yaml`'s; `integer_out_of_range` is
  * raised by both, with one meaning and one category.
  */
 
+import type { RefusalCase } from "./types.js";
+
 /**
- * What happened, for any document problem: a small, language-neutral set
+ * What happened, for any document problem or refusal record: a small, language-neutral set
  * that each implementation maps onto its own error categories.
  *
  * - `malformed`: present, but not what the document's form or field rules expect;
@@ -71,3 +74,29 @@ export const PROBLEM_CODES = {
 
 /** A code of a problem `@fdl/model`'s readers or `@fdl/templates` report. */
 export type ProblemCode = keyof typeof PROBLEM_CODES;
+
+/**
+ * The category of each case of a refusal record (`apply`, `append`, assembly
+ * and validation). A record doesn't carry it: it is a function of the case,
+ * looked up here.
+ *
+ * A read or an edit of a column that isn't there is `absent`; an op row left
+ * open is `malformed`, as an open flow row is; every other case is a rule of
+ * assembly broken, a `constraint`.
+ */
+export const REFUSAL_CASES = {
+  new: "absent",
+  gone: "absent",
+  weak_input: "constraint",
+  weak_stage: "constraint",
+  wrong_type: "constraint",
+  write_declared: "constraint",
+  update_undeclared: "absent",
+  drop_undeclared: "absent",
+  parent_weak: "constraint",
+  parent_open: "constraint",
+  op_mismatch: "constraint",
+  target_conflict: "constraint",
+  open_row: "malformed",
+  unmarked: "constraint",
+} as const satisfies Readonly<Record<RefusalCase, ProblemCategory>>;

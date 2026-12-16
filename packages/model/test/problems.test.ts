@@ -2,8 +2,10 @@
 // one case of each code the model's readers raise, at its path, with the
 // other paths it involves where it has some.
 import {
+  apply,
   PROBLEM_CATEGORIES,
   PROBLEM_CODES,
+  REFUSAL_CASES,
   type ReadError,
   readAssemblyRules,
   readFlow,
@@ -13,6 +15,7 @@ import {
 } from "@fdl/model";
 import { parseYaml } from "@fdl/yaml";
 import { describe, expect, test } from "vitest";
+import { contract, transaction } from "./support.js";
 
 type Reader = (x: unknown, path: string, errs: ReadError[]) => unknown;
 
@@ -153,5 +156,34 @@ describe("each code at its path", () => {
 
   test("every code has one of the categories", () => {
     for (const category of Object.values(PROBLEM_CODES)) expect(PROBLEM_CATEGORIES).toContain(category);
+  });
+});
+
+describe("refusal case categories", () => {
+  test("every case has one of the categories", () => {
+    for (const category of Object.values(REFUSAL_CASES)) expect(PROBLEM_CATEGORIES).toContain(category);
+  });
+
+  // A refused transaction's records, `case category`, sorted.
+  const R = contract("{columns: {a: {type: {sig: f64}}, b: {occurs: maybe, type: {sig: f64}}}}");
+  const categories = (text: string) =>
+    apply(transaction(text), R)
+      .records.map((r) => `${r.case} ${REFUSAL_CASES[r.case]}`)
+      .sort();
+
+  test("a read or an edit of a column that isn't there is absent", () => {
+    expect(categories("{select: {v: nope}, write: {w: v}}")).toEqual(["new absent"]);
+    expect(categories("{select: {v: a}, update: {nope: v}}")).toEqual(["update_undeclared absent"]);
+    expect(categories("drop: [nope]")).toEqual(["drop_undeclared absent"]);
+  });
+
+  test("an open op row is malformed, a rule of assembly broken a constraint", () => {
+    expect(
+      categories(
+        "{select: {v: a}, write: {w: v}, op: {accepts: {undeclared: allow, columns: {v: {type: {sig: f64}}}}}}",
+      ),
+    ).toContain("open_row malformed");
+    expect(categories("{select: {v: a}, write: {a: v}}")).toEqual(["write_declared constraint"]);
+    expect(categories("{select: {v: a}, update: {a: v}, drop: [a]}")).toEqual(["target_conflict constraint"]);
   });
 });
