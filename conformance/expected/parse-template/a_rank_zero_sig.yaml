@@ -4,6 +4,10 @@
 outcome: refused
 problems:
   - path: columns.a.type.sig.tensor.rank
+    code: rank_zero
   - path: columns.b.type.sig.tensor.shape
+    code: rank_zero
   - path: columns.c.type.sig.tensor_data.rank
+    code: rank_zero
   - path: columns.d.type.sig.tensor_data.shape
+    code: rank_zero

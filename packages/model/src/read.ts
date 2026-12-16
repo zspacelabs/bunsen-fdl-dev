@@ -1,8 +1,10 @@
 /**
  * Reading documents into the IR. Every reader takes parsed YAML (plain data,
- * see `@fdl/yaml`), collects every problem into `errs` (path, message), and
- * returns null where it can't build a value.
+ * see `@fdl/yaml`), collects every problem into `errs` (path, code, message,
+ * and the other paths it involves, if any), and returns null where it can't
+ * build a value.
  */
+import type { ProblemCode } from "./problems.js";
 import type {
   AxisSize,
   Binding,
@@ -127,30 +129,37 @@ export function joinPath(path: string, key: string | number): string {
   return path ? `${path}.${key}` : String(key);
 }
 
-function err(errs: ReadError[], path: string, message: string): void {
-  errs.push({ path: path || "(root)", message });
+function err(errs: ReadError[], path: string, code: ProblemCode, message: string, related?: readonly string[]): void {
+  errs.push(
+    related?.length ? { path: path || "(root)", code, message, related } : { path: path || "(root)", code, message },
+  );
 }
 
 /** Refuses keys a form doesn't have. */
 function onlyKeys(x: Record<string, unknown>, allowed: readonly string[], path: string, errs: ReadError[]): void {
   for (const k of Object.keys(x)) {
     if (!allowed.includes(k))
-      err(errs, joinPath(path, k), `unknown key '${k}'; expected one of: ${allowed.join(", ")}`);
+      err(errs, joinPath(path, k), "unknown_key", `unknown key '${k}'; expected one of: ${allowed.join(", ")}`);
   }
 }
 
 /** A closed choice is tagged by its key: exactly one key, a known one. */
 function oneKey<K extends string>(x: unknown, variants: readonly K[], path: string, errs: ReadError[]): K | null {
   if (!isMap(x) || Object.keys(x).length !== 1) {
-    err(errs, path, `expected exactly one of: ${variants.join(", ")}`);
+    err(errs, path, isMap(x) ? "not_one_variant" : "wrong_kind", `expected exactly one of: ${variants.join(", ")}`);
     return null;
   }
   const k = Object.keys(x)[0] as string;
   if (!(variants as readonly string[]).includes(k)) {
-    err(errs, joinPath(path, k), `unknown variant '${k}'; expected one of: ${variants.join(", ")}`);
+    err(errs, joinPath(path, k), "unknown_variant", `unknown variant '${k}'; expected one of: ${variants.join(", ")}`);
     return null;
   }
   return k as K;
+}
+
+/** The code for an enumerated field's value that isn't one of its words: an unknown word, or no word at all. */
+function enumCode(x: unknown): ProblemCode {
+  return typeof x === "string" ? "unknown_variant" : "wrong_kind";
 }
 
 /**
@@ -165,14 +174,19 @@ interface PathForm {
 function readMarkedPath(x: unknown, path: string, errs: ReadError[], form: PathForm): MarkedPath | null {
   const p = parseMarkedPath(x);
   if (!p) {
-    err(errs, path, "expected a path: Names (ASCII identifiers) joined by '.', each marked name? if it may be absent");
+    err(
+      errs,
+      path,
+      "bad_path",
+      "expected a path: Names (ASCII identifiers) joined by '.', each marked name? if it may be absent",
+    );
     return null;
   }
   const marked = (form.marks === "last" ? p.links.slice(0, -1) : form.marks === "none" ? p.links : []).some(
     (l) => l.maybe,
   );
   if (marked) {
-    err(errs, path, form.why ?? "a mark ? stands where this path takes none");
+    err(errs, path, "misplaced_mark", form.why ?? "a mark ? stands where this path takes none");
     return null;
   }
   return p;
@@ -186,11 +200,11 @@ const NO_RANK_ZERO = "no rank 0, for now: burn, the value library, has no rank-0
 
 function readRank(x: unknown, path: string, errs: ReadError[]): number | null {
   if (!Number.isInteger(x) || (x as number) < 0) {
-    err(errs, path, "rank must be a positive integer");
+    err(errs, path, "wrong_kind", "rank must be a positive integer");
     return null;
   }
   if (x === 0) {
-    err(errs, path, NO_RANK_ZERO);
+    err(errs, path, "rank_zero", NO_RANK_ZERO);
     return null;
   }
   return x as number;
@@ -199,11 +213,11 @@ function readRank(x: unknown, path: string, errs: ReadError[]): number | null {
 /** `shape: [AxisSize]`: each axis a non-negative integer, or `_` (any size). */
 function readShape(x: unknown, path: string, errs: ReadError[]): AxisSize[] | null {
   if (!Array.isArray(x)) {
-    err(errs, path, "shape is a list: one size or _ per axis, such as [3, _, _]");
+    err(errs, path, "wrong_kind", "shape is a list: one size or _ per axis, such as [3, _, _]");
     return null;
   }
   if (x.length === 0) {
-    err(errs, path, NO_RANK_ZERO);
+    err(errs, path, "rank_zero", NO_RANK_ZERO);
     return null;
   }
   const out: AxisSize[] = [];
@@ -211,13 +225,14 @@ function readShape(x: unknown, path: string, errs: ReadError[]): AxisSize[] | nu
   x.forEach((a, i) => {
     if (a === "_" || (Number.isInteger(a) && (a as number) >= 0)) out.push(a as AxisSize);
     else {
-      err(
-        errs,
-        `${path}[${i}]`,
-        typeof a === "string"
-          ? `axis '${a}': an axis is a size or _; named axes are not part of fdl yet`
-          : "an axis is a non-negative integer or _",
-      );
+      if (typeof a === "string") {
+        err(
+          errs,
+          `${path}[${i}]`,
+          "named_axis",
+          `axis '${a}': an axis is a size or _; named axes are not part of fdl yet`,
+        );
+      } else err(errs, `${path}[${i}]`, "wrong_kind", "an axis is a non-negative integer or _");
       ok = false;
     }
   });
@@ -226,7 +241,8 @@ function readShape(x: unknown, path: string, errs: ReadError[]): AxisSize[] | nu
 
 function readKind(x: unknown, path: string, errs: ReadError[]): DKind | null {
   if (typeof x !== "string" || !DKINDS.includes(x)) {
-    err(errs, path, `dkind must be one of fdl's element kinds: ${DKINDS.join(", ")}`);
+    const code = typeof x === "string" ? "unknown_variant" : x === undefined ? "missing_field" : "wrong_kind";
+    err(errs, path, code, `dkind must be one of fdl's element kinds: ${DKINDS.join(", ")}`);
     return null;
   }
   return x;
@@ -234,7 +250,8 @@ function readKind(x: unknown, path: string, errs: ReadError[]): DKind | null {
 
 function readDtype(x: unknown, path: string, errs: ReadError[]): string | null {
   if (typeof x !== "string" || !Object.hasOwn(DTYPE_KINDS, x)) {
-    err(errs, path, `dtype must be one of fdl's dtypes: ${DTYPES.join(", ")}`);
+    const code = typeof x === "string" ? "unknown_dtype" : x === undefined ? "missing_field" : "wrong_kind";
+    err(errs, path, code, `dtype must be one of fdl's dtypes: ${DTYPES.join(", ")}`);
     return null;
   }
   return x;
@@ -246,7 +263,9 @@ function readElement(body: Record<string, unknown>, p: string, errs: ReadError[]
   const dtype = readDtype(body.dtype, joinPath(p, "dtype"), errs);
   if (dkind === null || dtype === null) return null;
   if (DTYPE_KINDS[dtype] !== dkind) {
-    err(errs, joinPath(p, "dkind"), `dtype ${dtype} is of kind ${DTYPE_KINDS[dtype]}, not ${dkind}`);
+    err(errs, joinPath(p, "dkind"), "dkind_mismatch", `dtype ${dtype} is of kind ${DTYPE_KINDS[dtype]}, not ${dkind}`, [
+      joinPath(p, "dtype"),
+    ]);
     return null;
   }
   return [dkind, dtype];
@@ -256,11 +275,11 @@ function readElement(body: Record<string, unknown>, p: string, errs: ReadError[]
 export function readConfig(x: unknown, path: string, errs: ReadError[]): ConfigValue {
   if (x === undefined || x === null) return {};
   if (!isMap(x)) {
-    err(errs, path, "a config is an object: {key: value, …}");
+    err(errs, path, "wrong_kind", "a config is an object: {key: value, …}");
     return {};
   }
   if (!isValueNode(x)) {
-    err(errs, path, "a config's values are ValueNodes: null, booleans, numbers, strings, lists and maps");
+    err(errs, path, "wrong_kind", "a config's values are ValueNodes: null, booleans, numbers, strings, lists and maps");
     return {};
   }
   return x as ConfigValue;
@@ -281,18 +300,20 @@ export function readSig(x: unknown, path: string, errs: ReadError[]): Sig | null
   const body = (x as Record<string, unknown>)[v];
   const p = joinPath(path, v);
   if (v === "unit") {
-    if (body !== null && !(isMap(body) && Object.keys(body).length === 0)) err(errs, p, "unit takes no fields");
+    if (body !== null && !(isMap(body) && Object.keys(body).length === 0))
+      err(errs, p, "wrong_kind", "unit takes no fields");
     return { variant: "unit" };
   }
   if (isScalarKind(v)) return readLimits(v, body === null ? {} : body, p, errs);
   if (!isMap(body)) {
-    err(errs, p, "expected a map");
+    err(errs, p, "wrong_kind", "expected a map");
     return null;
   }
   if (v === "ext") {
     onlyKeys(body, ["type_name"], p, errs);
     if (typeof body.type_name !== "string" || !body.type_name) {
-      err(errs, joinPath(p, "type_name"), "type_name is required (a string)");
+      const code = body.type_name === undefined ? "missing_field" : "wrong_kind";
+      err(errs, joinPath(p, "type_name"), code, "type_name is required (a string)");
       return null;
     }
     return { variant: "ext", type_name: body.type_name };
@@ -301,7 +322,8 @@ export function readSig(x: unknown, path: string, errs: ReadError[]): Sig | null
   const element = readElement(body, p, errs);
   let shape: AxisSize[] | null = null;
   if ((body.rank === undefined) === (body.shape === undefined)) {
-    err(errs, p, "a tensor sig takes exactly one of rank and shape");
+    const code = body.rank === undefined ? "missing_field" : "field_conflict";
+    err(errs, p, code, "a tensor sig takes exactly one of rank and shape");
   } else if (body.shape !== undefined) {
     shape = readShape(body.shape, joinPath(p, "shape"), errs);
   } else {
@@ -317,7 +339,7 @@ export function readSig(x: unknown, path: string, errs: ReadError[]): Sig | null
 function readLimits(kind: ScalarKind, body: unknown, p: string, errs: ReadError[]): ScalarSig | null {
   const allowed = LIMITS[kind];
   if (!isMap(body)) {
-    err(errs, p, `${kind} takes ${allowed.length ? `{${allowed.join("?, ")}?}` : "no fields"}`);
+    err(errs, p, "wrong_kind", `${kind} takes ${allowed.length ? `{${allowed.join("?, ")}?}` : "no fields"}`);
     return null;
   }
   onlyKeys(body, allowed, p, errs);
@@ -335,14 +357,19 @@ function readLimits(kind: ScalarKind, body: unknown, p: string, errs: ReadError[
             ? Number.isInteger(x)
             : typeof x === "number";
     if (!good) {
-      err(errs, joinPath(p, k), `${k} has the wrong type for ${kind}`);
+      err(errs, joinPath(p, k), "wrong_kind", `${k} has the wrong type for ${kind}`);
       ok = false;
     } else if ((kind === "i64" || kind === "u64") && !isDocumentInteger(x)) {
-      err(errs, joinPath(p, k), `${k} is outside ±(2⁵³ − 1), the integers a document may hold for now`);
+      err(
+        errs,
+        joinPath(p, k),
+        "integer_out_of_range",
+        `${k} is outside ±(2⁵³ − 1), the integers a document may hold for now`,
+      );
       ok = false;
     } else if (Number.isNaN(x)) {
       // NaN is within no order, so a NaN limit would make a sig that doesn't fit itself.
-      err(errs, joinPath(p, k), `${k} is NaN; an f64 limit is a number or an infinity`);
+      err(errs, joinPath(p, k), "nan_limit", `${k} is NaN; an f64 limit is a number or an infinity`);
       ok = false;
     } else if (k === "finite") {
       // Omitted: false. `{f64: {finite: false}}` and `f64` are one sig.
@@ -356,7 +383,7 @@ function readLimits(kind: ScalarKind, body: unknown, p: string, errs: ReadError[
     const a = limits[lo];
     const b = limits[hi];
     if (a !== undefined && b !== undefined && a > b) {
-      err(errs, p, `${lo} is above ${hi}`);
+      err(errs, p, "min_above_max", `${lo} is above ${hi}`);
       ok = false;
     }
   }
@@ -381,19 +408,20 @@ export function scalarSig(kind: ScalarKind, limits: Limits): ScalarSig {
 function readChecks(x: unknown, path: string, errs: ReadError[]): CheckRef[] {
   if (x === undefined || x === null) return [];
   if (!Array.isArray(x)) {
-    err(errs, path, "checks must be a list");
+    err(errs, path, "wrong_kind", "checks must be a list");
     return [];
   }
   const out: CheckRef[] = [];
   x.forEach((c: unknown, i) => {
     const p = `${path}[${i}]`;
     if (!isMap(c)) {
-      err(errs, p, "a check is {check: name, config?}");
+      err(errs, p, "wrong_kind", "a check is {check: name, config?}");
       return;
     }
     onlyKeys(c, ["check", "config"], p, errs);
     if (typeof c.check !== "string" || !BOUND_NAME.test(c.check)) {
-      err(errs, joinPath(p, "check"), "a check name is snake_case segments joined by ::");
+      const code = c.check === undefined ? "missing_field" : typeof c.check === "string" ? "bad_name" : "wrong_kind";
+      err(errs, joinPath(p, "check"), code, "a check name is snake_case segments joined by ::");
     } else out.push({ check: c.check, config: readConfig(c.config, joinPath(p, "config"), errs) });
   });
   return out;
@@ -403,17 +431,17 @@ function readChecks(x: unknown, path: string, errs: ReadError[]): CheckRef[] {
 /** `Column = {occurs?: always | maybe, type}` */
 export function readColumn(x: unknown, path: string, errs: ReadError[]): Column | null {
   if (!isMap(x)) {
-    err(errs, path, "a column is {occurs?, type}");
+    err(errs, path, "wrong_kind", "a column is {occurs?, type}");
     return null;
   }
   onlyKeys(x, ["occurs", "type"], path, errs);
   let occurs: Column["occurs"] = "always";
   if (x.occurs !== undefined) {
     if (x.occurs === "always" || x.occurs === "maybe") occurs = x.occurs;
-    else err(errs, joinPath(path, "occurs"), "occurs is always or maybe");
+    else err(errs, joinPath(path, "occurs"), enumCode(x.occurs), "occurs is always or maybe");
   }
   if (!("type" in x)) {
-    err(errs, path, "a column needs a type: {sig, checks?} (a leaf) or {row} (a namespace)");
+    err(errs, path, "missing_field", "a column needs a type: {sig, checks?} (a leaf) or {row} (a namespace)");
     return null;
   }
   const type = readValueType(x.type, joinPath(path, "type"), errs);
@@ -423,7 +451,7 @@ export function readColumn(x: unknown, path: string, errs: ReadError[]): Column 
 /** `ValueType = {sig, checks?} | {row} | {list: {of, min_len?, max_len?, checks?}}` */
 export function readValueType(x: unknown, path: string, errs: ReadError[]): ValueType | null {
   if (!isMap(x)) {
-    err(errs, path, "a type is {sig, checks?}, {row} or {list}");
+    err(errs, path, "wrong_kind", "a type is {sig, checks?}, {row} or {list}");
     return null;
   }
   onlyKeys(x, ["sig", "checks", "row", "list"], path, errs);
@@ -431,19 +459,20 @@ export function readValueType(x: unknown, path: string, errs: ReadError[]): Valu
   const hasRow = "row" in x;
   const hasList = "list" in x;
   if (Number(hasSig) + Number(hasRow) + Number(hasList) > 1) {
-    err(errs, path, "a type is one of a leaf (sig), a row or a list");
+    err(errs, path, "field_conflict", "a type is one of a leaf (sig), a row or a list");
     return null;
   }
   if (!hasSig && !hasRow && !hasList) {
-    err(errs, path, "a type needs a sig (a leaf), a row (a namespace) or a list");
+    err(errs, path, "missing_field", "a type needs a sig (a leaf), a row (a namespace) or a list");
     return null;
   }
   if (hasList) {
-    if ("checks" in x) err(errs, joinPath(path, "checks"), "a list's checks go inside list");
+    if ("checks" in x) err(errs, joinPath(path, "checks"), "misplaced_key", "a list's checks go inside list");
     return readList(x.list, joinPath(path, "list"), errs);
   }
   if (hasRow) {
-    if ("checks" in x) err(errs, joinPath(path, "checks"), "checks attach to leaves (sig), not to a row");
+    if ("checks" in x)
+      err(errs, joinPath(path, "checks"), "misplaced_key", "checks attach to leaves (sig), not to a row");
     const row = readRowContract(x.row, joinPath(path, "row"), errs);
     return row ? { kind: "row", row } : null;
   }
@@ -455,12 +484,12 @@ export function readValueType(x: unknown, path: string, errs: ReadError[]): Valu
 /** `List = {of: ValueType, min_len?, max_len?, checks?}` */
 function readList(x: unknown, path: string, errs: ReadError[]): ValueType | null {
   if (!isMap(x)) {
-    err(errs, path, "a list is {of, min_len?, max_len?, checks?}");
+    err(errs, path, "wrong_kind", "a list is {of, min_len?, max_len?, checks?}");
     return null;
   }
   onlyKeys(x, ["of", "min_len", "max_len", "checks"], path, errs);
   if (!("of" in x)) {
-    err(errs, path, "a list needs of: its element type");
+    err(errs, path, "missing_field", "a list needs of: its element type");
     return null;
   }
   const of = readValueType(x.of, joinPath(path, "of"), errs);
@@ -471,12 +500,12 @@ function readList(x: unknown, path: string, errs: ReadError[]): ValueType | null
     const n = x[k];
     if (n === undefined || n === null) continue;
     if (!Number.isInteger(n) || (n as number) < 0) {
-      err(errs, joinPath(path, k), `${k} is a non-negative integer`);
+      err(errs, joinPath(path, k), "wrong_kind", `${k} is a non-negative integer`);
       ok = false;
     } else len[k] = n as number;
   }
   if (len.min_len !== undefined && len.max_len !== undefined && len.min_len > len.max_len) {
-    err(errs, path, "min_len is above max_len");
+    err(errs, path, "min_above_max", "min_len is above max_len");
     ok = false;
   }
   return ok && of ? { kind: "list", of, ...len, checks } : null;
@@ -490,19 +519,19 @@ export function emptyRow(): RowContract {
 /** `RowContract = {undeclared?: allow | deny, columns: {Name: Column}}` */
 export function readRowContract(x: unknown, path: string, errs: ReadError[]): RowContract | null {
   if (!isMap(x)) {
-    err(errs, path, "a RowContract is {undeclared?, columns}");
+    err(errs, path, "wrong_kind", "a RowContract is {undeclared?, columns}");
     return null;
   }
   onlyKeys(x, ["undeclared", "columns"], path, errs);
   let undeclared: RowContract["undeclared"] = "deny";
   if (x.undeclared !== undefined) {
     if (x.undeclared === "allow" || x.undeclared === "deny") undeclared = x.undeclared;
-    else err(errs, joinPath(path, "undeclared"), "undeclared is allow or deny");
+    else err(errs, joinPath(path, "undeclared"), enumCode(x.undeclared), "undeclared is allow or deny");
   }
   // Omitted: none. `{columns: {}}` and `{}` are both the empty closed row.
   const cols = x.columns === undefined || x.columns === null ? {} : x.columns;
   if (!isMap(cols)) {
-    err(errs, joinPath(path, "columns"), "columns is a map of name to column");
+    err(errs, joinPath(path, "columns"), "wrong_kind", "columns is a map of name to column");
     return null;
   }
   const columns = new Map<string, Column>();
@@ -513,6 +542,7 @@ export function readRowContract(x: unknown, path: string, errs: ReadError[]): Ro
       err(
         errs,
         p,
+        "bad_name",
         "a column name is a Name, an ASCII identifier: a letter or _, then letters, digits and _; write a namespace as nesting",
       );
       ok = false;
@@ -529,7 +559,7 @@ export function readRowContract(x: unknown, path: string, errs: ReadError[]): Ro
 export function readProcessContract(x: unknown, path: string, errs: ReadError[]): RowProcessContract | null {
   if (x === null || x === undefined) return { accepts: emptyRow(), yields: emptyRow() };
   if (!isMap(x)) {
-    err(errs, path, "a RowProcessContract is {accepts?, yields?}");
+    err(errs, path, "wrong_kind", "a RowProcessContract is {accepts?, yields?}");
     return null;
   }
   onlyKeys(x, ["accepts", "yields"], path, errs);
@@ -561,20 +591,20 @@ function readOutBindings(
   x: unknown,
   path: string,
   errs: ReadError[],
-  beside: ReadonlyMap<string, Binding> = new Map(),
+  beside: { readonly bindings: ReadonlyMap<string, Binding>; readonly path: string } | null = null,
 ): Map<string, Binding> | null {
   if (x === undefined || x === null) return new Map();
   const m = new Map<string, Binding>();
   let ok = true;
   const walk = (y: unknown, p: string, above: MarkedPath | null): void => {
     if (!isMap(y)) {
-      err(errs, p, "expected a map, out path: source path, or out path: {a namespace's entries}");
+      err(errs, p, "wrong_kind", "expected a map, out path: source path, or out path: {a namespace's entries}");
       ok = false;
       return;
     }
     if (above && Object.keys(y).length === 0) {
       // Out paths are written dotted: an empty namespace has no out path.
-      err(errs, p, "a namespace an out path constructs holds an entry");
+      err(errs, p, "empty_namespace", "a namespace an out path constructs holds an entry");
       ok = false;
     }
     for (const [t, s] of Object.entries(y)) {
@@ -592,8 +622,11 @@ function readOutBindings(
         continue;
       }
       const source = readMarkedPath(s, at, errs, OUTER);
-      if (m.has(target.path) || beside.has(target.path)) {
-        err(errs, at, `'${t}' names the same path as another key: ${target.path}`);
+      const before = m.get(target.path) ?? beside?.bindings.get(target.path);
+      if (before) {
+        // The key that holds it first, as written: its marked path from the map's own path.
+        const first = joinPath(m.has(target.path) ? path : (beside?.path ?? path), written(before.target));
+        err(errs, at, "duplicate_path", `'${t}' names the same path as another key: ${target.path}`, [first]);
         ok = false;
       } else if (source === null) ok = false;
       else m.set(target.path, { target, source });
@@ -621,7 +654,7 @@ function readBindings(
 ): Map<string, Binding> | null {
   if (x === undefined || x === null) return new Map();
   if (!isMap(x)) {
-    err(errs, path, "expected a map, target: source");
+    err(errs, path, "wrong_kind", "expected a map, target: source");
     return null;
   }
   const m = new Map<string, Binding>();
@@ -630,8 +663,11 @@ function readBindings(
     const p = joinPath(path, t);
     const target = readMarkedPath(t, p, errs, targetIs);
     const source = readMarkedPath(s, p, errs, sourceIs);
-    if (target && m.has(target.path)) {
-      err(errs, p, `'${t}' names the same path as another key: ${target.path}`);
+    const before = target && m.get(target.path);
+    if (before) {
+      err(errs, p, "duplicate_path", `'${t}' names the same path as another key: ${(target as MarkedPath).path}`, [
+        joinPath(path, written(before.target)),
+      ]);
       ok = false;
     } else if (target === null || source === null) ok = false;
     else m.set(target.path, { target, source });
@@ -648,12 +684,18 @@ function readDoc(x: Record<string, unknown>, path: string, errs: ReadError[]): D
   if (x.label !== undefined) {
     const l = x.label;
     if (typeof l !== "string" || l.trim() === "" || /[\r\n]/.test(l)) {
-      err(errs, joinPath(path, "label"), "a label is one non-empty line of text");
+      err(
+        errs,
+        joinPath(path, "label"),
+        typeof l === "string" ? "not_one_line" : "wrong_kind",
+        "a label is one non-empty line of text",
+      );
     } else label = l;
   }
   if (x.description !== undefined) {
-    if (typeof x.description !== "string") err(errs, joinPath(path, "description"), "a description is text (Markdown)");
-    else description = x.description;
+    if (typeof x.description !== "string") {
+      err(errs, joinPath(path, "description"), "wrong_kind", "a description is text (Markdown)");
+    } else description = x.description;
   }
   return { label, description };
 }
@@ -665,18 +707,19 @@ function readDoc(x: Record<string, unknown>, path: string, errs: ReadError[]): D
 function readOp(input: unknown, path: string, errs: ReadError[]): Op | null {
   const x = input === null || input === undefined ? {} : input;
   if (!isMap(x)) {
-    err(errs, path, "an op is {process?, config?, accepts?, yields?}");
+    err(errs, path, "wrong_kind", "an op is {process?, config?, accepts?, yields?}");
     return null;
   }
   onlyKeys(x, ["process", "config", "accepts", "yields"], path, errs);
   let process: string | null = null;
   if (x.process !== undefined) {
     if (typeof x.process !== "string" || !BOUND_NAME.test(x.process)) {
-      err(errs, joinPath(path, "process"), "a process name is snake_case segments joined by ::");
+      const code = typeof x.process === "string" ? "bad_name" : "wrong_kind";
+      err(errs, joinPath(path, "process"), code, "a process name is snake_case segments joined by ::");
     } else process = x.process;
   }
   if (x.config !== undefined && x.process === undefined) {
-    err(errs, joinPath(path, "config"), "config configures a process: add process, or remove config");
+    err(errs, joinPath(path, "config"), "misplaced_key", "config configures a process: add process, or remove config");
   }
   const accepts = "accepts" in x ? readRowContract(x.accepts, joinPath(path, "accepts"), errs) : emptyRow();
   const yields = "yields" in x ? readRowContract(x.yields, joinPath(path, "yields"), errs) : emptyRow();
@@ -693,39 +736,53 @@ function readOp(input: unknown, path: string, errs: ReadError[]): Op | null {
  */
 export function readTransaction(x: unknown, path: string, errs: ReadError[]): Transaction | null {
   if (!isMap(x)) {
-    err(errs, path, "a transaction is {select?, take?, drop?, write?, update?, op?} or {project, carry?}");
+    err(
+      errs,
+      path,
+      "wrong_kind",
+      "a transaction is {select?, take?, drop?, write?, update?, op?} or {project, carry?}",
+    );
     return null;
   }
   const doc = readDoc(x, path, errs);
   if ("project" in x) {
     for (const k of Object.keys(x)) {
       if (k !== "project" && k !== "carry" && !DOC_KEYS.includes(k)) {
-        err(errs, joinPath(path, k), `'${k}' can't stand beside project`);
+        err(errs, joinPath(path, k), "misplaced_key", `'${k}' can't stand beside project`);
       }
     }
     const project = readOutBindings(x.project, joinPath(path, "project"), errs);
     let carry = false;
     if (x.carry !== undefined) {
-      if (typeof x.carry !== "boolean") err(errs, joinPath(path, "carry"), "carry is true or false");
+      if (typeof x.carry !== "boolean") err(errs, joinPath(path, "carry"), "wrong_kind", "carry is true or false");
       else carry = x.carry;
     }
     return project ? { ...doc, form: "project", project, carry } : null;
   }
   onlyKeys(x, [...DOC_KEYS, "select", "take", "drop", "write", "update", "op"], path, errs);
   const selected = readOutBindings(x.select, joinPath(path, "select"), errs);
-  const take = readOutBindings(x.take, joinPath(path, "take"), errs, selected ?? new Map());
+  const take = readOutBindings(x.take, joinPath(path, "take"), errs, {
+    bindings: selected ?? new Map(),
+    path: joinPath(path, "select"),
+  });
   const write = readBindings(x.write, joinPath(path, "write"), errs, [OUTER, OUTER]);
   const update = readBindings(x.update, joinPath(path, "update"), errs, [OUTER, OUTER]);
   const drop: MarkedPath[] = [];
+  /** Where each dropped path is dropped first: its `drop` item, or the `take` key that drops it. */
+  const droppedAt = new Map<string, string>();
   if (x.drop !== undefined && x.drop !== null) {
-    if (!Array.isArray(x.drop)) err(errs, joinPath(path, "drop"), "drop is a list of paths");
+    if (!Array.isArray(x.drop)) err(errs, joinPath(path, "drop"), "wrong_kind", "drop is a list of paths");
     else {
       x.drop.forEach((d: unknown, i) => {
         const p = `${joinPath(path, "drop")}[${i}]`;
         const n = readMarkedPath(d, p, errs, OUTER);
         if (n === null) return;
-        if (drop.some((q) => q.path === n.path)) err(errs, p, `'${n.path}' is dropped twice`);
-        else drop.push(n);
+        const first = droppedAt.get(n.path);
+        if (first !== undefined) err(errs, p, "duplicate_path", `'${n.path}' is dropped twice`, [first]);
+        else {
+          drop.push(n);
+          droppedAt.set(n.path, p);
+        }
       });
     }
   }
@@ -734,12 +791,17 @@ export function readTransaction(x: unknown, path: string, errs: ReadError[]): Tr
   let takeOk = take !== null;
   for (const b of take?.values() ?? []) {
     const same = drop.find((q) => q.path === b.source.path);
-    if (!same) drop.push(b.source);
-    else if (written(same) !== written(b.source)) {
+    const at = joinPath(joinPath(path, "take"), written(b.target));
+    if (!same) {
+      drop.push(b.source);
+      droppedAt.set(b.source.path, at);
+    } else if (written(same) !== written(b.source)) {
       err(
         errs,
-        joinPath(joinPath(path, "take"), written(b.target)),
+        at,
+        "mark_conflict",
         `take drops ${written(b.source)}, which is also dropped as ${written(same)}: one path, two marks`,
+        [droppedAt.get(b.source.path) as string],
       );
       takeOk = false;
     }
@@ -755,7 +817,7 @@ export function readTransaction(x: unknown, path: string, errs: ReadError[]): Tr
 /** `RowProcessFlowContract = {label?, description?, accepts?, yields?, stages?}` */
 export function readFlow(x: unknown, path: string, errs: ReadError[]): Flow | null {
   if (!isMap(x)) {
-    err(errs, path, "a flow is {label?, description?, accepts?, yields?, stages?}");
+    err(errs, path, "wrong_kind", "a flow is {label?, description?, accepts?, yields?, stages?}");
     return null;
   }
   onlyKeys(x, [...DOC_KEYS, "accepts", "yields", "stages"], path, errs);
@@ -764,7 +826,7 @@ export function readFlow(x: unknown, path: string, errs: ReadError[]): Flow | nu
   const yields = "yields" in x ? readRowContract(x.yields, joinPath(path, "yields"), errs) : emptyRow();
   let stages: (Transaction | null)[] = [];
   if (x.stages !== undefined && x.stages !== null) {
-    if (!Array.isArray(x.stages)) err(errs, joinPath(path, "stages"), "stages is a list of transactions");
+    if (!Array.isArray(x.stages)) err(errs, joinPath(path, "stages"), "wrong_kind", "stages is a list of transactions");
     else stages = x.stages.map((t: unknown, n) => readTransaction(t, `${joinPath(path, "stages")}[${n}]`, errs));
   }
   if (!accepts || !yields || stages.includes(null)) return null;
@@ -794,6 +856,7 @@ export function readValue(x: unknown, path: string, errs: ReadError[]): Value | 
       err(
         errs,
         p,
+        "wrong_kind",
         v === "value_node"
           ? "a value_node is null, a boolean, a number, a string, a list or a map of them"
           : "a value is a ValueNode",
@@ -806,12 +869,12 @@ export function readValue(x: unknown, path: string, errs: ReadError[]): Value | 
       Number.isInteger(body) &&
       !isDocumentInteger(body)
     ) {
-      err(errs, p, `${body} is outside ±(2⁵³ − 1), the integers a document may hold for now`);
+      err(errs, p, "integer_out_of_range", `${body} is outside ±(2⁵³ − 1), the integers a document may hold for now`);
       return null;
     }
     const wrong = scalarValueProblem(v, body);
     if (wrong) {
-      err(errs, p, wrong);
+      err(errs, p, "wrong_kind", wrong);
       return null;
     }
     return { variant: v, value: body };
@@ -822,26 +885,27 @@ export function readValue(x: unknown, path: string, errs: ReadError[]): Value | 
   }
   if (v === "list") {
     if (!Array.isArray(body)) {
-      err(errs, p, "a list value is a list of values");
+      err(errs, p, "wrong_kind", "a list value is a list of values");
       return null;
     }
     const items = body.map((e: unknown, i) => readValue(e, `${p}[${i}]`, errs));
     return items.every((e) => e !== null) ? { variant: "list", items: items as Value[] } : null;
   }
   if (!isMap(body)) {
-    err(errs, p, "expected a map");
+    err(errs, p, "wrong_kind", "expected a map");
     return null;
   }
   const value = body.value;
   if (value !== undefined && !isValueNode(value)) {
-    err(errs, joinPath(p, "value"), "a value is a ValueNode");
+    err(errs, joinPath(p, "value"), "wrong_kind", "a value is a ValueNode");
     return null;
   }
   const withValue = value === undefined ? {} : { value };
   if (v === "ext") {
     onlyKeys(body, ["type_name", "value"], p, errs);
     if (typeof body.type_name !== "string" || !body.type_name) {
-      err(errs, joinPath(p, "type_name"), "type_name is required");
+      const code = body.type_name === undefined ? "missing_field" : "wrong_kind";
+      err(errs, joinPath(p, "type_name"), code, "type_name is required");
       return null;
     }
     return { variant: "ext", type_name: body.type_name, ...withValue };
@@ -850,10 +914,10 @@ export function readValue(x: unknown, path: string, errs: ReadError[]): Value | 
   const element = readElement(body, p, errs);
   let shape: number[] | null = body.shape === undefined ? [] : (body.shape as number[]);
   if (!Array.isArray(shape) || !shape.every((d) => Number.isInteger(d) && d >= 0)) {
-    err(errs, joinPath(p, "shape"), "shape is a list of non-negative integers");
+    err(errs, joinPath(p, "shape"), "wrong_kind", "shape is a list of non-negative integers");
     shape = null;
   } else if (shape.length === 0) {
-    err(errs, joinPath(p, "shape"), NO_RANK_ZERO);
+    err(errs, joinPath(p, "shape"), "rank_zero", NO_RANK_ZERO);
     shape = null;
   }
   if (element === null || shape === null) return null;
@@ -861,7 +925,7 @@ export function readValue(x: unknown, path: string, errs: ReadError[]): Value | 
   if (value !== undefined) {
     const wrong = tensorValueProblem(value, shape, dkind);
     if (wrong) {
-      err(errs, joinPath(p, "value"), wrong);
+      err(errs, joinPath(p, "value"), wrong.code, wrong.message);
       return null;
     }
   }
@@ -900,14 +964,20 @@ const ELEMENT: Readonly<Record<string, (x: unknown) => boolean>> = {
 /**
  * Why `x` can't be the data of a tensor of `shape` and `dkind`, or null if
  * it can: lists nested to the rank, each of its axis's size, holding
- * elements of the dkind. Rank 0 is a single element.
+ * elements of the dkind.
  */
-function tensorValueProblem(x: unknown, shape: readonly number[], dkind: DKind): string | null {
+function tensorValueProblem(
+  x: unknown,
+  shape: readonly number[],
+  dkind: DKind,
+): { code: ProblemCode; message: string } | null {
   const element = ELEMENT[dkind];
-  const at = (y: unknown, axis: number): string | null => {
-    if (axis === shape.length) return !element || element(y) ? null : `an element isn't a ${dkind} value`;
+  const at = (y: unknown, axis: number): { code: ProblemCode; message: string } | null => {
+    if (axis === shape.length) {
+      return !element || element(y) ? null : { code: "wrong_kind", message: `an element isn't a ${dkind} value` };
+    }
     if (!Array.isArray(y) || y.length !== shape[axis]) {
-      return `axis ${axis} doesn't hold ${shape[axis]} entries, as the shape says`;
+      return { code: "shape_mismatch", message: `axis ${axis} doesn't hold ${shape[axis]} entries, as the shape says` };
     }
     for (const e of y) {
       const why = at(e, axis + 1);
@@ -922,7 +992,7 @@ function tensorValueProblem(x: unknown, shape: readonly number[], dkind: DKind):
 export function readRow(x: unknown, path: string, errs: ReadError[]): Row | null {
   if (x === null || x === undefined) return new Map();
   if (!isMap(x)) {
-    err(errs, path, "a row is a map of name to value");
+    err(errs, path, "wrong_kind", "a row is a map of name to value");
     return null;
   }
   const m = new Map<string, Value>();
@@ -932,6 +1002,7 @@ export function readRow(x: unknown, path: string, errs: ReadError[]): Row | null
       err(
         errs,
         joinPath(path, name),
+        "bad_name",
         "a column name is a Name, an ASCII identifier: a letter or _, then letters, digits and _",
       );
       ok = false;

@@ -114,15 +114,38 @@ A template is **valid** when its structure is sound. Template validity is about 
 - a private definition (every definition not marked `public`, and every nested one) has a `value`, and no nested definition is marked `public`;
 - a definition's `value` fits its `bound`: `value ≤ bound`. This one is a contract judgement, fit, made on the two definitions alone, with their references resolved.
 
-Each problem is reported at the node it is about, as written. A problem inside a definition's value is at its path through `value` (`$definitions.type.t.value.sig.$ref`), once, however many references reach it.
+Each problem is reported at the node it is about, as written, with its code ([Document Problems](problems.md)). A problem inside a definition's value is at its path through `value` (`$definitions.type.t.value.sig.$ref`), once, however many references reach it. A name defined twice is one `duplicate_definition` at the block, its `related` paths every definition of it in the canonical group order; a definition on a cycle is a `depends_on_itself` at the definition, its `related` paths the cycle's others.
 
 `interface(t)` lists the template's public root definitions: each one's name, kind, description, bound and value, if any, in the canonical group order (`sig`, `type`, `column`, `row`, `config`), and within a group as written. The written order of groups is not part of the template: readers accept any order, and `write_template` emits the canonical one. `unbound(t)` is those of them with no value. A template with unbound definitions is valid; it can't yet become a document.
+
+**`interface`, `unbound` and `template_signature` are defined for valid templates.** On an invalid template each gives the template's validity problems instead, as `template_to_doc` does. A public name defined in two groups, for one, makes the template invalid, and neither definition is more its interface than the other. Their user, an editor showing the interface, shows the problems in its place. Given an environment, a template is judged with it, so a fragment whose free references the environment resolves has its interface.
+
+### Checking Around a Failed Value
+
+A reference to a value that failed adds no problem of its own: the value is reported once, where it is, and the reference's slot is **poisoned**. A value fails when it is refused (a caller's value of the wrong kind, a definition whose own value isn't of its kind), when it is missing (an unbound definition), when its name is defined twice, or when the reference to it doesn't resolve. The rest of the definition that holds the poisoned slot is still checked, and a definition holding one has failed in turn, for any reference to it.
+
+```yaml
+# b12-template, with values: {image: {tensor: {dkind: float, rank: 3}}}
+$definitions:
+  row:
+    bundle:
+      value:
+        columns:
+          image: {type: {sig: {$ref: image}}}   # poisoned: image was refused, no problem here
+          mask:  {tpye: {sig: {$ref: mask}}}    # still checked: unknown_key at …mask.tpye, missing_field at …mask
+```
+
+Two problems: `missing_field` at `$values.image.tensor.dtype`, and bundle's own typo; nothing where bundle uses `image`.
+
+- **Weighed:** stop checking a definition at its first reference to a failed value; check around the slot.
+- **Chosen:** check around the slot. One run reports every independent problem, so a writer fixes them in one pass, and the order a template is checked in changes no answer.
+- **What it costs:** a reader must tell a poisoned slot from a value written wrong in place: it records the slots it poisons, and leaves out the problems at or below them when it reads the value that holds them.
 
 ## `template_to_doc` and `doc_to_template`
 
 `template_to_doc(t, values, scope)` makes the document a template stands for. It sets each public root definition from `values`, or keeps its own `value`, replaces every reference with the value it names, and drops the `$definitions`. References resolve after values are set, so setting `image` changes every sig, column and row that refers to it. A reference no definition of t resolves is looked up in `scope`, the user's environment; an entry of it is checked against its kind when a reference reaches it, and only then, since the environment is its user's, not the template's. It refuses: an invalid template; an unbound definition given no value; a value for a definition that isn't in the interface (unknown, private or nested); a value of the wrong kind; a value that holds a reference or a `$definitions` block; and a value that doesn't fit its definition's `bound`. The result holds no references and no definitions. A value can still make a template whose instantiation fails contract validation: whether a setting type-checks is known only after `doc_to_ir` ([Validation](validation.md)).
 
-**A caller's value is a plain document of its kind.** Each of `values` holds no references and no definitions, and is read as its definition's kind before anything is substituted: a value refused there is not substituted, so it is reported once, where the caller wrote it, not wherever the template uses it. Problems with a caller's values are reported at `values.<name>`: `values: {smoothing: 2}`, for a config, at `values.smoothing`; `values: {scoring: {$ref: norm}}` at `values.scoring.$ref`. The names in a caller's text are the caller's, not the template's: resolved in the template's scope they would reach its private definitions, and make them part of its interface. How references in a caller's value could be evaluated is [Deferred](../beyond/deferred.md#references-in-caller-values). A config given as a value keeps the documents' escape, since the same reader reads it: `$$ref` at its top level is a literal `$ref` key ([`$` Keys](#-keys)).
+**A caller's value is a plain document of its kind.** Each of `values` holds no references and no definitions, and is read as its definition's kind before anything is substituted: a value refused there is not substituted, so it is reported once, where the caller wrote it, not wherever the template uses it. Every problem with a caller's value is reported under `$values.<name>`, as an environment entry's is at `$env[d].<name>`: a value of the wrong kind, `values: {smoothing: 2}` for a config, at `$values.smoothing`; a reference inside it, `values: {scoring: {$ref: norm}}`, at `$values.scoring.$ref`; a name not in the interface, or private, at `$values.<name>`; a value outside its definition's bound at `$values.<name>`, naming the bound as related. A `$definitions` block in a caller's value is refused at its key, `$values.<name>.$definitions`, whatever the value's kind, and the rest of the value is still read. The `$` keeps the root apart from every key of the template, as `$env` is: fdl's own keys never start with one ([`$` Keys](#-keys)). The names in a caller's text are the caller's, not the template's: resolved in the template's scope they would reach its private definitions, and make them part of its interface. How references in a caller's value could be evaluated is [Deferred](../beyond/deferred.md#references-in-caller-values). A config given as a value keeps the documents' escape, since the same reader reads it: `$$ref` at its top level is a literal `$ref` key ([`$` Keys](#-keys)).
 
 `doc_to_template(d)` is the document as a template: one with no definitions and no references. It never refuses.
 

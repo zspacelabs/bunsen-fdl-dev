@@ -52,16 +52,23 @@ function readPolicy(x: unknown, path: string, errs: ReadError[]): InputEditPolic
   if (x === undefined) return "deny";
   if (x === "deny" || x === "allow") return x;
   if (isMap(x) && Object.keys(x).length === 1 && Array.isArray(x.named)) {
-    const names = new Set<string>();
+    const names = new Map<string, string>();
     x.named.forEach((n: unknown, i) => {
-      if (!isName(n)) errs.push({ path: `${joinPath(path, "named")}[${i}]`, message: "expected a name" });
-      else if (names.has(n)) {
-        errs.push({ path: `${joinPath(path, "named")}[${i}]`, message: `'${n}' is named twice` });
-      } else names.add(n);
+      const at = `${joinPath(path, "named")}[${i}]`;
+      const first = isName(n) ? names.get(n) : undefined;
+      if (!isName(n)) {
+        errs.push({ path: at, code: typeof n === "string" ? "bad_name" : "wrong_kind", message: "expected a name" });
+      } else if (first !== undefined) {
+        errs.push({ path: at, code: "duplicate_name", message: `'${n}' is named twice`, related: [first] });
+      } else names.set(n, at);
     });
-    return { named: names };
+    return { named: new Set(names.keys()) };
   }
-  errs.push({ path: path || "(root)", message: "a policy is deny, allow, or {named: [names]}" });
+  errs.push({
+    path: path || "(root)",
+    code: typeof x === "string" ? "unknown_variant" : "wrong_kind",
+    message: "a policy is deny, allow, or {named: [names]}",
+  });
   return null;
 }
 
@@ -69,12 +76,16 @@ function readPolicy(x: unknown, path: string, errs: ReadError[]): InputEditPolic
 export function readAssemblyRules(x: unknown, path: string, errs: ReadError[]): AssemblyRules | null {
   if (x === undefined || x === null) return FIXED_INPUT;
   if (!isMap(x)) {
-    errs.push({ path: path || "(root)", message: "assembly rules are {extend?, strengthen?}" });
+    errs.push({ path: path || "(root)", code: "wrong_kind", message: "assembly rules are {extend?, strengthen?}" });
     return null;
   }
   for (const k of Object.keys(x)) {
     if (k !== "extend" && k !== "strengthen") {
-      errs.push({ path: joinPath(path, k), message: `unknown key '${k}'; expected one of: extend, strengthen` });
+      errs.push({
+        path: joinPath(path, k),
+        code: "unknown_key",
+        message: `unknown key '${k}'; expected one of: extend, strengthen`,
+      });
     }
   }
   const extend = readPolicy(x.extend, joinPath(path, "extend"), errs);

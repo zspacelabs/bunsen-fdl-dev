@@ -34,6 +34,7 @@ import {
   templateInterface,
   templateSignature,
   templateToDoc,
+  templateUnbound,
   templateValidity,
 } from "@fdl/templates";
 import { parseYaml, stringifyYaml, YamlError } from "@fdl/yaml";
@@ -242,10 +243,31 @@ export interface Outcome {
   readonly problems?: readonly unknown[];
 }
 
-/** Document problems: `{path}` each, one per path, sorted. */
-function pathProblems(errs: readonly { readonly path: string }[]): Outcome {
-  const paths = [...new Set(errs.map((e) => e.path))].sort();
-  return { outcome: "refused", problems: paths.map((path) => ({ path })) };
+/** A document problem as an implementation reports it: its path, its code, and the other paths it involves. */
+interface DocumentProblem {
+  readonly path: string;
+  readonly code: string;
+  readonly related?: readonly string[];
+}
+
+/**
+ * Document problems: `{path, code, related?}` each, its message left out,
+ * each once, sorted by path, then code, then related.
+ */
+function documentProblems(errs: readonly DocumentProblem[]): Outcome {
+  const docs = new Map<string, Doc>();
+  for (const e of errs) {
+    const d: Doc = { path: e.path, code: e.code };
+    if (e.related?.length) d.related = [...e.related];
+    docs.set(JSON.stringify(d), d);
+  }
+  const key = (d: Doc) => [d.path, d.code, (d.related ?? []).join("\n")] as const;
+  const problems = [...docs.values()].sort((a, b) => {
+    const [ka, kb] = [key(a), key(b)];
+    for (let i = 0; i < ka.length; i++) if (ka[i] !== kb[i]) return (ka[i] as string) < (kb[i] as string) ? -1 : 1;
+    return 0;
+  });
+  return { outcome: "refused", problems };
 }
 
 function compareRecords(a: Doc, b: Doc): number {
@@ -354,7 +376,7 @@ export function run(c: Case, resultOf: ResultOf): Outcome {
       try {
         doc = x.text === null ? x.doc() : parseYaml(x.text);
       } catch (e) {
-        if (e instanceof YamlError) return pathProblems(e.problems);
+        if (e instanceof YamlError) return documentProblems(e.problems);
         throw e;
       }
       // TypeScript has no form-only reader: it reads a flow template through
@@ -366,29 +388,31 @@ export function run(c: Case, resultOf: ResultOf): Outcome {
         const out = templateToDoc(doc, {}, errs);
         if (!errs.length) readFlow(out, "", errs);
       } else docToIr(k, doc, errs);
-      return errs.length ? pathProblems(errs) : { outcome: "accepted", result: doc };
+      return errs.length ? documentProblems(errs) : { outcome: "accepted", result: doc };
     }
     case "template_validity": {
       const problems = templateValidity(input("template").doc(), env(b.env));
-      return problems.length ? pathProblems(problems) : { outcome: "accepted" };
+      return problems.length ? documentProblems(problems) : { outcome: "accepted" };
     }
     case "template_to_doc": {
       const values = b.values ?? {};
       if (!isMap(values)) throw new CorpusError("values is a map");
       const out = templateToDoc(input("template").doc(), values, errs, env(b.env));
-      return errs.length ? pathProblems(errs) : { outcome: "accepted", result: out };
+      return errs.length ? documentProblems(errs) : { outcome: "accepted", result: out };
     }
     case "interface":
     case "unbound": {
-      const entries = templateInterface(input("template").doc());
-      const kept = c.operation === "unbound" ? entries.filter((e) => e.value === undefined) : entries;
-      return { outcome: "accepted", result: kept.map(entryDoc) };
+      const query = c.operation === "unbound" ? templateUnbound : templateInterface;
+      const entries = query(input("template").doc(), errs);
+      return entries ? { outcome: "accepted", result: entries.map(entryDoc) } : documentProblems(errs);
     }
-    case "template_signature":
-      return { outcome: "accepted", result: templateSignature(input("template").doc()) };
+    case "template_signature": {
+      const signature = templateSignature(input("template").doc(), errs);
+      return signature ? { outcome: "accepted", result: signature } : documentProblems(errs);
+    }
     case "doc_to_ir": {
       const out = docToIr(concept(b.concept), input("document").doc(), errs);
-      return errs.length ? pathProblems(errs) : { outcome: "accepted", result: out };
+      return errs.length ? documentProblems(errs) : { outcome: "accepted", result: out };
     }
     case "apply": {
       const R = strict(readRowContract, input("row").doc(), "the row");

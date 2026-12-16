@@ -4,3 +4,6 @@
 outcome: refused
 problems:
   - path: columns.x.type.sig.tensor.dkind
+    code: dkind_mismatch
+    related:
+      - columns.x.type.sig.tensor.dtype

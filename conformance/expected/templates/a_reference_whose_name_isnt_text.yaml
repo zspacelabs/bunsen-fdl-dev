@@ -4,3 +4,4 @@
 outcome: refused
 problems:
   - path: accepts.columns.x.$ref
+    code: wrong_kind

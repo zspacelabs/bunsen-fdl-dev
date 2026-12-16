@@ -7,6 +7,8 @@ import { parseYaml, stringifyYaml } from "@fdl/yaml";
 export interface Problem {
   readonly path: string;
   readonly message: string;
+  /** Its problem code, for a reader's or a template's problem. */
+  readonly code?: string;
 }
 
 /** An editor's text, parsed: the data, or why it isn't YAML fdl reads. */
@@ -50,9 +52,9 @@ export function schemaProblems(definition: DefinitionName, value: unknown): Prob
   return out;
 }
 
-/** A reader's errors as problems; the reader already names `(root)`. */
+/** A reader's errors as problems, with their codes; the reader already names `(root)`. */
 export function readProblems(errors: readonly ReadError[]): Problem[] {
-  return errors.map((e) => ({ path: e.path || "(root)", message: e.message }));
+  return errors.map((e) => ({ path: e.path || "(root)", message: e.message, code: e.code }));
 }
 
 /** The value at a dotted key path of plain data (`sigs.narrow`), or undefined. */

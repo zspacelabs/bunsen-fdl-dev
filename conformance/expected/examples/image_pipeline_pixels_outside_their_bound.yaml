@@ -3,4 +3,7 @@
 # implementation, then bless and review the diff; don't edit this file by hand.
 outcome: refused
 problems:
-  - path: $definitions.sig.pixels
+  - path: $values.pixels
+    code: outside_bound
+    related:
+      - $definitions.sig.pixels.bound

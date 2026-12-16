@@ -4,3 +4,4 @@
 outcome: refused
 problems:
   - path: stages[0].$definitions.sig.x.public
+    code: misplaced_key

@@ -3,8 +3,10 @@
 # interface, unbound and template_signature. Moved from the template spike's
 # case files, with every case the spike left open answered by the rulings
 # since (caller values read as their kind before substitution and reported
-# at values.<name>, a reference-free caller value, duplicates reported at the
-# block, problems inside a value at their path through `value`).
+# under $values.<name>, a reference-free caller value, duplicates reported at
+# the block, problems inside a value at their path through `value`, checking
+# around a failed value, and interface, unbound and template_signature
+# refusing an invalid template).
 label: Templates
 cases:
   # ── template_to_doc: the book's templates ───────────────────────────────
@@ -57,9 +59,16 @@ cases:
     values: {scoring: {$ref: norm}}
 
   - id: a_callers_value_holds_no_definitions
+    why: refused at the key, $values.image.$definitions; the rest of the value is still read
     operation: template_to_doc
     template: {file: crates/dev/fdl-book-snippets/snippets/examples/b12-template.yaml}
     values: {image: {$definitions: {sig: {t: {value: f64}}}, tensor: {dkind: float, dtype: f16, rank: 3}}}
+
+  - id: a_callers_config_holds_no_definitions
+    why: refused at the key, whatever the value's kind, as for a sig or a row
+    operation: template_to_doc
+    template: {file: crates/dev/fdl-book-snippets/snippets/examples/b5-template.yaml}
+    values: {smoothing: {$definitions: {}, sigma: 2}}
 
   - id: a_callers_config_that_is_not_a_map
     why: read as its kind before substitution, so refused where the caller wrote it, not where it lands
@@ -110,6 +119,36 @@ cases:
         $definitions: {sig: {g: {public: true, bound: {f64: {min: 0, max: 1}}}}}
         accepts: {columns: {x: {type: {sig: {$ref: g}}}}}
     values: {g: {f64: {min: 0, max: 4}}}
+
+  # ── template_to_doc: checking around a failed value ─────────────────────
+  - id: a_bad_callers_value_and_an_unrelated_typo_are_two_problems
+    why: bundle refers to the refused image, which adds nothing; bundle's own typo is still reported
+    operation: template_to_doc
+    template:
+      file: crates/dev/fdl-book-snippets/snippets/examples/b12-template.yaml
+      edits:
+        - {remove: $definitions.row.bundle.value.columns.mask.type}
+        - {set: $definitions.row.bundle.value.columns.mask.tpye, to: {sig: {$ref: mask}}}
+    values: {image: {tensor: {dkind: float, rank: 3}}}
+
+  - id: a_reference_to_an_unbound_definition_beside_a_typo
+    why: unbound is reported once, at the definition; the definition that uses it is still checked
+    operation: template_to_doc
+    template:
+      inline:
+        $definitions:
+          sig: {s: {public: true}}
+          row: {r: {value: {columns: {x: {type: {sig: {$ref: s}}}, y: {occurs: sometimes, type: {sig: f64}}}}}}
+
+  - id: a_reference_to_a_refused_definition_adds_nothing
+    why: s's value is refused where it is; t, which uses it, reports only its own problem
+    operation: template_validity
+    template:
+      inline:
+        $definitions:
+          sig: {s: {value: {tensor: {dkind: float, dtype: zz, rank: 1}}}}
+          type: {t: {value: {sig: {$ref: s}, checks: 3}}}
+        accepts: {columns: {a: {type: {$ref: t}}}}
 
   - id: a_config_escape_is_undone_inline_and_in_a_definition
     operation: template_to_doc
@@ -261,6 +300,19 @@ cases:
     operation: template_validity
     template: {inline: {stages: [{$definitions: {config: {$ref: {value: {a: 1}}}}}]}}
 
+  - id: a_definitions_block_that_isnt_a_map
+    operation: template_validity
+    template: {text: "$definitions:\naccepts: {columns: {}}\n"}
+
+  - id: three_definitions_that_depend_on_each_other
+    why: each depends on itself, and names the others in the cycle's order
+    operation: template_validity
+    template: {inline: {$definitions: {sig: {a: {value: {$ref: b}}, b: {value: {$ref: c}}, c: {value: {$ref: a}}}}}}
+
+  - id: an_unbound_definitions_bound_is_checked
+    operation: template_validity
+    template: {inline: {$definitions: {sig: {x: {public: true, bound: {f64: {min: 2, max: 1}}}}}}}
+
   # ── interface, unbound, signature ───────────────────────────────────────
   - id: the_interface_of_b5_template
     operation: interface
@@ -300,6 +352,22 @@ cases:
   - id: unbound_of_b5_template_is_empty
     operation: unbound
     template: {file: crates/dev/fdl-book-snippets/snippets/examples/b5-template.yaml}
+
+  - id: the_interface_of_an_invalid_template
+    why: interface is defined for valid templates only; a public name defined twice makes it invalid
+    operation: interface
+    template: {inline: {$definitions: {sig: {x: {public: true}}, config: {x: {public: true, value: {}}}}}}
+
+  - id: unbound_of_an_invalid_template
+    operation: unbound
+    template: {inline: {$definitions: {sig: {x: {public: true}, y: {value: {$ref: nowhere}}}}}}
+
+  - id: the_signature_of_an_invalid_template
+    operation: template_signature
+    template:
+      inline:
+        $definitions: {sig: {s: {public: true, value: f64}}}
+        accepts: {columns: {x: {type: {sig: {$ref: t}}}}}
 
   - id: the_signature_of_sig_flow_template
     operation: template_signature

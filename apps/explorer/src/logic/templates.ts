@@ -1,7 +1,9 @@
 /**
  * The Templates view's results, as display data: a flow template's
  * interface, the document it resolves to with the caller's values, and its
- * signature.
+ * signature. The interface and the signature are defined for a valid
+ * template only: for an invalid one, the view has its validity problems
+ * instead.
  */
 import type { ReadError } from "@fdl/model";
 import { ROOT_DEFINITION } from "@fdl/schema";
@@ -29,11 +31,13 @@ export interface TemplateView {
   /** The template against the schema's root definition. */
   readonly schema: readonly Problem[];
   readonly entries: readonly InterfaceView[];
+  /** Why the template has no interface and no signature: its validity problems; empty for a valid template. */
+  readonly invalid: readonly Problem[];
   /** The resolved document, as YAML; null if the text isn't YAML. */
   readonly resolved: string | null;
   /** What `template_to_doc` refused, each with its path in the template. */
   readonly errors: readonly Problem[];
-  /** The signature, as YAML. */
+  /** The signature, as YAML; null if the text isn't YAML, or the template isn't valid. */
   readonly signature: string | null;
 }
 
@@ -46,9 +50,18 @@ export function defaultText(e: InterfaceEntry): string {
 export function templateView(text: string, overrides: ReadonlyMap<string, Override>): TemplateView {
   const parsed = parseText(text);
   if (!parsed.ok) {
-    return { yamlError: parsed.error, schema: [], entries: [], resolved: null, errors: [], signature: null };
+    return {
+      yamlError: parsed.error,
+      schema: [],
+      entries: [],
+      invalid: [],
+      resolved: null,
+      errors: [],
+      signature: null,
+    };
   }
-  const entries = templateInterface(parsed.value).map((e): InterfaceView => {
+  const invalid: ReadError[] = [];
+  const entries = (templateInterface(parsed.value, invalid) ?? []).map((e): InterfaceView => {
     const o = overrides.get(e.name);
     return {
       ...e,
@@ -61,12 +74,14 @@ export function templateView(text: string, overrides: ReadonlyMap<string, Overri
   for (const e of entries) if (e.override?.ok) values[e.name] = e.override.value;
   const errs: ReadError[] = [];
   const doc = templateToDoc(parsed.value, values, errs);
+  const signature = invalid.length ? null : templateSignature(parsed.value);
   return {
     yamlError: null,
     schema: schemaProblems(ROOT_DEFINITION, parsed.value),
     entries,
+    invalid: readProblems(invalid),
     resolved: toYaml(doc),
     errors: readProblems(errs),
-    signature: toYaml(templateSignature(parsed.value)),
+    signature: signature && toYaml(signature),
   };
 }

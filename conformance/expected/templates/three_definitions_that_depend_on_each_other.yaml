@@ -1,0 +1,20 @@
+# conformance/cases/templates.yaml, case three_definitions_that_depend_on_each_other: template_validity.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: refused
+problems:
+  - path: $definitions.sig.a
+    code: depends_on_itself
+    related:
+      - $definitions.sig.b
+      - $definitions.sig.c
+  - path: $definitions.sig.b
+    code: depends_on_itself
+    related:
+      - $definitions.sig.c
+      - $definitions.sig.a
+  - path: $definitions.sig.c
+    code: depends_on_itself
+    related:
+      - $definitions.sig.a
+      - $definitions.sig.b

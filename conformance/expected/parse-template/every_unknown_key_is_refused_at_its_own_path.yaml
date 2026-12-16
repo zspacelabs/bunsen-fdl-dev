@@ -4,5 +4,8 @@
 outcome: refused
 problems:
   - path: accepts.columns.x.type.kind
+    code: unknown_key
   - path: stages[0].op.proc
+    code: unknown_key
   - path: steps
+    code: unknown_key

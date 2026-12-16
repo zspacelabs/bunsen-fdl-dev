@@ -4,3 +4,4 @@
 outcome: refused
 problems:
   - path: $definitions.sig.image
+    code: unbound

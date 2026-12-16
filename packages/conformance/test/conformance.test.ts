@@ -5,7 +5,8 @@
 // outcome shows up as a diff in review.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { parseYaml } from "@fdl/yaml";
+import { PROBLEM_CATEGORIES, PROBLEM_CODES } from "@fdl/model";
+import { parseYaml, YAML_PROBLEM_CODES } from "@fdl/yaml";
 import { describe, expect, test } from "vitest";
 import {
   type Case,
@@ -19,6 +20,7 @@ import {
   type Operation,
   type Outcome,
   outcomeDoc,
+  REPO,
   readCase,
   readInput,
   run,
@@ -69,6 +71,26 @@ describe("the corpus", () => {
       return;
     }
     expect(orphans, "expected files no case has: run pnpm run conformance:bless").toEqual([]);
+  });
+
+  test("the book's list of problem codes is the implementation's, each code with its category, and the corpus's codes are on it", () => {
+    const page = readFileSync(join(REPO, "fdl-book/src/documents/problems.md"), "utf8");
+    const rows = [...page.matchAll(/^\| `([a-z_]+)` \| ([a-z]+) \|/gm)].map((m) => [m[1], m[2]] as const);
+    const book = new Map(rows);
+    expect(book.size, "a code listed twice").toBe(rows.length);
+    const categories = [...page.matchAll(/^\| `([a-z]+)` \| [A-Z]/gm)].map((m) => m[1]);
+    expect(categories).toEqual(PROBLEM_CATEGORIES);
+    const ts = new Map<string, string>([...Object.entries(YAML_PROBLEM_CODES), ...Object.entries(PROBLEM_CODES)]);
+    // A code both lists hold (integer_out_of_range) has one category.
+    for (const [code, category] of Object.entries(YAML_PROBLEM_CODES)) expect(ts.get(code), code).toBe(category);
+    expect(Object.fromEntries([...book].sort())).toEqual(Object.fromEntries([...ts].sort()));
+    const dir = join(CORPUS, "expected");
+    const used = new Set<string>();
+    for (const p of readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((p) => p.endsWith(".yaml"))) {
+      const o = parseYaml(readFileSync(join(dir, p), "utf8")) as Doc;
+      for (const problem of o.problems ?? []) if (problem.code !== undefined) used.add(problem.code);
+    }
+    for (const code of used) expect(book.has(code), `${code} is not on the book's list`).toBe(true);
   });
 
   test("a malformed case is refused", () => {

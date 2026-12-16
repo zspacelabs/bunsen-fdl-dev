@@ -4,4 +4,6 @@
 outcome: refused
 problems:
   - path: stages[0].op.config.a
+    code: integer_out_of_range
   - path: stages[0].op.config.b[0]
+    code: integer_out_of_range

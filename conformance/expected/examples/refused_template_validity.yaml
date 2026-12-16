@@ -4,11 +4,29 @@
 outcome: refused
 problems:
   - path: $definitions
+    code: duplicate_definition
+    related:
+      - $definitions.sig.dup
+      - $definitions.config.dup
   - path: $definitions.config.k.bound
+    code: misplaced_key
   - path: $definitions.sig.a
+    code: depends_on_itself
+    related:
+      - $definitions.sig.b
   - path: $definitions.sig.b
+    code: depends_on_itself
+    related:
+      - $definitions.sig.a
   - path: $definitions.sig.gain
+    code: outside_bound
+    related:
+      - $definitions.sig.gain.bound
   - path: $definitions.sig.lonely
+    code: missing_field
   - path: accepts.columns.x.type.sig.$ref
+    code: reference_kind_mismatch
   - path: accepts.columns.y.type.sig.$ref
+    code: unresolved_reference
   - path: stages[0].$definitions.sig.inner.public
+    code: misplaced_key

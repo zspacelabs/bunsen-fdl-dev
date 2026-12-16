@@ -4,4 +4,6 @@
 outcome: refused
 problems:
   - path: columns.1st
+    code: bad_name
   - path: columns.learning-rate
+    code: bad_name

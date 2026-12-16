@@ -1,0 +1,155 @@
+// Every problem a reader reports carries its code, from the book's list:
+// one case of each code the model's readers raise, at its path, with the
+// other paths it involves where it has some.
+import {
+  PROBLEM_CATEGORIES,
+  PROBLEM_CODES,
+  type ReadError,
+  readAssemblyRules,
+  readFlow,
+  readRow,
+  readRowContract,
+  readTransaction,
+} from "@fdl/model";
+import { parseYaml } from "@fdl/yaml";
+import { describe, expect, test } from "vitest";
+
+type Reader = (x: unknown, path: string, errs: ReadError[]) => unknown;
+
+/** A reader's problems on a YAML text: `path code`, and ` <- related` when it names other paths. */
+function problems(reader: Reader, text: string): string[] {
+  const errs: ReadError[] = [];
+  reader(parseYaml(text), "", errs);
+  return errs.map((e) => `${e.path} ${e.code}${e.related ? ` <- ${e.related.join(", ")}` : ""}`);
+}
+
+const sig = (s: string) => `{columns: {x: {type: {sig: ${s}}}}}`;
+
+/** One case per code: the reader, the text, and every problem it gives. */
+const CASES: [string, Reader, string, string[]][] = [
+  ["unknown_key", readRowContract, "{columns: {}, colums: {}}", ["colums unknown_key"]],
+  [
+    "misplaced_key",
+    readTransaction,
+    "{project: {a: a}, select: {b: b}, op: {config: {k: 1}}}",
+    ["select misplaced_key", "op misplaced_key"],
+  ],
+  ["misplaced_key (config without process)", readTransaction, "{op: {config: {k: 1}}}", ["op.config misplaced_key"]],
+  [
+    "misplaced_key (checks on a row)",
+    readRowContract,
+    "{columns: {x: {type: {row: {}, checks: []}}}}",
+    ["columns.x.type.checks misplaced_key"],
+  ],
+  ["wrong_kind", readRowContract, "{columns: [x]}", ["columns wrong_kind"]],
+  ["wrong_kind (a sig that is no map)", readRowContract, sig("3"), ["columns.x.type.sig wrong_kind"]],
+  ["not_one_variant", readRowContract, sig("{f64: {}, bool: {}}"), ["columns.x.type.sig not_one_variant"]],
+  [
+    "unknown_variant",
+    readRowContract,
+    "{columns: {x: {occurs: sometimes, type: {sig: f64}}}}",
+    ["columns.x.occurs unknown_variant"],
+  ],
+  ["unknown_variant (a sig's tag)", readRowContract, sig("{tensr: {}}"), ["columns.x.type.sig.tensr unknown_variant"]],
+  [
+    "unknown_dtype",
+    readRowContract,
+    sig("{tensor: {dkind: int, dtype: q8, rank: 1}}"),
+    ["columns.x.type.sig.tensor.dtype unknown_dtype"],
+  ],
+  ["missing_field", readRowContract, "{columns: {x: {occurs: maybe}}}", ["columns.x missing_field"]],
+  [
+    "field_conflict",
+    readRowContract,
+    sig("{tensor: {dkind: int, dtype: i32, rank: 1, shape: [2]}}"),
+    ["columns.x.type.sig.tensor field_conflict"],
+  ],
+  ["bad_name", readRowContract, "{columns: {1st: {type: {sig: f64}}}}", ["columns.1st bad_name"]],
+  ["bad_name (a process)", readTransaction, "{op: {process: Blur}}", ["op.process bad_name"]],
+  ["bad_path", readTransaction, "{drop: [a..b]}", ["drop[0] bad_path"]],
+  ["misplaced_mark", readTransaction, "{select: {a?.b: x}}", ["select.a?.b misplaced_mark"]],
+  ["empty_namespace", readTransaction, "{select: {ns: {}}}", ["select.ns empty_namespace"]],
+  ["not_one_line", readFlow, '{label: "two\\nlines"}', ["label not_one_line"]],
+  [
+    "integer_out_of_range",
+    readRowContract,
+    sig("{i64: {max: 1.0e20}}"),
+    ["columns.x.type.sig.i64.max integer_out_of_range"],
+  ],
+  [
+    "dkind_mismatch",
+    readRowContract,
+    sig("{tensor: {dkind: float, dtype: i32, rank: 1}}"),
+    ["columns.x.type.sig.tensor.dkind dkind_mismatch <- columns.x.type.sig.tensor.dtype"],
+  ],
+  ["min_above_max", readRowContract, sig("{i64: {min: 3, max: 1}}"), ["columns.x.type.sig.i64 min_above_max"]],
+  ["nan_limit", readRowContract, sig("{f64: {min: .nan}}"), ["columns.x.type.sig.f64.min nan_limit"]],
+  [
+    "shape_mismatch",
+    readRow,
+    "{x: {tensor: {dkind: int, dtype: i32, shape: [2], value: [1, 2, 3]}}}",
+    ["x.tensor.value shape_mismatch"],
+  ],
+  [
+    "wrong_kind (a tensor's element)",
+    readRow,
+    "{x: {tensor: {dkind: int, dtype: i32, shape: [2], value: [1, a]}}}",
+    ["x.tensor.value wrong_kind"],
+  ],
+  ["duplicate_path", readTransaction, "{select: {a.b: x, a: {b: y}}}", ["select.a.b duplicate_path <- select.a.b"]],
+  [
+    "duplicate_path (select and take)",
+    readTransaction,
+    "{select: {a: x}, take: {a: y}}",
+    ["take.a duplicate_path <- select.a"],
+  ],
+  ["duplicate_path (dropped twice)", readTransaction, "{drop: [a, b, a]}", ["drop[2] duplicate_path <- drop[0]"]],
+  ["mark_conflict", readTransaction, "{drop: [a?], take: {x: a}}", ["take.x mark_conflict <- drop[0]"]],
+  [
+    "duplicate_name",
+    readAssemblyRules,
+    "{extend: {named: [a, a]}}",
+    ["extend.named[1] duplicate_name <- extend.named[0]"],
+  ],
+  ["unknown_variant (a policy)", readAssemblyRules, "{extend: some}", ["extend unknown_variant"]],
+  [
+    "rank_zero",
+    readRowContract,
+    sig("{tensor: {dkind: int, dtype: i32, rank: 0}}"),
+    ["columns.x.type.sig.tensor.rank rank_zero"],
+  ],
+  [
+    "named_axis",
+    readRowContract,
+    sig("{tensor: {dkind: int, dtype: i32, shape: [batch]}}"),
+    ["columns.x.type.sig.tensor.shape[0] named_axis"],
+  ],
+];
+
+describe("each code at its path", () => {
+  test.each(CASES)("%s", (_, reader, text, want) => {
+    expect(problems(reader, text)).toEqual(want);
+  });
+
+  test("every code the readers raise has a case; the rest are the templates'", () => {
+    const covered = new Set(CASES.map(([name]) => name.split(" ")[0]));
+    const templates = [
+      "bare_definition",
+      "reference_kind_mismatch",
+      "reference_in_caller_value",
+      "definitions_in_caller_value",
+      "unresolved_reference",
+      "not_in_interface",
+      "not_public",
+      "unbound",
+      "duplicate_definition",
+      "depends_on_itself",
+      "outside_bound",
+    ];
+    expect([...covered, ...templates].sort()).toEqual(Object.keys(PROBLEM_CODES).sort());
+  });
+
+  test("every code has one of the categories", () => {
+    for (const category of Object.values(PROBLEM_CODES)) expect(PROBLEM_CATEGORIES).toContain(category);
+  });
+});

@@ -4,3 +4,7 @@
 outcome: refused
 problems:
   - path: $definitions
+    code: duplicate_definition
+    related:
+      - $definitions.sig.x
+      - $definitions.config.x

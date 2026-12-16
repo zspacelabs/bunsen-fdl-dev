@@ -4,3 +4,6 @@
 outcome: refused
 problems:
   - path: $definitions.sig.gain
+    code: outside_bound
+    related:
+      - $definitions.sig.gain.bound

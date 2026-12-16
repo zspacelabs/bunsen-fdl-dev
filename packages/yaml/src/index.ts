@@ -26,9 +26,31 @@ import { Document, isAlias, isMap, isScalar, isSeq, type Node, parseDocument, ty
 /** The largest integer a document may hold: 2⁵³ − 1, which every reader holds exactly. */
 export const MAX_DOCUMENT_INTEGER = Number.MAX_SAFE_INTEGER;
 
-/** One way a YAML text is not one fdl reads, at a dotted path (`(root)` for the document). */
+/**
+ * The codes of the problems this reader reports, each with its category, as
+ * the book's Document Problems lists them: text that isn't YAML, a key
+ * written twice, a key that isn't text, a tag fdl doesn't read, a core tag on
+ * a text or node it doesn't read, an alias inside the node it names,
+ * aliases that expand past the reader's limit, and an integer beyond
+ * ±(2⁵³ − 1).
+ */
+export const YAML_PROBLEM_CODES = {
+  yaml_syntax: "malformed",
+  duplicate_key: "malformed",
+  key_not_text: "malformed",
+  unknown_tag: "malformed",
+  tag_mismatch: "malformed",
+  recursive_alias: "malformed",
+  alias_limit: "constraint",
+  integer_out_of_range: "constraint",
+} as const;
+
+export type YamlProblemCode = keyof typeof YAML_PROBLEM_CODES;
+
+/** One way a YAML text is not one fdl reads, at a dotted path (`(root)` for the document), with its code. */
 export interface YamlProblem {
   readonly path: string;
+  readonly code: YamlProblemCode;
   readonly message: string;
 }
 
@@ -48,6 +70,17 @@ export class YamlError extends Error {
 }
 
 const CORE = "tag:yaml.org,2002:";
+
+/** The seven core tags, each with the kind of node it stands on. */
+const CORE_KINDS: Readonly<Record<string, "scalar" | "seq" | "map">> = {
+  [`${CORE}null`]: "scalar",
+  [`${CORE}bool`]: "scalar",
+  [`${CORE}int`]: "scalar",
+  [`${CORE}float`]: "scalar",
+  [`${CORE}str`]: "scalar",
+  [`${CORE}seq`]: "seq",
+  [`${CORE}map`]: "map",
+};
 
 /** A scalar's value; an integer is a bigint until its bound is checked. */
 type ScalarValue = null | boolean | bigint | number | string;
@@ -95,19 +128,20 @@ class Reader {
 
   constructor(private readonly doc: Document.Parsed) {}
 
-  private refuse(path: string, message: string): void {
-    this.problems.push({ path: path || "(root)", message });
+  private refuse(path: string, code: YamlProblemCode, message: string): void {
+    this.problems.push({ path: path || "(root)", code, message });
   }
 
   read(node: unknown, path: string): unknown {
     if (isAlias(node)) {
       const target = node.resolve(this.doc);
       if (!target) {
-        this.refuse(path, `the alias *${node.source} names no anchor`);
+        // The yaml package refuses an alias to no anchor first.
+        this.refuse(path, "yaml_syntax", `the alias *${node.source} names no anchor`);
         return null;
       }
       if (this.active.has(target)) {
-        this.refuse(path, `the alias *${node.source} stands inside the node it names`);
+        this.refuse(path, "recursive_alias", `the alias *${node.source} stands inside the node it names`);
         return null;
       }
       return this.read(target, path);
@@ -129,7 +163,7 @@ class Reader {
         if (key === null) continue;
         const at = join(path, key);
         if (Object.hasOwn(out, key)) {
-          this.refuse(at, `the key '${key}' is written twice`);
+          this.refuse(at, "duplicate_key", `the key '${key}' is written twice`);
           continue;
         }
         // Defined, not assigned: a key `__proto__` is data like any other.
@@ -150,7 +184,12 @@ class Reader {
   /** A tag on a collection: none, or the core tag of its kind. */
   private collectionTag(node: Node, own: "seq" | "map", path: string): void {
     if (node.tag !== undefined && node.tag !== `${CORE}${own}`) {
-      this.refuse(path, `the tag ${written(node.tag)} is not one fdl reads here: a ${own} takes no tag, or !!${own}`);
+      // A core tag of the other kind of node, or of a scalar, doesn't read it; any other tag fdl doesn't read at all.
+      this.refuse(
+        path,
+        Object.hasOwn(CORE_KINDS, node.tag) ? "tag_mismatch" : "unknown_tag",
+        `the tag ${written(node.tag)} is not one fdl reads here: a ${own} takes no tag, or !!${own}`,
+      );
     }
   }
 
@@ -158,7 +197,7 @@ class Reader {
   private key(node: unknown, path: string): string | null {
     const k = isAlias(node) ? node.resolve(this.doc) : node;
     if (!isScalar(k)) {
-      this.refuse(path, "a key is text; this one is a list or a map");
+      this.refuse(path, "key_not_text", "a key is text; this one is a list or a map");
       return null;
     }
     const text = k.source ?? String(k.value);
@@ -175,6 +214,7 @@ class Reader {
       if (!resolve) {
         this.refuse(
           path,
+          Object.hasOwn(CORE_KINDS, node.tag) ? "tag_mismatch" : "unknown_tag",
           `the tag ${written(node.tag)} is not one fdl reads: only YAML 1.2's core tags (!!null, !!bool, !!int, !!float, !!str, and !!seq and !!map on collections)`,
         );
         return null;
@@ -182,7 +222,7 @@ class Reader {
       const text = node.source ?? String(node.value);
       const r = resolve(text);
       if (r === undefined) {
-        this.refuse(path, `'${text}' is not a ${written(node.tag)}`);
+        this.refuse(path, "tag_mismatch", `'${text}' is not a ${written(node.tag)}`);
         return null;
       }
       v = r;
@@ -192,6 +232,7 @@ class Reader {
     if (v > max || v < -max) {
       this.refuse(
         path,
+        "integer_out_of_range",
         `the integer ${node.source ?? v} is outside ±(2⁵³ − 1), the integers a document may hold for now: it is refused, never rounded`,
       );
       return null;
@@ -213,12 +254,18 @@ export function parseYaml(text: string): unknown {
     resolveKnownTags: false,
   });
   const syntax = doc.errors[0];
-  if (syntax) throw new YamlError([{ path: "(root)", message: syntax.message }]);
+  if (syntax) {
+    // The parser finds a key written twice (keys compared as it resolves them) before this reader does.
+    const code = syntax.code === "DUPLICATE_KEY" ? "duplicate_key" : "yaml_syntax";
+    throw new YamlError([{ path: "(root)", code, message: syntax.message }]);
+  }
   try {
-    // The yaml package's own guard against aliases that expand without bound.
+    // The yaml package's own guard against aliases that expand without bound; it also finds an alias to no anchor.
     doc.toJS({ maxAliasCount: 100, mapAsMap: true });
   } catch (e) {
-    throw new YamlError([{ path: "(root)", message: e instanceof Error ? e.message : String(e) }]);
+    const message = e instanceof Error ? e.message : String(e);
+    const code = /excessive alias count/i.test(message) ? "alias_limit" : "yaml_syntax";
+    throw new YamlError([{ path: "(root)", code, message }]);
   }
   const reader = new Reader(doc);
   const out = reader.read(doc.contents, "");

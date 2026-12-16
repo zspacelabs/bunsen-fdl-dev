@@ -4,3 +4,4 @@
 outcome: refused
 problems:
   - path: columns.$ref
+    code: bad_name

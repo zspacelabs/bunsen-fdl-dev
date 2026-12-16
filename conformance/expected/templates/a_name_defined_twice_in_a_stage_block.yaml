@@ -4,3 +4,7 @@
 outcome: refused
 problems:
   - path: stages[0].$definitions
+    code: duplicate_definition
+    related:
+      - stages[0].$definitions.sig.x
+      - stages[0].$definitions.row.x

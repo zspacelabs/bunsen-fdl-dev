@@ -4,3 +4,4 @@
 outcome: refused
 problems:
   - path: (root)
+    code: duplicate_key

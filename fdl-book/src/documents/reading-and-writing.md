@@ -1,6 +1,6 @@
 # Reading and Writing
 
-Reading takes text to a runtime flow; running it is [Future Work](../beyond/future/run-semantics.md); writing takes a semantic value back to a document and its text ([`ir_to_doc` and `write_template`](#ir_to_doc-and-write_template)). Text is read as a template, which may define names and declare parameters ([Templates](templates.md)); `template_to_doc` resolves them away before `doc_to_ir`. Each operation returns every problem it finds, each with its path ([Reports](../semantics/reports.md)).
+Reading takes text to a runtime flow; running it is [Future Work](../beyond/future/run-semantics.md); writing takes a semantic value back to a document and its text ([`ir_to_doc` and `write_template`](#ir_to_doc-and-write_template)). Text is read as a template, which may define names and declare parameters ([Templates](templates.md)); `template_to_doc` resolves them away before `doc_to_ir`. Each operation returns every problem it finds, each with its path and its code ([Document Problems](problems.md), [Reports](../semantics/reports.md)).
 
 ```text
 text ──parse_template──▶ template ──template_to_doc──▶ document ──doc_to_ir──▶ semantic value ──init──▶ runtime form
@@ -14,7 +14,7 @@ text ──parse_template──▶ template ──template_to_doc──▶ docum
 | Operation | Takes | Gives | Refuses |
 |----|----|----|----|
 | `parse_template` | text | a template: a tree of the `{TYPE}TemplateDoc` types ([Templates](templates.md)) | YAML it doesn't read ([YAML 1.2](#yaml-12)): a tag other than the core ones, an integer beyond ±(2⁵³ − 1); an unknown key, a value of the wrong shape, a `config` that isn't a `ConfigValue` |
-| `template_to_doc` | a template, values for its interface, a scope | a document, with no references or definitions ([Templates](templates.md)) | an invalid template; an unfilled parameter; a value of the wrong kind, or one holding a reference |
+| `template_to_doc` | a template, values for its interface, a scope | a document, with no references or definitions ([Templates](templates.md)) | an invalid template; an unfilled parameter; a value of the wrong kind, or one holding a reference or a `$definitions` block, each reported under `$values.<name>` |
 | `doc_to_template` | a document | the document as a template | nothing |
 | `doc_to_ir` | a document | its semantic value | a Doc type's field rule |
 | `ir_to_doc` | a semantic value, legal or not | its document, in canonical form | nothing |

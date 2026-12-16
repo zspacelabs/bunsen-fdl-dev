@@ -1,0 +1,9 @@
+# conformance/cases/templates.yaml, case a_reference_to_an_unbound_definition_beside_a_typo: template_to_doc.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: refused
+problems:
+  - path: $definitions.row.r.value.columns.y.occurs
+    code: unknown_variant
+  - path: $definitions.sig.s
+    code: unbound

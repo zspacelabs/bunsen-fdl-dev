@@ -4,3 +4,4 @@
 outcome: refused
 problems:
   - path: columns.x.presence
+    code: unknown_key

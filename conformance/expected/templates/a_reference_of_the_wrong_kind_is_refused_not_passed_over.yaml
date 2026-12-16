@@ -4,3 +4,4 @@
 outcome: refused
 problems:
   - path: stages[0].op.accepts.columns.x.type.sig.$ref
+    code: reference_kind_mismatch

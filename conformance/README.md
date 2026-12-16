@@ -79,9 +79,9 @@ such; every other operation reads it as a document.
 | `parse_template` | `input`, `concept?` | the template, as read |
 | `template_validity` | `template`, `env?` | none: the template is valid |
 | `template_to_doc` | `template`, `values?`, `env?` | the document, references replaced and `$definitions` removed, everything else as written |
-| `interface` | `template` | its entries, in order: `{name, kind, description?, bound?, value?}`, bound and value as written |
-| `unbound` | `template` | the entries of `interface` with no value |
-| `template_signature` | `template` | the signature template |
+| `interface` | `template` | its entries, in order: `{name, kind, description?, bound?, value?}`, bound and value as written; refused for an invalid template, with its validity problems |
+| `unbound` | `template` | the entries of `interface` with no value; refused as `interface` is |
+| `template_signature` | `template` | the signature template; refused for an invalid template, with its validity problems |
 | `doc_to_ir` | `document`, `concept?` | the semantic value, written by `ir_to_doc` in canonical form |
 | `apply` | `row`, `transaction` | `T(R)`: the row contract after the transaction, in canonical form |
 | `append` | `flow`, `transaction`, `rules?` | `{edits, row}`: the edits made to the flow's input, and the row state after the new stage |
@@ -90,6 +90,7 @@ such; every other operation reads it as a document.
 - `concept` names the document's form: `row_process_flow_contract` (the default), `row_transaction_contract` or
   `row_contract`.
 - `values` maps a public definition's name to the caller's value for it ([Templates](../fdl-book/src/documents/templates.md)).
+  Every problem with one is under `$values.<name>`.
 - `env` is a definition environment: `{defs: {name: {kind, value}}, parent?}`, `kind` a definition kind, `parent`
   another environment, the outer one. Level d, 0 the innermost, reports its entries at `$env[d].<name>`.
 - `rules` is an `AssemblyRulesDoc`: `{extend?, strengthen?}`, each `deny` (the default), `allow` or `{named: [names]}`.
@@ -110,7 +111,8 @@ broken but those it is about, and template syntax only in a flow.
 outcome: accepted          # accepted, refused, or invalid (append and assemble: a flow that isn't prefix well formed)
 result: …                  # accepted: the result above; assemble: as far as it got, whatever the outcome
 problems:                  # refused: every problem, in its canonical order
-  - path: values.smoothing
+  - path: $values.smoothing
+    code: wrong_kind
 ```
 
 Each starts with a comment naming its case. Results compare by **ValueNode Equality**: numbers by value (one NaN; 0
@@ -122,12 +124,14 @@ compared is where a problem is and what case it is:
 
 | Operations | A problem | Its order |
 |----|----|----|
-| `parse_template`, `template_validity`, `template_to_doc`, `doc_to_ir` | `{path}`, the path into the document (`(root)` for the whole text), as the book writes paths: a caller's value's at `values.<name>`, an environment entry's at `$env[d].<name>` | by path, each path once |
+| `parse_template`, `template_validity`, `template_to_doc`, `interface`, `unbound`, `template_signature`, `doc_to_ir` | `{path, code, related?}`: the path into the document (`(root)` for the whole text), as the book writes paths, a caller's value's under `$values.<name>`, an environment entry's at `$env[d].<name>`; the problem's code; and its related paths, in the book's order, where it has some | by path, then code, then related; each entry once |
 | `apply` | `{column, case}`: the refusal record's column and its case, snake_case (`op_mismatch`) | by column, then case |
 | `append`, `assemble` | `{stage, column, case, origin?, rule?}`: `origin` `entry` or `{stage: k}`; `rule` `{edit: {extend or strengthen: column}, permitted, blocked: [{stage}]}` | by stage, column, then case |
 
-A document problem has no code yet: two problems at one path are one entry. When document problems carry a stable
-code, each entry gains a `code`, and runners compare it.
+A document problem's `code` is one of [Document Problems](../fdl-book/src/documents/problems.md)'s list, and
+`related` lists the other places it involves as that page says (every definition of a name defined twice, in canonical
+group order; the cycle's other definitions; the first of a path written twice; the bound a value misses). Two problems
+at one path with different codes are two entries; the same problem reported twice is one.
 
 ## Runners
 
