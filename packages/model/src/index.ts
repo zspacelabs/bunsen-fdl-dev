@@ -21,5 +21,6 @@ export * from "./satisfy.js";
 export * from "./text.js";
 export * from "./transaction.js";
 export type * from "./types.js";
+export * from "./validate.js";
 export * from "./values.js";
 export * from "./write.js";

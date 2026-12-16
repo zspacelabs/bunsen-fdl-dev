@@ -1,0 +1,144 @@
+# validate(F, mode) on small variations of the book's flows: what missing(F)
+# gives (Absent, Unfit, a namespace judged as one column, a column of
+# yields that is only optional), how the two modes treat the same shortfall,
+# a fold that stops at a refused stage, and an open input or output.
+label: Validation
+cases:
+  # ── the same flow under construction, in each mode ──────────────────────
+  - id: a_flow_whose_last_stage_isnt_appended_yet_in_prefix_mode
+    why: mask isn't written yet; in prefix mode that is what is left to do, not a problem
+    operation: validate
+    mode: prefix
+    flow:
+      file: crates/dev/fdl-book-snippets/snippets/examples/c4-row-process-flow-contract.yaml
+      edits: [{remove: "stages[1]"}]
+
+  - id: a_flow_whose_last_stage_isnt_appended_yet_in_complete_mode
+    why: the same flow; in complete mode the shortfall is a problem, output_absent at its yields column
+    operation: validate
+    mode: complete
+    flow:
+      file: crates/dev/fdl-book-snippets/snippets/examples/c4-row-process-flow-contract.yaml
+      edits: [{remove: "stages[1]"}]
+
+  - id: a_flow_with_no_stages_yet
+    why: every column of yields is absent, in name order
+    operation: validate
+    mode: prefix
+    flow:
+      inline:
+        accepts: {columns: {x: {type: {sig: f64}}}}
+        yields: {columns: {z: {type: {sig: f64}}, y: {type: {sig: f64}}}}
+        stages: []
+
+  # ── Absent and Unfit ────────────────────────────────────────────────────
+  - id: an_optional_output_column_nothing_writes_falls_short_of_nothing
+    operation: validate
+    mode: complete
+    flow:
+      file: crates/dev/fdl-book-snippets/snippets/examples/c4-row-process-flow-contract.yaml
+      edits:
+        - {remove: "stages[1]"}
+        - {set: yields.columns.mask.occurs, to: maybe}
+
+  - id: an_output_column_of_another_type_is_unfit
+    why: have is the column the last stage wrote, want is yields'
+    operation: validate
+    mode: complete
+    flow:
+      file: crates/dev/fdl-book-snippets/snippets/examples/c4-row-process-flow-contract.yaml
+      edits: [{set: yields.columns.mask.type, to: {sig: f64}}]
+
+  - id: an_output_column_of_another_type_in_prefix_mode
+    operation: validate
+    mode: prefix
+    flow:
+      file: crates/dev/fdl-book-snippets/snippets/examples/c4-row-process-flow-contract.yaml
+      edits: [{set: yields.columns.mask.type, to: {sig: f64}}]
+
+  - id: an_optional_column_where_yields_requires_one_is_unfit
+    why: optional-scale with no stages yet leaves scale optional, as its input has it, and yields here requires it
+    operation: validate
+    mode: complete
+    flow:
+      file: crates/dev/fdl-book-snippets/snippets/flows/optional-scale.yaml
+      edits:
+        - {set: stages, to: []}
+        - {set: yields.columns.scale, to: {type: {sig: {f64: {finite: true}}}}}
+
+  - id: absent_and_unfit_together_in_name_order
+    operation: validate
+    mode: complete
+    flow:
+      inline:
+        accepts: {columns: {b: {type: {sig: i64}}, d: {type: {sig: f64}}}}
+        yields:
+          columns:
+            d: {type: {sig: f64}}
+            c: {type: {sig: f64}}
+            b: {type: {sig: f64}}
+            a: {occurs: maybe, type: {sig: f64}}
+        stages: []
+
+  # ── a namespace is one column, judged by its contract ───────────────────
+  - id: a_namespace_short_of_a_column_is_one_unfit_shortfall
+    operation: validate
+    mode: complete
+    flow:
+      file: crates/dev/fdl-book-snippets/snippets/flows/namespace-meta.yaml
+      edits: [{set: yields.columns.meta.type.row.columns.owner, to: {type: {sig: string}}}]
+
+  - id: a_namespace_nothing_gives_is_one_absent_shortfall
+    operation: validate
+    mode: prefix
+    flow:
+      file: crates/dev/fdl-book-snippets/snippets/flows/namespace-meta.yaml
+      edits:
+        - {set: yields.columns.stats, to: {type: {row: {columns: {mean: {type: {sig: f64}}, std: {type: {sig: f64}}}}}}}
+
+  - id: a_column_a_closed_output_namespace_leaves_out_doesnt_count
+    why: the exit keeps the namespace to the columns yields declares in it, so the extra one is released, not a shortfall
+    operation: validate
+    mode: complete
+    flow:
+      inline:
+        accepts:
+          columns:
+            meta: {type: {row: {columns: {a: {type: {sig: f64}}, extra: {type: {sig: string}}}}}}
+        yields:
+          columns:
+            meta: {type: {row: {columns: {a: {type: {sig: f64}}}}}}
+        stages: []
+
+  # ── a fold that stops ───────────────────────────────────────────────────
+  - id: a_stage_that_doesnt_apply_stops_the_fold
+    why: threshold reads level, which the input no longer has; the report holds R₀ and R₁, and no missing
+    operation: validate
+    mode: complete
+    flow:
+      file: crates/dev/fdl-book-snippets/snippets/examples/c4-row-process-flow-contract.yaml
+      edits: [{remove: accepts.columns.level}]
+
+  - id: a_stage_that_doesnt_apply_stops_the_fold_in_prefix_mode_too
+    operation: validate
+    mode: prefix
+    flow:
+      file: crates/dev/fdl-book-snippets/snippets/examples/c4-row-process-flow-contract.yaml
+      edits: [{remove: accepts.columns.level}]
+
+  # ── an open input or output ─────────────────────────────────────────────
+  - id: an_open_input_is_one_problem
+    why: at accepts.undeclared, not also as stage 1's open_row record; nothing folds past R₀
+    operation: validate
+    mode: prefix
+    flow:
+      file: crates/dev/fdl-book-snippets/snippets/examples/c4-row-process-flow-contract.yaml
+      edits: [{set: accepts.undeclared, to: allow}]
+
+  - id: an_open_output_is_a_problem_and_leaves_no_missing
+    why: the stages fold, but the flow isn't prefix well formed, so missing isn't given
+    operation: validate
+    mode: complete
+    flow:
+      file: crates/dev/fdl-book-snippets/snippets/examples/c4-row-process-flow-contract.yaml
+      edits: [{set: yields.undeclared, to: allow}]

@@ -1,0 +1,137 @@
+# conformance/cases/examples.yaml, case interface_template_validated_complete: validate.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  stages:
+    - columns:
+        image:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                shape:
+                  - 3
+                  - 128
+                  - 128
+        boxes:
+          type:
+            list:
+              of:
+                sig:
+                  tensor_data:
+                    dkind: int
+                    dtype: i64
+                    shape:
+                      - 4
+              max_len: 2
+        note:
+          type:
+            sig:
+              string:
+                max_len: 80
+    - columns:
+        image:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                shape:
+                  - 3
+                  - 128
+                  - 128
+        boxes:
+          type:
+            list:
+              of:
+                sig:
+                  tensor_data:
+                    dkind: int
+                    dtype: i64
+                    shape:
+                      - 4
+              max_len: 2
+        note:
+          type:
+            sig:
+              string:
+                max_len: 80
+        crop:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                rank: 3
+    - columns:
+        image:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                shape:
+                  - 3
+                  - 128
+                  - 128
+        boxes:
+          type:
+            list:
+              of:
+                sig:
+                  tensor_data:
+                    dkind: int
+                    dtype: i64
+                    shape:
+                      - 4
+              max_len: 2
+        note:
+          type:
+            sig:
+              string:
+                max_len: 80
+        score:
+          type:
+            sig:
+              f64:
+                min: 0
+                max: 1
+  value_ids:
+    - image:
+        birth: entry
+        name: image
+      boxes:
+        birth: entry
+        name: boxes
+      note:
+        birth: entry
+        name: note
+    - image:
+        birth: entry
+        name: image
+      boxes:
+        birth: entry
+        name: boxes
+      note:
+        birth: entry
+        name: note
+      crop:
+        birth:
+          stage: 1
+        name: crop
+    - image:
+        birth: entry
+        name: image
+      boxes:
+        birth: entry
+        name: boxes
+      note:
+        birth: entry
+        name: note
+      score:
+        birth:
+          stage: 2
+        name: score
+  missing: []

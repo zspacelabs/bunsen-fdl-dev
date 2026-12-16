@@ -282,3 +282,66 @@ cases:
       edits: [{remove: "stages[2]"}]
     transaction: {file: conformance/documents/unfolding-flow.yaml, key: "stages[2]"}
     rules: {extend: allow, strengthen: allow}
+
+  # ── validate: the expansions and the flow documents, in both modes ───────
+
+  - id: image_pipeline_validated_complete
+    operation: validate
+    mode: complete
+    flow: {result_of: image_pipeline_expanded}
+
+  - id: image_pipeline_validated_prefix
+    operation: validate
+    mode: prefix
+    flow: {result_of: image_pipeline_expanded}
+
+  - id: training_update_validated_complete
+    operation: validate
+    mode: complete
+    flow: {result_of: training_update_expanded}
+
+  - id: training_update_validated_prefix
+    operation: validate
+    mode: prefix
+    flow: {result_of: training_update_expanded}
+
+  - id: fdtd_leapfrog_validated_complete
+    operation: validate
+    mode: complete
+    flow: {result_of: fdtd_leapfrog_expands_to_the_book_flow}
+
+  - id: fdtd_leapfrog_validated_prefix
+    operation: validate
+    mode: prefix
+    flow: {result_of: fdtd_leapfrog_expands_to_the_book_flow}
+
+  - id: interface_template_validated_complete
+    operation: validate
+    mode: complete
+    flow: {result_of: interface_template_given_its_image}
+
+  - id: interface_template_validated_prefix
+    operation: validate
+    mode: prefix
+    flow: {result_of: interface_template_given_its_image}
+
+  - id: environment_template_validated_complete
+    operation: validate
+    mode: complete
+    flow: {result_of: environment_template_expanded_in_two_levels}
+
+  - id: environment_template_validated_prefix
+    operation: validate
+    mode: prefix
+    flow: {result_of: environment_template_expanded_in_two_levels}
+
+  - id: unfolding_flow_validated_complete
+    why: the fold stops at stage 3, so the report holds R₀ … R₂ and no missing; the records are assembly's
+    operation: validate
+    mode: complete
+    flow: {file: conformance/documents/unfolding-flow.yaml}
+
+  - id: unfolding_flow_validated_prefix
+    operation: validate
+    mode: prefix
+    flow: {file: conformance/documents/unfolding-flow.yaml}

@@ -1,0 +1,135 @@
+# conformance/cases/book-examples.yaml, case image_normalize_validated_prefix: validate.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  stages:
+    - columns:
+        image:
+          type:
+            sig:
+              tensor_data:
+                dkind: int
+                dtype: u8
+                rank: 3
+        stats:
+          type:
+            row:
+              columns:
+                mean:
+                  type:
+                    sig:
+                      tensor_data:
+                        dkind: float
+                        dtype: f32
+                        rank: 1
+                std:
+                  type:
+                    sig:
+                      tensor_data:
+                        dkind: float
+                        dtype: f32
+                        rank: 1
+        label:
+          occurs: maybe
+          type:
+            sig: string
+    - columns:
+        stats:
+          type:
+            row:
+              columns:
+                mean:
+                  type:
+                    sig:
+                      tensor_data:
+                        dkind: float
+                        dtype: f32
+                        rank: 1
+                std:
+                  type:
+                    sig:
+                      tensor_data:
+                        dkind: float
+                        dtype: f32
+                        rank: 1
+        label:
+          occurs: maybe
+          type:
+            sig: string
+        x:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                rank: 3
+    - columns:
+        label:
+          occurs: maybe
+          type:
+            sig: string
+        x:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                rank: 3
+            checks:
+              - check: finite
+    - columns:
+        label:
+          occurs: maybe
+          type:
+            sig: string
+        input:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                rank: 3
+            checks:
+              - check: finite
+  value_ids:
+    - image:
+        birth: entry
+        name: image
+      stats.mean:
+        birth: entry
+        name: stats.mean
+      stats.std:
+        birth: entry
+        name: stats.std
+      label:
+        birth: entry
+        name: label
+    - stats.mean:
+        birth: entry
+        name: stats.mean
+      stats.std:
+        birth: entry
+        name: stats.std
+      label:
+        birth: entry
+        name: label
+      x:
+        birth:
+          stage: 1
+        name: x
+    - label:
+        birth: entry
+        name: label
+      x:
+        birth:
+          stage: 2
+        name: x
+    - input:
+        birth:
+          stage: 2
+        name: x
+      label:
+        birth: entry
+        name: label
+  missing: []

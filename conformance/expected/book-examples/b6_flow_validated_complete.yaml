@@ -1,0 +1,79 @@
+# conformance/cases/book-examples.yaml, case b6_flow_validated_complete: validate.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  stages:
+    - columns:
+        a:
+          type:
+            sig: f64
+        seed:
+          type:
+            sig: u64
+        hint:
+          occurs: maybe
+          type:
+            sig: string
+    - columns:
+        a:
+          type:
+            sig: f64
+        hint:
+          occurs: maybe
+          type:
+            sig: string
+        b:
+          occurs: maybe
+          type:
+            sig: f64
+        tmp:
+          type:
+            sig: unit
+    - columns:
+        a:
+          type:
+            sig: f64
+        hint:
+          occurs: maybe
+          type:
+            sig: string
+        b:
+          occurs: maybe
+          type:
+            sig: f64
+  value_ids:
+    - a:
+        birth: entry
+        name: a
+      seed:
+        birth: entry
+        name: seed
+      hint:
+        birth: entry
+        name: hint
+    - a:
+        birth: entry
+        name: a
+      hint:
+        birth: entry
+        name: hint
+      b:
+        birth:
+          stage: 1
+        name: b
+      tmp:
+        birth:
+          stage: 1
+        name: tmp
+    - a:
+        birth: entry
+        name: a
+      hint:
+        birth: entry
+        name: hint
+      b:
+        birth:
+          stage: 1
+        name: b
+  missing: []

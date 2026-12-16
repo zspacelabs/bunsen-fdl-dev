@@ -1,0 +1,94 @@
+# conformance/cases/book-examples.yaml, case b13_shapes_flow_validated_prefix: validate.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  stages:
+    - columns:
+        image:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                shape:
+                  - 3
+                  - _
+                  - _
+        mask:
+          type:
+            sig:
+              tensor:
+                dkind: bool
+                dtype: bool
+                rank: 2
+    - columns:
+        image:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                shape:
+                  - 3
+                  - _
+                  - _
+        mask:
+          type:
+            sig:
+              tensor:
+                dkind: bool
+                dtype: bool
+                rank: 2
+    - columns:
+        image:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                shape:
+                  - 3
+                  - _
+                  - _
+        mask:
+          type:
+            sig:
+              tensor:
+                dkind: bool
+                dtype: bool
+                rank: 2
+        logits:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                shape:
+                  - 10
+  value_ids:
+    - image:
+        birth: entry
+        name: image
+      mask:
+        birth: entry
+        name: mask
+    - image:
+        birth: entry
+        name: image
+      mask:
+        birth:
+          stage: 1
+        name: mask
+    - image:
+        birth: entry
+        name: image
+      mask:
+        birth:
+          stage: 1
+        name: mask
+      logits:
+        birth:
+          stage: 2
+        name: logits
+  missing: []

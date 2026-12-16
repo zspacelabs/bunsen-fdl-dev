@@ -1,0 +1,128 @@
+# conformance/cases/book-examples.yaml, case b12_flow_validated_prefix: validate.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  stages:
+    - columns:
+        bundle:
+          type:
+            row:
+              columns:
+                image:
+                  type:
+                    sig:
+                      tensor:
+                        dkind: float
+                        dtype: f32
+                        rank: 3
+                mask:
+                  type:
+                    sig:
+                      tensor:
+                        dkind: bool
+                        dtype: bool
+                        rank: 2
+        meta:
+          occurs: maybe
+          type:
+            row:
+              columns:
+                host:
+                  occurs: maybe
+                  type:
+                    sig: string
+    - columns:
+        bundle:
+          type:
+            row:
+              columns:
+                image:
+                  type:
+                    sig:
+                      tensor:
+                        dkind: float
+                        dtype: f32
+                        rank: 3
+                mask:
+                  type:
+                    sig:
+                      tensor:
+                        dkind: bool
+                        dtype: bool
+                        rank: 2
+        meta:
+          occurs: maybe
+          type:
+            row:
+              columns:
+                host:
+                  occurs: maybe
+                  type:
+                    sig: string
+    - columns:
+        bundle:
+          type:
+            row:
+              columns:
+                image:
+                  type:
+                    sig:
+                      tensor:
+                        dkind: float
+                        dtype: f32
+                        rank: 3
+                mask:
+                  type:
+                    sig:
+                      tensor:
+                        dkind: bool
+                        dtype: bool
+                        rank: 2
+                score:
+                  type:
+                    sig: f64
+        meta:
+          occurs: maybe
+          type:
+            row:
+              columns:
+                host:
+                  occurs: maybe
+                  type:
+                    sig: string
+  value_ids:
+    - bundle.image:
+        birth: entry
+        name: bundle.image
+      bundle.mask:
+        birth: entry
+        name: bundle.mask
+      meta.host:
+        birth: entry
+        name: meta.host
+    - bundle.mask:
+        birth: entry
+        name: bundle.mask
+      meta.host:
+        birth: entry
+        name: meta.host
+      bundle.image:
+        birth:
+          stage: 1
+        name: bundle.image
+    - bundle.mask:
+        birth: entry
+        name: bundle.mask
+      meta.host:
+        birth: entry
+        name: meta.host
+      bundle.image:
+        birth:
+          stage: 1
+        name: bundle.image
+      bundle.score:
+        birth:
+          stage: 2
+        name: bundle.score
+  missing: []

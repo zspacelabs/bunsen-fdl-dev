@@ -1,0 +1,45 @@
+# conformance/cases/examples.yaml, case environment_template_validated_complete: validate.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  stages:
+    - columns:
+        features:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                shape:
+                  - 64
+                  - 64
+    - columns:
+        features:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                shape:
+                  - 64
+                  - 64
+        mask:
+          type:
+            sig:
+              tensor:
+                dkind: bool
+                dtype: bool
+                rank: 2
+  value_ids:
+    - features:
+        birth: entry
+        name: features
+    - features:
+        birth: entry
+        name: features
+      mask:
+        birth:
+          stage: 1
+        name: mask
+  missing: []

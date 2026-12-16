@@ -1,0 +1,134 @@
+# conformance/cases/book-examples.yaml, case fdtd_leapfrog_validated_prefix: validate.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  stages:
+    - columns:
+        fields:
+          type:
+            row:
+              columns:
+                E:
+                  type:
+                    sig:
+                      tensor:
+                        dkind: float
+                        dtype: f32
+                        rank: 3
+                H:
+                  type:
+                    sig:
+                      tensor:
+                        dkind: float
+                        dtype: f32
+                        rank: 3
+        dt:
+          type:
+            sig:
+              f64:
+                min: 0
+                max: 0.5
+                finite: true
+        seed:
+          type:
+            sig: u64
+    - columns:
+        fields:
+          type:
+            row:
+              columns:
+                E:
+                  type:
+                    sig:
+                      tensor:
+                        dkind: float
+                        dtype: f32
+                        rank: 3
+                H:
+                  type:
+                    sig:
+                      tensor:
+                        dkind: float
+                        dtype: f32
+                        rank: 3
+        dt:
+          type:
+            sig:
+              f64:
+                min: 0
+                max: 0.5
+                finite: true
+        seed:
+          type:
+            sig: u64
+    - columns:
+        fields:
+          type:
+            row:
+              columns:
+                E:
+                  type:
+                    sig:
+                      tensor:
+                        dkind: float
+                        dtype: f32
+                        rank: 3
+                H:
+                  type:
+                    sig:
+                      tensor:
+                        dkind: float
+                        dtype: f32
+                        rank: 3
+        dt:
+          type:
+            sig:
+              f64:
+                min: 0
+                max: 0.5
+                finite: true
+        seed:
+          type:
+            sig: u64
+  value_ids:
+    - fields.E:
+        birth: entry
+        name: fields.E
+      fields.H:
+        birth: entry
+        name: fields.H
+      dt:
+        birth: entry
+        name: dt
+      seed:
+        birth: entry
+        name: seed
+    - fields.E:
+        birth: entry
+        name: fields.E
+      dt:
+        birth: entry
+        name: dt
+      seed:
+        birth: entry
+        name: seed
+      fields.H:
+        birth:
+          stage: 1
+        name: fields.H
+    - dt:
+        birth: entry
+        name: dt
+      seed:
+        birth: entry
+        name: seed
+      fields.H:
+        birth:
+          stage: 1
+        name: fields.H
+      fields.E:
+        birth:
+          stage: 2
+        name: fields.E
+  missing: []

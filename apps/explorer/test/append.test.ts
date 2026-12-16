@@ -151,6 +151,7 @@ describe("Append presets", () => {
     ]);
     expect(v.layers.map((l) => l.status)).toEqual(["appended", "appended"]);
     expect(v.exit?.problems).toEqual([]);
+    expect(v.exit?.missing).toEqual([]);
     expect(resolvedDocument(v)).toContain("sigma: 1.5");
   });
 });
@@ -222,6 +223,7 @@ describe("the layers", () => {
     );
     expect(exit.exit?.problems.map((p) => p.path)).toEqual(["b"]);
     expect(exit.exit?.released).toEqual(["a"]);
+    expect(exit.exit?.missing.map((m) => `${m.case}:${m.column}`)).toEqual(["absent:b"]);
     expect(appendView(state({ input: INPUT, layers: layers(NEW_LAYER) })).exit).toBeNull();
   });
 

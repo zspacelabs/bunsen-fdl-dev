@@ -4,7 +4,7 @@
  * a Flow.
  */
 import { fold } from "./flow.js";
-import { columnMeet, typeFits } from "./lattice.js";
+import { columnFits, columnMeet, typeFits } from "./lattice.js";
 import { columnAt, contains, parentOf, readColumnAt, weakNamespace, withColumn } from "./paths.js";
 import { isMap, isName, joinPath } from "./read.js";
 import { type ValueId, valueIds } from "./runs.js";
@@ -211,13 +211,13 @@ export function prefixProblems(F: Flow): string[] {
 
 // ── the append ───────────────────────────────────────────────────────────────
 
-/** `a ≤ b` for one column: occurs, then type. */
-function columnFits(a: Column, b: Column): boolean {
-  return (b.occurs !== "always" || a.occurs === "always") && typeFits(a.type, b.type, "", []).length === 0;
+/** `a ≤ b` for one column. */
+function fitsColumn(a: Column, b: Column): boolean {
+  return columnFits(a, b, "").length === 0;
 }
 
 function columnsEqual(a: Column, b: Column): boolean {
-  return columnFits(a, b) && columnFits(b, a);
+  return fitsColumn(a, b) && fitsColumn(b, a);
 }
 
 /** The flow under construction, folded: what every judgement of an append reads. */
@@ -337,7 +337,7 @@ function tryEdit(ctx: Context, rule: CoercionRule, c: string, edit: Column, q: C
     }
   }
   const at = f.refused ? undefined : readColumnAt(last(f.states), c);
-  const reaches = blocked.length === 0 && at !== undefined && (rule === "extend" || columnFits(at, q));
+  const reaches = blocked.length === 0 && at !== undefined && (rule === "extend" || fitsColumn(at, q));
   return {
     column: c,
     edit: { rule, column: edit },
@@ -387,7 +387,7 @@ function attempts(ctx: Context, rules: AssemblyRules): Map<string, Attempt> {
       continue;
     }
     const have = readColumnAt(Rn, c) as Column;
-    if (!q || columnFits(have, q) || !carriedFromEntry(ctx, c)) continue;
+    if (!q || fitsColumn(have, q) || !carriedFromEntry(ctx, c)) continue;
     // Strengthen narrows the column, never a namespace above it.
     if (q.occurs === "always" && weakNamespace(Rn, c) !== null) continue;
     const edit = columnMeet(columnAt(R0, c) as Column, q);
@@ -594,6 +594,30 @@ function refusal(
 export function append(F: Flow, T: Transaction, rules: AssemblyRules): AppendResult {
   const problems = prefixProblems(F);
   if (problems.length) return { outcome: "invalid", problems };
+  return appendFolded(F, T, rules);
+}
+
+/**
+ * The records refusing stage `stage` (from 1) of F at the row state before
+ * it: those an append of it to F's earlier stages, under fixed input, gives,
+ * each with its origin and the coercion rule tried for it (not permitted, so
+ * a record says whether permitting it would help). Empty when it applies.
+ * Checking a flow reports these for its first stage that doesn't apply.
+ *
+ * The stages before it must apply; F's input and output may be open (the
+ * input's openness is then among the records, `open_row` at `R`).
+ */
+export function stageRefusals(F: Flow, stage: number): AppendRefusal[] {
+  const T = F.stages[stage - 1];
+  if (!Number.isInteger(stage) || T === undefined) throw new RangeError(`F has no stage ${stage}`);
+  const earlier = F.stages.slice(0, stage - 1);
+  if (fold(earlier, F.accepts).refused) throw new RangeError(`a stage before stage ${stage} doesn't apply`);
+  const r = appendFolded({ ...F, stages: earlier }, T, FIXED_INPUT);
+  return r.outcome === "refused" ? [...r.records] : [];
+}
+
+/** `append`, for an F whose stages fold (its input or output may be open). */
+function appendFolded(F: Flow, T: Transaction, rules: AssemblyRules): AppendAccepted | AppendRefused {
   const { states } = fold(F.stages, F.accepts);
   const ctx: Context = { F, T, n: F.stages.length, states, sigma: valueIds(F.stages, F.accepts).sigma };
   const tried = apply(T, last(states)).records.length ? attempts(ctx, rules) : new Map<string, Attempt>();

@@ -131,7 +131,7 @@ describe("each code at its path", () => {
     expect(problems(reader, text)).toEqual(want);
   });
 
-  test("every code the readers raise has a case; the rest are the templates'", () => {
+  test("every code the readers raise has a case; the rest are the templates' and validation's", () => {
     const covered = new Set(CASES.map(([name]) => name.split(" ")[0]));
     const templates = [
       "bare_definition",
@@ -146,7 +146,9 @@ describe("each code at its path", () => {
       "depends_on_itself",
       "outside_bound",
     ];
-    expect([...covered, ...templates].sort()).toEqual(Object.keys(PROBLEM_CODES).sort());
+    // validate.test.ts has a case of each.
+    const validation = ["open_flow_row", "output_absent", "output_unfit"];
+    expect([...covered, ...templates, ...validation].sort()).toEqual(Object.keys(PROBLEM_CODES).sort());
   });
 
   test("every code has one of the categories", () => {

@@ -1,0 +1,41 @@
+# conformance/cases/validate.yaml, case a_stage_that_doesnt_apply_stops_the_fold: validate.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: refused
+result:
+  stages:
+    - columns:
+        image:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                rank: 3
+    - columns:
+        image:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                rank: 3
+  value_ids:
+    - image:
+        birth: entry
+        name: image
+    - image:
+        birth:
+          stage: 1
+        name: image
+problems:
+  - stage: 2
+    column: level
+    case: new
+    rule:
+      edit:
+        extend:
+          type:
+            sig: f64
+      permitted: false
+      blocked: []

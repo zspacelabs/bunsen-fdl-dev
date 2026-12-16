@@ -415,3 +415,125 @@ cases:
   - id: optional_scale_assembled
     operation: assemble
     flow: {file: crates/dev/fdl-book-snippets/snippets/flows/optional-scale.yaml}
+
+  # ── validate: each flow, in complete mode and in prefix mode ─────────────
+
+  - id: b5_flow_validated_complete
+    operation: validate
+    mode: complete
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b5-flow.yaml}
+
+  - id: b5_flow_validated_prefix
+    operation: validate
+    mode: prefix
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b5-flow.yaml}
+
+  - id: b6_flow_validated_complete
+    operation: validate
+    mode: complete
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-flow.yaml}
+
+  - id: b6_flow_validated_prefix
+    operation: validate
+    mode: prefix
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b6-flow.yaml}
+
+  - id: b7_open_out_validated_complete
+    operation: validate
+    mode: complete
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b7-open-out.yaml}
+
+  - id: b7_open_out_validated_prefix
+    operation: validate
+    mode: prefix
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b7-open-out.yaml}
+
+  - id: b10_renames_validated_complete
+    operation: validate
+    mode: complete
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b10-renames.yaml}
+
+  - id: b10_renames_validated_prefix
+    operation: validate
+    mode: prefix
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b10-renames.yaml}
+
+  - id: b12_flow_validated_complete
+    operation: validate
+    mode: complete
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b12-flow.yaml}
+
+  - id: b12_flow_validated_prefix
+    operation: validate
+    mode: prefix
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b12-flow.yaml}
+
+  - id: b13_shapes_flow_validated_complete
+    operation: validate
+    mode: complete
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b13-shapes.yaml, key: flow}
+
+  - id: b13_shapes_flow_validated_prefix
+    operation: validate
+    mode: prefix
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/b13-shapes.yaml, key: flow}
+
+  - id: c4_validated_complete
+    operation: validate
+    mode: complete
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/c4-row-process-flow-contract.yaml}
+
+  - id: c4_validated_prefix
+    operation: validate
+    mode: prefix
+    flow: {file: crates/dev/fdl-book-snippets/snippets/examples/c4-row-process-flow-contract.yaml}
+
+  - id: counter_source_sink_validated_complete
+    operation: validate
+    mode: complete
+    flow: {file: crates/dev/fdl-book-snippets/snippets/flows/counter-source-sink.yaml}
+
+  - id: counter_source_sink_validated_prefix
+    operation: validate
+    mode: prefix
+    flow: {file: crates/dev/fdl-book-snippets/snippets/flows/counter-source-sink.yaml}
+
+  - id: fdtd_leapfrog_validated_complete
+    operation: validate
+    mode: complete
+    flow: {file: crates/dev/fdl-book-snippets/snippets/flows/fdtd-leapfrog.yaml}
+
+  - id: fdtd_leapfrog_validated_prefix
+    operation: validate
+    mode: prefix
+    flow: {file: crates/dev/fdl-book-snippets/snippets/flows/fdtd-leapfrog.yaml}
+
+  - id: image_normalize_validated_complete
+    operation: validate
+    mode: complete
+    flow: {file: crates/dev/fdl-book-snippets/snippets/flows/image-normalize.yaml}
+
+  - id: image_normalize_validated_prefix
+    operation: validate
+    mode: prefix
+    flow: {file: crates/dev/fdl-book-snippets/snippets/flows/image-normalize.yaml}
+
+  - id: namespace_meta_validated_complete
+    operation: validate
+    mode: complete
+    flow: {file: crates/dev/fdl-book-snippets/snippets/flows/namespace-meta.yaml}
+
+  - id: namespace_meta_validated_prefix
+    operation: validate
+    mode: prefix
+    flow: {file: crates/dev/fdl-book-snippets/snippets/flows/namespace-meta.yaml}
+
+  - id: optional_scale_validated_complete
+    operation: validate
+    mode: complete
+    flow: {file: crates/dev/fdl-book-snippets/snippets/flows/optional-scale.yaml}
+
+  - id: optional_scale_validated_prefix
+    operation: validate
+    mode: prefix
+    flow: {file: crates/dev/fdl-book-snippets/snippets/flows/optional-scale.yaml}

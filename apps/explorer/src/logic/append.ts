@@ -24,6 +24,7 @@ import {
   type InputEditRecord,
   inputDiff,
   isMap,
+  missing,
   prefixProblems,
   type ReadError,
   type RowContract,
@@ -31,6 +32,7 @@ import {
   readTransaction,
   rowContractDoc,
   rowDiff,
+  type Shortfall,
   type ValueId,
   valueIds,
   valueIdText,
@@ -211,6 +213,8 @@ export interface ExitView {
   readonly problems: readonly FitProblem[];
   /** The top-level columns of Rₙ that `yields` doesn't name. */
   readonly released: readonly string[];
+  /** `missing(F)`: the output columns the layers don't yet give, what is left to do; empty if the exit fits. */
+  readonly missing: readonly Shortfall[];
 }
 
 export interface AppendView {
@@ -445,6 +449,7 @@ export function appendView(s: AppendState): AppendView {
       ? {
           problems: exitFits(last(states), assembled.yields),
           released: [...last(states).columns.keys()].filter((c) => !assembled.yields.columns.has(c)),
+          missing: missing(assembled) ?? [],
         }
       : null;
   return {
