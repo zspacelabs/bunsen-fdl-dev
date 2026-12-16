@@ -50,7 +50,7 @@ DefinitionDoc(T) = {
   - `column`: Column contracts, used as a column's contract, presence included.
   - `row`: Row contracts, used wherever a row contract stands: `accepts`, `yields`, an op's rows, a column's `row`.
   - `config`: Configs, used as a check's or an op's `config`.
-- `DefinitionDoc(T)`: A definition: always this record, since the slot already says it is a definition. Its name is its key; its kind, its group.
+- `DefinitionDoc(T)`: A definition: always this record, since the slot already says it is a definition. Its name is its key, a `Name` ([an ASCII identifier](../contracts/terms.md#why-names-are-identifiers)); its kind, its group.
   - `description`: What the definition is, for whoever reads or sets it.
   - `value`: Its value: a value of the group's kind, which may itself use references. For a `public` definition, a default the template's user may override. Absent, on a public definition: it is **unbound**, and must be given a value when the template is used.
   - `bound`: What any value of it must fit: the value, and anything it is set to, must satisfy `value ≤ bound` ([RowContract](../contracts/row-contract.md#fit)). Not for `config`, which has no fit. Absent: any value of the kind.
@@ -107,6 +107,7 @@ stages:
 A template is **valid** when its structure is sound. Template validity is about names only; it judges no contract rule.
 
 - every reference resolves, in scope, to a definition of the kind its slot takes, in every definition, used or not;
+- every definition name is a `Name`, an ASCII identifier;
 - no name is defined twice in one block;
 - no definition depends on itself;
 - every `value` and `bound` is of its group's kind, and `config` definitions have no `bound`;

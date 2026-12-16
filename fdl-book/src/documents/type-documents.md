@@ -43,14 +43,14 @@ OccursDoc
 
 SigDoc
   = Tensor {
-      dkind: Text,
-      dtype: Text,
+      dkind: DKind,
+      dtype: DType,
       rank: ℕ?,
       shape: [AxisSizeDoc]?,
     }
   | TensorData {
-      dkind: Text,
-      dtype: Text,
+      dkind: DKind,
+      dtype: DType,
       rank: ℕ?,
       shape: [AxisSizeDoc]?,
     }
@@ -112,8 +112,8 @@ CheckRefDoc = {
   - `Maybe`: Becomes `Maybe`.
 - `SigDoc`: A written Sig, tagged by key. A kind with no fields, or none given, may be written as its bare tag: `unit`, `bool`, `i64`, `u64`, `f64`, `string`, `value_node`; `{f64: {}}` and `f64` are one sig.
   - `Tensor`: `{tensor: {dkind, dtype, rank}}` or `{tensor: {dkind, dtype, shape}}`.
-    - `dkind`: An element kind of the value library.
-    - `dtype`: A dtype of the value library.
+    - `dkind`: An element kind: `float`, `int` or `bool`.
+    - `dtype`: One of fdl's dtypes ([Terms](../contracts/terms.md#semantic-base-types)), of kind `dkind`.
     - `rank`: The number of axes, each of any size: `rank: 3` is `shape: [_, _, _]`.
     - `shape`: One `AxisSizeDoc` per axis.
   - `TensorData`: `{tensor_data: {dkind, dtype, rank}}` or `{tensor_data: {dkind, dtype, shape}}`, as `Tensor`.
@@ -136,8 +136,8 @@ Field rules, checked by `doc_to_ir`:
 
 - A type has exactly one of `sig`, `row` and `list`; `checks` only with `sig` (a list's go inside `list`).
 - A list's `min_len` is not above its `max_len`.
-- Every column name is a `Name`: non-empty, with no `.` and no `?`. Namespaces are written as nesting, never as dotted keys.
-- `dkind` and `dtype` name a kind and a dtype of the value library.
+- Every column name is a `Name`: an ASCII identifier, a letter or `_`, then letters, digits and `_` ([Why Names Are Identifiers](../contracts/terms.md#why-names-are-identifiers)). Namespaces are written as nesting, never as dotted keys.
+- `dtype` is one of fdl's dtypes, and `dkind` is its kind ([Why fdl Owns Its Dtypes](../contracts/terms.md#why-fdl-owns-its-dtypes)); any other dtype is refused.
 - A `check` is a bound name: snake_case segments joined by `::`.
 - A scalar's `min` is not above its `max`, nor its `min_len` above its `max_len`; an `I64`'s limits are integers, a `U64`'s non-negative integers, and for now both lie within ±(2⁵³ − 1), as do `i64` and `u64` values written in a document: a larger integer is refused, never rounded. The schema's `DocumentInt` says the same.
 - An `F64`'s `min` and `max` are orderable: numbers or infinities, never NaN, which lies within no order (`{f64: {min: .nan}}` would not even fit itself). The infinities are limits (`{f64: {min: -.inf}}`), and a quoted `'.inf'` is text, refused like any other string. The schema refuses a NaN limit too: a limit is an `ExtendedNumber` (a number, `.inf` or `-.inf`), while free-form data may hold any `FloatNumber`, `.nan` included.
@@ -172,8 +172,8 @@ columns:
 RowDescriptionDoc = {Text → ValueDescriptionDoc}
 
 ValueDescriptionDoc
-  = Tensor { dkind: Text, dtype: Text, shape: [ℕ] }
-  | TensorData { dkind: Text, dtype: Text, shape: [ℕ] }
+  = Tensor { dkind: DKind, dtype: DType, shape: [ℕ] }
+  | TensorData { dkind: DKind, dtype: DType, shape: [ℕ] }
   | Bool | I64 | U64 | F64 | String | ValueNode
   | Ext { type_name: Text }
   | Unit
@@ -281,7 +281,7 @@ Field rules, checked by `doc_to_ir`:
 - A map's keys, flattened, and `drop`'s paths, are compared unmarked: `a` and `a?` are one path, and may not both appear. `select` and `take` are one map of op paths: an op path in both is refused, at its `take` entry. A nested map holds at least one entry.
 - A `config` needs a `process`.
 - A `process` is a bound name: snake_case segments joined by `::`.
-- Every name is non-empty. Then the transaction is well formed (`T wf`, [RowTransactionContract](../contracts/row-transaction-contract.md)).
+- Every name is a `Name`, an ASCII identifier. Then the transaction is well formed (`T wf`, [RowTransactionContract](../contracts/row-transaction-contract.md)).
 
 The writer emits `label, description, select, drop, write, update, op`, or `label, description, project, carry`, and in the op `process, config, accepts, yields`. It writes each path with the marks it was read with, tolerated ones included, and `select` and `project` dotted. It never emits `take`: a take is written as the `select` and `drop` entries it stands for, and is not recovered.
 

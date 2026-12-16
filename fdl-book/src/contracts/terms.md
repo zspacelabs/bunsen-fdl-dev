@@ -20,13 +20,17 @@ Every formal symbol the rules use is explained, with how to read it aloud, in [N
 These base types participate in correctness: the judgements and the validity of a contract depend on their values.
 
 ```text
-Name         a non-empty string with no '.' and no '?', which paths reserve
+Name         an ASCII identifier, [A-Za-z_][A-Za-z0-9_]*: a column, namespace or definition name
+             (see Why Names Are Identifiers, below)
 Path         Names joined by '.': a column of a row, or of a namespace inside it (bundle.image)
              OpPath is a Path in an op's row; OuterPath and OutPath are Paths, in the row the context gives.
              In a transaction a path's links may be marked '?' (meta?.host): see Marks, in RowTransactionContract.
 TypeName     an external type's name, registered with the value library
-DKind        the value library's element kinds (float, int, …)
-DType        the value library's dtypes (f32, u64, …)
+DKind        fdl's element kinds: float, int, bool
+DType        fdl's dtypes, a closed list, each of one DKind (see Why fdl Owns Its Dtypes, below):
+               float: f64, f32, flex32, f16, bf16
+               int:   i64, i32, i16, i8, u64, u32, u16, u8
+               bool:  bool
 ProcessName  a bound name, resolved by a process library
 CheckName    a bound name, resolved by a check library
              A bound name is snake_case segments joined by `::`:
@@ -75,6 +79,23 @@ v₁ = v₂ on ValueNodes   ⇔   the same case, and
 - It is an equivalence, NaN included, so a set of checks is well defined, and meet and join of checks keep their laws when a config holds NaN.
 - `.inf` and `".inf"` are different values (a `Number` and a `Text`); so are `.inf` and `null`, which JSON would write alike.
 - Why one NaN, and `0 = -0`: a config is compared to merge or keep checks, not to compute with, and no check in sight treats a NaN payload or the sign of zero as a parameter. Equality by bits is the alternative, which a deterministic CBOR encoding would give; it is not taken while no form needs it.
+
+### Why Names Are Identifiers
+
+A `Name` is a letter or `_`, then letters, digits and `_`. Paths, presence marks and templates reserve the other characters a name might want: `.` joins names into a path, `?` marks a link that may be absent (`meta?.host`), and `$` begins a template's own keys (`$ref`, `$env`, `$definitions`).
+
+- **Weighed:** any non-empty text without `.` and `?`, which every Unicode name and every quoted YAML key satisfies; identifiers.
+- **Chosen:** ASCII identifiers. A name is never quoted in YAML, never collides with `$ref`, `$env` or `$definitions` (a column named `$ref` would read as a reference), and maps onto a field or variable name in every implementation language, so generated code and bindings need no escaping.
+- **What it costs:** a column can't be named in another script, or with spaces or `-` (`learning-rate` is `learning_rate`). Every reader refuses such a name where the document writes it.
+- **What is planned:** nothing. Relaxing the rule later would break no document, since every document valid today stays valid; narrowing it later would.
+
+### Why fdl Owns Its Dtypes
+
+A tensor sig's `dkind` and `dtype` come from the list above, and only from it: every reader refuses any other dtype when it reads the document, and `dkind` is its dtype's kind. A value library's own dtypes are mapped onto the list by each implementation.
+
+- **Weighed:** each value library's dtypes, by whatever names it gives them; a closed list fdl owns.
+- **Chosen:** the closed list, the dtypes of the value library fdl's Rust crates run on, by snake_case names. A document then means the same to every reader, whatever library it runs on, and a reader can refuse a misspelled dtype (`f23`) when it reads the document, not at run time.
+- **What it costs:** a dtype a value library adds is unusable until the list names it. Quantized dtypes have no name yet: a quantized tensor is refused where a row is described ([Future Work](../beyond/future/types-and-presence.md)).
 
 ## Judgements
 

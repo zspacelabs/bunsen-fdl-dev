@@ -30,8 +30,29 @@ import type {
   ValueType,
 } from "./types.js";
 
-/** Common element kinds. A dkind is any element kind of the value library: this list is not closed. */
+/** fdl's element kinds: a closed list. */
 export const DKINDS: readonly DKind[] = ["float", "int", "bool"];
+
+/** fdl's dtypes, a closed list, each with its element kind. Any other dtype is refused. */
+export const DTYPE_KINDS: Readonly<Record<string, DKind>> = {
+  f64: "float",
+  f32: "float",
+  flex32: "float",
+  f16: "float",
+  bf16: "float",
+  i64: "int",
+  i32: "int",
+  i16: "int",
+  i8: "int",
+  u64: "int",
+  u32: "int",
+  u16: "int",
+  u8: "int",
+  bool: "bool",
+};
+
+/** fdl's dtypes, in the order of the book's list. */
+export const DTYPES: readonly string[] = Object.keys(DTYPE_KINDS);
 
 export const SCALARS: readonly ScalarKind[] = ["bool", "i64", "u64", "f64", "string", "value_node"];
 
@@ -66,9 +87,16 @@ export function isValueNode(x: unknown): x is ValueNode {
   return false; // a date, or any other value outside the data model
 }
 
-/** A Name: non-empty, with no `.` and no `?` (a column name, or an op name); both are reserved for paths. */
+/** The spelling of a Name: an ASCII identifier. */
+export const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/**
+ * A Name (a column, namespace or definition name): an ASCII identifier, a
+ * letter or `_`, then letters, digits and `_`. So `.` and `?`, which paths
+ * reserve, and `$`, which templates reserve, are never part of one.
+ */
 export function isName(x: unknown): x is string {
-  return typeof x === "string" && x !== "" && !x.includes(".") && !x.includes("?");
+  return typeof x === "string" && NAME.test(x);
 }
 
 /** A path: Names joined by `.`. */
@@ -137,7 +165,7 @@ interface PathForm {
 function readMarkedPath(x: unknown, path: string, errs: ReadError[], form: PathForm): MarkedPath | null {
   const p = parseMarkedPath(x);
   if (!p) {
-    err(errs, path, "expected a path: non-empty names joined by '.', each marked name? if it may be absent");
+    err(errs, path, "expected a path: Names (ASCII identifiers) joined by '.', each marked name? if it may be absent");
     return null;
   }
   const marked = (form.marks === "last" ? p.links.slice(0, -1) : form.marks === "none" ? p.links : []).some(
@@ -183,19 +211,31 @@ function readShape(x: unknown, path: string, errs: ReadError[]): AxisSize[] | nu
 }
 
 function readKind(x: unknown, path: string, errs: ReadError[]): DKind | null {
-  if (typeof x !== "string" || !/^[a-z][a-z0-9_]*$/.test(x)) {
-    err(errs, path, "dkind must be a snake_case name: an element kind of the value library, such as float");
+  if (typeof x !== "string" || !DKINDS.includes(x)) {
+    err(errs, path, `dkind must be one of fdl's element kinds: ${DKINDS.join(", ")}`);
     return null;
   }
   return x;
 }
 
 function readDtype(x: unknown, path: string, errs: ReadError[]): string | null {
-  if (typeof x !== "string" || !/^[a-z][a-z0-9_]*$/.test(x)) {
-    err(errs, path, "dtype must be a snake_case name, such as f32");
+  if (typeof x !== "string" || !Object.hasOwn(DTYPE_KINDS, x)) {
+    err(errs, path, `dtype must be one of fdl's dtypes: ${DTYPES.join(", ")}`);
     return null;
   }
   return x;
+}
+
+/** Reads a tensor's dkind and dtype: each from fdl's lists, and the dkind the dtype's kind. */
+function readElement(body: Record<string, unknown>, p: string, errs: ReadError[]): [DKind, string] | null {
+  const dkind = readKind(body.dkind, joinPath(p, "dkind"), errs);
+  const dtype = readDtype(body.dtype, joinPath(p, "dtype"), errs);
+  if (dkind === null || dtype === null) return null;
+  if (DTYPE_KINDS[dtype] !== dkind) {
+    err(errs, joinPath(p, "dkind"), `dtype ${dtype} is of kind ${DTYPE_KINDS[dtype]}, not ${dkind}`);
+    return null;
+  }
+  return [dkind, dtype];
 }
 
 /** A ConfigValue: always a map. Omitted: `{}`. */
@@ -244,8 +284,7 @@ export function readSig(x: unknown, path: string, errs: ReadError[]): Sig | null
     return { variant: "ext", type_name: body.type_name };
   }
   onlyKeys(body, ["dkind", "dtype", "rank", "shape"], p, errs);
-  const dkind = readKind(body.dkind, joinPath(p, "dkind"), errs);
-  const dtype = readDtype(body.dtype, joinPath(p, "dtype"), errs);
+  const element = readElement(body, p, errs);
   let shape: AxisSize[] | null = null;
   if ((body.rank === undefined) === (body.shape === undefined)) {
     err(errs, p, "a tensor sig takes exactly one of rank and shape");
@@ -256,7 +295,8 @@ export function readSig(x: unknown, path: string, errs: ReadError[]): Sig | null
     // `rank: n` is n axes of any size.
     if (rank !== null) shape = Array.from({ length: rank }, () => "_" as const);
   }
-  if (dkind === null || dtype === null || shape === null) return null;
+  if (element === null || shape === null) return null;
+  const [dkind, dtype] = element;
   return { variant: v, dkind, dtype, shape };
 }
 
@@ -456,7 +496,11 @@ export function readRowContract(x: unknown, path: string, errs: ReadError[]): Ro
   for (const [name, body] of Object.entries(cols)) {
     const p = joinPath(joinPath(path, "columns"), name);
     if (!isName(name)) {
-      err(errs, p, "a column name is a Name: non-empty, with no '.' or '?'; write a namespace as nesting");
+      err(
+        errs,
+        p,
+        "a column name is a Name, an ASCII identifier: a letter or _, then letters, digits and _; write a namespace as nesting",
+      );
       ok = false;
       continue;
     }
@@ -789,14 +833,14 @@ export function readValue(x: unknown, path: string, errs: ReadError[]): Value | 
     return { variant: "ext", type_name: body.type_name, ...withValue };
   }
   onlyKeys(body, ["dkind", "dtype", "shape", "value"], p, errs);
-  const dkind = readKind(body.dkind, joinPath(p, "dkind"), errs);
-  const dtype = readDtype(body.dtype, joinPath(p, "dtype"), errs);
+  const element = readElement(body, p, errs);
   let shape: number[] | null = body.shape === undefined ? [] : (body.shape as number[]);
   if (!Array.isArray(shape) || !shape.every((d) => Number.isInteger(d) && d >= 0)) {
     err(errs, joinPath(p, "shape"), "shape is a list of non-negative integers");
     shape = null;
   }
-  if (dkind === null || dtype === null || shape === null) return null;
+  if (element === null || shape === null) return null;
+  const [dkind, dtype] = element;
   if (value !== undefined) {
     const wrong = tensorValueProblem(value, shape, dkind);
     if (wrong) {
@@ -868,7 +912,11 @@ export function readRow(x: unknown, path: string, errs: ReadError[]): Row | null
   let ok = true;
   for (const [name, body] of Object.entries(x)) {
     if (!isName(name)) {
-      err(errs, joinPath(path, name), "a column name is a Name: non-empty, with no '.' or '?'");
+      err(
+        errs,
+        joinPath(path, name),
+        "a column name is a Name, an ASCII identifier: a letter or _, then letters, digits and _",
+      );
       ok = false;
       continue;
     }

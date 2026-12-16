@@ -796,6 +796,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "bunsen-fdl-base"
+version = "0.1.0"
+dependencies = [
+ "indexmap",
+]
+
+[[package]]
 name = "bunsen-fetch"
 version = "0.46.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -463,6 +463,43 @@ mod tests {
                 "{project: {x: {a: 1}}}",
             ),
             ("an empty constructed namespace", TX, "{select: {x: {}}}"),
+            (
+                "a column name that is no identifier",
+                ROW,
+                "{columns: {a-b: {type: {sig: unit}}}}",
+            ),
+            (
+                "a column named $ref beside another",
+                ROW,
+                "{columns: {$ref: {type: {sig: unit}}, a: {type: {sig: unit}}}}",
+            ),
+            (
+                "a column name starting with a digit",
+                ROW,
+                "{columns: {1a: {type: {sig: unit}}}}",
+            ),
+            ("a path link that is no identifier", TX, "{drop: [a.b-c]}"),
+            (
+                "a definition name that is no identifier",
+                FLOW,
+                "{$definitions: {sig: {my sig: {value: unit}}}}",
+            ),
+            ("a reference to no identifier", "ColumnSlot", "{$ref: a b}"),
+            (
+                "an unknown dtype",
+                "Sig",
+                "{tensor: {dkind: float, dtype: f23, rank: 1}}",
+            ),
+            (
+                "a quantized dtype",
+                "Sig",
+                "{tensor_data: {dkind: int, dtype: q8, rank: 1}}",
+            ),
+            (
+                "an unknown dkind",
+                "Sig",
+                "{tensor: {dkind: uint, dtype: u8, rank: 1}}",
+            ),
         ];
         let accepted: Vec<&str> = cases
             .iter()
