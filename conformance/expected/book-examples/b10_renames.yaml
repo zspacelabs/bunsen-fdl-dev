@@ -1,0 +1,56 @@
+# conformance/cases/book-examples.yaml, case b10_renames: doc_to_ir.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  accepts:
+    columns:
+      image:
+        type:
+          sig:
+            tensor:
+              dkind: float
+              dtype: f32
+              rank: 3
+      seed:
+        type:
+          sig: u64
+      level:
+        type:
+          sig: f64
+  yields:
+    columns:
+      frame:
+        type:
+          sig:
+            tensor:
+              dkind: float
+              dtype: f32
+              rank: 3
+      run_seed:
+        type:
+          sig: u64
+      level:
+        type:
+          sig: f64
+      level0:
+        type:
+          sig: f64
+  stages:
+    - label: rename_seed
+      select:
+        v: seed
+      drop:
+        - seed
+      write:
+        run_seed: v
+    - label: copy_level
+      select:
+        v: level
+      write:
+        level0: v
+    - label: rename_image
+      description: Renames image to frame, and carries the rest of the row.
+      project:
+        frame: image
+      carry: true

@@ -1,0 +1,117 @@
+# conformance/cases/examples.yaml, case interface_template_given_its_image: template_to_doc.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  label: scored_crop
+  description: Crops a region from an image and scores it.
+  accepts:
+    columns:
+      image:
+        type:
+          sig:
+            tensor:
+              dkind: float
+              dtype: f32
+              shape:
+                - 3
+                - 128
+                - 128
+      boxes:
+        type:
+          list:
+            of:
+              sig:
+                tensor_data:
+                  dkind: int
+                  dtype: i64
+                  shape:
+                    - 4
+            max_len: 2
+      note:
+        type:
+          sig:
+            string:
+              max_len: 80
+  yields:
+    columns:
+      score:
+        type:
+          sig:
+            f64:
+              min: 0
+              max: 1
+      note:
+        type:
+          sig:
+            string:
+              max_len: 80
+  stages:
+    - label: crop
+      select:
+        x: image
+        b: boxes
+      write:
+        crop: crop
+      op:
+        process: vision::crop
+        config:
+          pad: 2
+        accepts:
+          columns:
+            x:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    shape:
+                      - 3
+                      - 128
+                      - 128
+            b:
+              type:
+                list:
+                  of:
+                    sig:
+                      tensor_data:
+                        dkind: int
+                        dtype: i64
+                        shape:
+                          - 4
+                  max_len: 2
+        yields:
+          columns:
+            crop:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    rank: 3
+    - label: score
+      take:
+        x: crop
+      write:
+        score: s
+      op:
+        process: vision::score
+        config:
+          method: mean
+        accepts:
+          columns:
+            x:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    rank: 3
+        yields:
+          columns:
+            s:
+              type:
+                sig:
+                  f64:
+                    min: 0
+                    max: 1

@@ -1,0 +1,271 @@
+# parse_template (fdl-book/src/documents/reading-and-writing.md): text to a
+# template, and its YAML 1.2 reading rules. Each accepted case's result is the
+# template as read, so a scalar's reading is pinned (017 is 17, 1_000 is text);
+# each refused case's problems are at the paths the book gives. Moved from the
+# template spike's case files, with its YAML divergences answered by the
+# reading rules since.
+label: parse_template and YAML 1.2
+cases:
+  # ── form ────────────────────────────────────────────────────────────────
+  - id: every_unknown_key_is_refused_at_its_own_path
+    operation: parse_template
+    input: {text: "{steps: [], accepts: {columns: {x: {type: {sig: f64, kind: 1}}}}, stages: [{op: {proc: p}}]}"}
+
+  - id: occurs_sometimes
+    operation: parse_template
+    concept: row_contract
+    input: {text: "{columns: {x: {occurs: sometimes, type: {sig: f64}}}}"}
+
+  - id: an_unknown_key_beside_occurs
+    operation: parse_template
+    concept: row_contract
+    input: {text: "{columns: {x: {presence: maybe, type: {sig: unit}}}}"}
+
+  - id: config_is_2
+    operation: parse_template
+    input: {text: "{stages: [{op: {process: p, config: 2}}]}"}
+
+  - id: config_is_a_list
+    operation: parse_template
+    input: {text: "{stages: [{op: {process: p, config: [1, 2]}}]}"}
+
+  - id: nan_and_the_infinities_in_a_config
+    operation: parse_template
+    input: {text: "{stages: [{op: {process: p, config: {a: .nan, b: [.inf, -.inf]}}}]}"}
+
+  - id: ref_and_definitions_are_unknown_keys_where_no_slot_stands
+    operation: parse_template
+    input: {text: "{stages: [{op: {$definitions: {}, process: {$ref: p}}}]}"}
+
+  - id: an_unknown_dollar_key
+    operation: parse_template
+    input: {text: "{$expr: 1, accepts: {$param: {}}}"}
+
+  - id: a_reference_whose_name_isnt_text
+    operation: parse_template
+    input: {text: "{accepts: {columns: {x: {$ref: 3}}}}"}
+
+  - id: a_bare_value_as_a_definition
+    operation: parse_template
+    input: {text: "{$definitions: {sig: {x: {tensor: {dkind: float, dtype: f32, rank: 1}}}}}"}
+
+  - id: an_old_param_definition
+    operation: parse_template
+    input: {text: "{$definitions: {sig: {x: {$param: {description: d}}}}}"}
+
+  - id: a_transaction_with_take
+    operation: parse_template
+    concept: row_transaction_contract
+    input: {file: crates/dev/fdl-book-snippets/snippets/examples/c3-row-transaction-contract.yaml}
+
+  - id: the_book_row_contract
+    operation: parse_template
+    concept: row_contract
+    input: {file: crates/dev/fdl-book-snippets/snippets/examples/c1-row-contract.yaml}
+
+  - id: the_book_flow_template
+    operation: parse_template
+    input: {file: crates/dev/fdl-book-snippets/snippets/examples/b5-template.yaml}
+
+  # ── names, dtypes and rank ──────────────────────────────────────────────
+  - id: names_are_ascii_identifiers
+    why: a letter or _, then letters, digits and _, in either case
+    operation: parse_template
+    concept: row_contract
+    input: {text: "{columns: {a: {type: {sig: unit}}, _b: {type: {sig: unit}}, Run_ID_2: {type: {sig: unit}}}}"}
+
+  - id: a_column_name_that_is_no_identifier
+    operation: parse_template
+    concept: row_contract
+    input: {text: "{columns: {learning-rate: {type: {sig: f64}}, 1st: {type: {sig: f64}}, ok: {type: {sig: f64}}}}"}
+
+  - id: a_column_named_ref
+    why: beside another column, so the map is no reference; $ is a template's mark, never part of a name
+    operation: parse_template
+    concept: row_contract
+    input: {text: "{columns: {$ref: {type: {sig: unit}}, a: {type: {sig: unit}}}}"}
+
+  - id: a_namespace_column_name_that_is_no_identifier
+    operation: parse_template
+    concept: row_contract
+    input: {text: "{columns: {meta: {type: {row: {columns: {run id: {type: {sig: string}}}}}}}}"}
+
+  - id: a_path_link_that_is_no_identifier
+    operation: parse_template
+    concept: row_transaction_contract
+    input: {text: "{select: {x: meta.run-id}, drop: [meta.run-id]}"}
+
+  - id: every_dtype_on_fdls_list
+    why: the fourteen dtypes, each with its dkind
+    operation: parse_template
+    concept: row_contract
+    input:
+      text: |
+        columns:
+          a: {type: {sig: {tensor: {dkind: float, dtype: f64, rank: 1}}}}
+          b: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 1}}}}
+          c: {type: {sig: {tensor: {dkind: float, dtype: flex32, rank: 1}}}}
+          d: {type: {sig: {tensor: {dkind: float, dtype: f16, rank: 1}}}}
+          e: {type: {sig: {tensor: {dkind: float, dtype: bf16, rank: 1}}}}
+          f: {type: {sig: {tensor: {dkind: int, dtype: i64, rank: 1}}}}
+          g: {type: {sig: {tensor: {dkind: int, dtype: i32, rank: 1}}}}
+          h: {type: {sig: {tensor: {dkind: int, dtype: i16, rank: 1}}}}
+          i: {type: {sig: {tensor: {dkind: int, dtype: i8, rank: 1}}}}
+          j: {type: {sig: {tensor_data: {dkind: int, dtype: u64, rank: 1}}}}
+          k: {type: {sig: {tensor_data: {dkind: int, dtype: u32, rank: 1}}}}
+          l: {type: {sig: {tensor_data: {dkind: int, dtype: u16, rank: 1}}}}
+          m: {type: {sig: {tensor_data: {dkind: int, dtype: u8, rank: 1}}}}
+          n: {type: {sig: {tensor_data: {dkind: bool, dtype: bool, rank: 1}}}}
+
+  - id: an_unknown_dtype
+    operation: parse_template
+    concept: row_contract
+    input: {text: "{columns: {x: {type: {sig: {tensor: {dkind: float, dtype: f23, rank: 1}}}}}}"}
+
+  - id: a_quantized_dtype
+    why: fdl's list names no quantized dtype yet
+    operation: parse_template
+    concept: row_contract
+    input: {text: "{columns: {x: {type: {sig: {tensor_data: {dkind: int, dtype: q8, rank: 1}}}}}}"}
+
+  - id: an_unknown_dkind
+    operation: parse_template
+    concept: row_contract
+    input: {text: "{columns: {x: {type: {sig: {tensor: {dkind: uint, dtype: u8, rank: 1}}}}}}"}
+
+  - id: a_dkind_that_isnt_its_dtypes_kind
+    operation: parse_template
+    concept: row_contract
+    input: {text: "{columns: {x: {type: {sig: {tensor: {dkind: int, dtype: f32, rank: 1}}}}}}"}
+
+  - id: a_rank_zero_sig
+    why: burn has no rank-0 tensor, so neither tensor nor tensor_data has rank 0, written as rank or as shape
+    operation: parse_template
+    concept: row_contract
+    input:
+      text: |
+        columns:
+          a: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 0}}}}
+          b: {type: {sig: {tensor: {dkind: float, dtype: f32, shape: []}}}}
+          c: {type: {sig: {tensor_data: {dkind: float, dtype: f32, rank: 0}}}}
+          d: {type: {sig: {tensor_data: {dkind: float, dtype: f32, shape: []}}}}
+          e: {type: {sig: {tensor_data: {dkind: float, dtype: f32, shape: [1]}}}}
+
+  # ── YAML 1.2: scalars ───────────────────────────────────────────────────
+  - id: y_is_a_column_name_and_a_quoted_number_is_not_a_number
+    operation: parse_template
+    concept: row_contract
+    input: {text: "{columns: {y: {type: {sig: {f64: {min: '0'}}}}}}"}
+
+  - id: booleans_and_names
+    why: only true and false (in three spellings) are booleans; yes, on and no are text
+    operation: parse_template
+    input: {text: "{stages: [{op: {process: p, config: {a: true, b: True, c: FALSE, d: yes, e: on, f: no, g: y}}}]}"}
+
+  - id: nulls
+    operation: parse_template
+    input: {text: "{stages: [{op: {process: p, config: {a: ~, b: null, c: , d: Null}}}]}"}
+
+  - id: a_leading_zero_is_decimal
+    operation: parse_template
+    input: {text: "{stages: [{op: {process: p, config: {n: 017}}}]}"}
+
+  - id: octal_and_hex
+    operation: parse_template
+    input: {text: "{stages: [{op: {process: p, config: {o: 0o17, x: 0x1f, upper: 0X1F}}}]}"}
+
+  - id: floats
+    operation: parse_template
+    input: {text: "{stages: [{op: {process: p, config: {a: 1.5, b: 1e3, c: -2.5e-3, d: 1e400}}}]}"}
+
+  - id: an_underscored_integer_is_text
+    operation: parse_template
+    input: {text: "{stages: [{op: {process: p, config: {n: 1_000}}}]}"}
+
+  - id: an_underscored_integer_as_a_limit
+    why: it is text, and a limit is a number
+    operation: parse_template
+    concept: row_contract
+    input: {text: "{columns: {x: {type: {sig: {u64: {max: 1_000}}}}}}"}
+
+  - id: a_date_in_a_config_is_text
+    operation: parse_template
+    input: {text: "{stages: [{op: {process: p, config: {when: 2026-12-07}}}]}"}
+
+  # ── YAML 1.2: tags ──────────────────────────────────────────────────────
+  - id: a_float_tag_sets_the_kind
+    operation: parse_template
+    input: {text: "{stages: [{op: {process: p, config: {n: !!float 1}}}]}"}
+
+  - id: a_float_tag_on_an_integer_limit
+    why: a u64 field takes a float with no fraction
+    operation: parse_template
+    concept: row_contract
+    input: {text: "{columns: {x: {type: {sig: {u64: {max: !!float 1}}}}}}"}
+
+  - id: a_str_tag_sets_the_kind
+    operation: parse_template
+    input: {text: "{stages: [{op: {process: p, config: {n: !!str 1, b: !!str true}}}]}"}
+
+  - id: the_other_core_tags
+    operation: parse_template
+    input: {text: "{stages: [{op: {process: p, config: !!map {n: !!int 3, b: !!bool false, z: !!null ~, l: !!seq [1]}}}]}"}
+
+  - id: a_core_tag_on_text_it_doesnt_read
+    operation: parse_template
+    input: {text: "{stages: [{op: {process: p, config: {i: !!int 1.5, b: !!bool yes}}}]}"}
+
+  - id: a_custom_tag
+    operation: parse_template
+    input: {text: "{stages: [{op: {process: p, config: {n: !mine 1}}}]}"}
+
+  - id: a_binary_tag
+    operation: parse_template
+    input: {text: "{stages: [{op: {process: p, config: {n: !!binary aGVsbG8=}}}]}"}
+
+  - id: a_timestamp_tag
+    operation: parse_template
+    input: {text: "{stages: [{op: {process: p, config: {when: !!timestamp 2026-12-07}}}]}"}
+
+  # ── YAML 1.2: integers ──────────────────────────────────────────────────
+  - id: the_largest_document_integer
+    operation: parse_template
+    input: {text: "{stages: [{op: {process: p, config: {n: 9007199254740991, m: -9007199254740991}}}]}"}
+
+  - id: an_integer_above_two_to_the_53
+    operation: parse_template
+    input: {text: "{stages: [{op: {process: p, config: {n: 9007199254740993}}}]}"}
+
+  - id: two_to_the_64_itself
+    operation: parse_template
+    input: {text: "{stages: [{op: {process: p, config: {n: 18446744073709551616}}}]}"}
+
+  - id: an_integer_past_two_to_the_64
+    operation: parse_template
+    input: {text: "{stages: [{op: {process: p, config: {n: 18446744073709551617}}}]}"}
+
+  - id: a_float_literal_is_never_refused_for_its_size
+    operation: parse_template
+    input: {text: "{stages: [{op: {process: p, config: {n: 18446744073709551617.0}}}]}"}
+
+  - id: every_big_integer_is_reported
+    operation: parse_template
+    input: {text: "{stages: [{op: {process: p, config: {a: 9007199254740992, b: [-9007199254740992]}}}]}"}
+
+  # ── YAML 1.2: keys, anchors, syntax ─────────────────────────────────────
+  - id: a_key_written_twice
+    operation: parse_template
+    concept: row_contract
+    input: {text: "{columns: {x: {type: {sig: f64}}, x: {type: {sig: bool}}}}"}
+
+  - id: keys_are_their_text
+    operation: parse_template
+    input: {text: "{stages: [{op: {process: p, config: {0x1f: a, ~: b, 1: c, true: d}}}]}"}
+
+  - id: an_anchor_and_its_alias
+    operation: parse_template
+    input: {text: "accepts: {columns: {x: &c {type: {sig: f64}}}}\nyields: {columns: {y: *c}}\n"}
+
+  - id: a_syntax_error
+    operation: parse_template
+    input: {text: "{accepts: [}"}

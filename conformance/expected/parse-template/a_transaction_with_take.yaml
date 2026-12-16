@@ -1,0 +1,43 @@
+# conformance/cases/parse-template.yaml, case a_transaction_with_take: parse_template.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  label: blur_image
+  description: Blurs the image by blur_sigma, which it consumes, and records when.
+  select:
+    x: image
+  take:
+    s: blur_sigma
+  update:
+    image: y
+  write:
+    blurred_at: t
+  op:
+    process: vision::gaussian_blur
+    accepts:
+      columns:
+        x:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                rank: 3
+        s:
+          type:
+            sig:
+              f64:
+                min: 0
+    yields:
+      columns:
+        y:
+          type:
+            sig:
+              tensor:
+                dkind: float
+                dtype: f32
+                rank: 3
+        t:
+          type:
+            sig: u64

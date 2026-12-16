@@ -1,0 +1,37 @@
+# conformance/cases/examples.yaml, case interface_template_signature_keeps_the_interface: interface.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  - name: image
+    kind: sig
+    description: The input image.
+    bound:
+      tensor:
+        dkind: float
+        dtype: f32
+        rank: 3
+  - name: score
+    kind: sig
+    value:
+      $ref: unit_interval
+  - name: boxes
+    kind: type
+    description: Up to 8 regions.
+    value:
+      list:
+        of:
+          sig:
+            $ref: region
+        max_len: 8
+  - name: note
+    kind: column
+    value:
+      occurs: maybe
+      type:
+        sig: string
+  - name: scoring
+    kind: config
+    description: How the crop is scored.
+    value:
+      $ref: scoring_default

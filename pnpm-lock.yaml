@@ -262,6 +262,18 @@ importers:
         specifier: 8.4.1
         version: 8.4.1(@types/node@22.20.7)(yaml@2.9.1)
 
+  packages/conformance:
+    devDependencies:
+      '@fdl/model':
+        specifier: workspace:*
+        version: link:../model
+      '@fdl/templates':
+        specifier: workspace:*
+        version: link:../templates
+      '@fdl/yaml':
+        specifier: workspace:*
+        version: link:../yaml
+
   packages/model:
     devDependencies:
       '@fdl/yaml':

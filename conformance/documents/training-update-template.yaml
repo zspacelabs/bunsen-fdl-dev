@@ -1,0 +1,92 @@
+# One training update as a template: optional inputs and outputs read and written through ? marks, namespaces reached by path, an ext type, and a public optimizer config.
+label: training_update
+description: |
+  Computes the loss and gradients of one batch, clips the gradients when a
+  clip norm is given, and applies the optimizer.
+$definitions:
+  sig:
+    features: {public: true, description: The batch's inputs., value: {tensor: {dkind: float, dtype: f32, rank: 2}}}
+    targets:  {public: true, description: The batch's labels., value: {tensor: {dkind: int, dtype: i64, rank: 1}}}
+    params:   {value: {ext: {type_name: model_params}}}
+    grads:    {value: {ext: {type_name: model_grads}}}
+    rate:     {value: {f64: {min: 0, finite: true}}}
+  row:
+    batch:
+      value:
+        columns:
+          inputs:  {type: {sig: {$ref: features}}}
+          labels:  {type: {sig: {$ref: targets}}}
+          weights: {occurs: maybe, type: {sig: {tensor: {dkind: float, dtype: f32, rank: 1}}}}
+    optim:
+      value:
+        columns:
+          lr:        {type: {sig: {$ref: rate}}}
+          iteration: {type: {sig: u64}}
+    metrics:
+      value:
+        columns:
+          loss:      {type: {sig: {f64: {min: 0}}}}
+          grad_norm: {occurs: maybe, type: {sig: {f64: {min: 0}}}}
+  config:
+    optimizer:
+      public: true
+      description: The optimizer and its settings.
+      value: {kind: adam, betas: [0.9, 0.999], eps: 1.0e-8}
+accepts:
+  columns:
+    batch:  {type: {row: {$ref: batch}}}
+    params: {type: {sig: {$ref: params}}}
+    optim:  {type: {row: {$ref: optim}}}
+    clip:   {occurs: maybe, type: {sig: {$ref: rate}}}
+yields:
+  columns:
+    params:  {type: {sig: {$ref: params}}}
+    optim:   {type: {row: {$ref: optim}}}
+    metrics: {type: {row: {$ref: metrics}}}
+stages:
+  - label: loss_and_grads
+    select: {x: batch.inputs, y: batch.labels, w?: batch.weights?, p: params}
+    write: {metrics: m, grads: g}
+    op:
+      process: train::loss_and_grads
+      accepts:
+        columns:
+          x: {type: {sig: {$ref: features}}}
+          y: {type: {sig: {$ref: targets}}}
+          w: {occurs: maybe, type: {sig: {tensor: {dkind: float, dtype: f32, rank: 1}}}}
+          p: {type: {sig: {$ref: params}}}
+      yields:
+        columns:
+          m: {type: {row: {columns: {loss: {type: {sig: {f64: {min: 0}}}}}}}}
+          g: {type: {sig: {$ref: grads}}}
+  - label: clip_grads
+    select: {g: grads, c?: clip?}
+    update: {grads: g}
+    write: {metrics.grad_norm?: n?}
+    op:
+      process: train::clip_by_norm
+      accepts:
+        columns:
+          g: {type: {sig: {$ref: grads}}}
+          c: {occurs: maybe, type: {sig: {$ref: rate}}}
+      yields:
+        columns:
+          g: {type: {sig: {$ref: grads}}}
+          n: {occurs: maybe, type: {sig: {f64: {min: 0}}}}
+  - label: apply_optimizer
+    select: {p: params, lr: optim.lr, i: optim.iteration}
+    take: {g: grads}
+    update: {params: p, optim.iteration: i}
+    op:
+      process: train::optimizer_update
+      config: {$ref: optimizer}
+      accepts:
+        columns:
+          p:  {type: {sig: {$ref: params}}}
+          g:  {type: {sig: {$ref: grads}}}
+          lr: {type: {sig: {$ref: rate}}}
+          i:  {type: {sig: u64}}
+      yields:
+        columns:
+          p: {type: {sig: {$ref: params}}}
+          i: {type: {sig: u64}}

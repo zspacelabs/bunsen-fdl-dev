@@ -1,0 +1,318 @@
+# The Templates chapter (fdl-book/src/documents/templates.md) on the book's
+# templates and small inline ones: template_to_doc, template validity,
+# interface, unbound and template_signature. Moved from the template spike's
+# case files, with every case the spike left open answered by the rulings
+# since (caller values read as their kind before substitution and reported
+# at values.<name>, a reference-free caller value, duplicates reported at the
+# block, problems inside a value at their path through `value`).
+label: Templates
+cases:
+  # ── template_to_doc: the book's templates ───────────────────────────────
+  - id: b5_template_expands_to_b5_flow
+    operation: template_to_doc
+    template: {file: crates/dev/fdl-book-snippets/snippets/examples/b5-template.yaml}
+    result_equals: {file: crates/dev/fdl-book-snippets/snippets/examples/b5-flow.yaml}
+
+  - id: intro_flow_template_expands_to_b5_flow
+    operation: template_to_doc
+    template: {file: crates/dev/fdl-book-snippets/snippets/examples/intro-flow-template.yaml}
+    result_equals: {file: crates/dev/fdl-book-snippets/snippets/examples/b5-flow.yaml}
+
+  - id: b12_template_expands_to_b12_flow
+    operation: template_to_doc
+    template: {file: crates/dev/fdl-book-snippets/snippets/examples/b12-template.yaml}
+    result_equals: {file: crates/dev/fdl-book-snippets/snippets/examples/b12-flow.yaml}
+
+  - id: sig_flow_template_expands
+    operation: template_to_doc
+    template: {file: crates/dev/fdl-book-snippets/snippets/examples/sig-flow-template.yaml}
+
+  - id: a_callers_value_replaces_the_default
+    operation: template_to_doc
+    template: {file: crates/dev/fdl-book-snippets/snippets/examples/b5-template.yaml}
+    values: {smoothing: {sigma: 3}}
+    result_equals:
+      file: crates/dev/fdl-book-snippets/snippets/examples/b5-flow.yaml
+      edits: [{set: "stages[0].op.config", to: {sigma: 3}}]
+
+  - id: setting_image_reaches_every_use
+    why: through the private bundle row, in the flow's rows and both stages' op rows
+    operation: template_to_doc
+    template: {file: crates/dev/fdl-book-snippets/snippets/examples/b12-template.yaml}
+    values: {image: {tensor: {dkind: float, dtype: f16, rank: 3}}}
+    result_equals:
+      file: crates/dev/fdl-book-snippets/snippets/examples/b12-flow.yaml
+      edits:
+        - {set: accepts.columns.bundle.type.row.columns.image.type.sig.tensor.dtype, to: f16}
+        - {set: yields.columns.bundle.type.row.columns.image.type.sig.tensor.dtype, to: f16}
+        - {set: "stages[0].op.accepts.columns.x.type.sig.tensor.dtype", to: f16}
+        - {set: "stages[0].op.yields.columns.y.type.sig.tensor.dtype", to: f16}
+        - {set: "stages[1].op.accepts.columns.b.type.row.columns.image.type.sig.tensor.dtype", to: f16}
+
+  # ── template_to_doc: a caller's values ──────────────────────────────────
+  - id: a_callers_value_holds_no_reference
+    why: a caller's value is a plain document of its kind; its names would be the template's private ones
+    operation: template_to_doc
+    template: {file: crates/dev/fdl-book-snippets/snippets/examples/sig-flow-template.yaml}
+    values: {scoring: {$ref: norm}}
+
+  - id: a_callers_value_holds_no_definitions
+    operation: template_to_doc
+    template: {file: crates/dev/fdl-book-snippets/snippets/examples/b12-template.yaml}
+    values: {image: {$definitions: {sig: {t: {value: f64}}}, tensor: {dkind: float, dtype: f16, rank: 3}}}
+
+  - id: a_callers_config_that_is_not_a_map
+    why: read as its kind before substitution, so refused where the caller wrote it, not where it lands
+    operation: template_to_doc
+    template: {file: crates/dev/fdl-book-snippets/snippets/examples/b5-template.yaml}
+    values: {smoothing: 2}
+
+  - id: a_callers_sig_of_the_wrong_kind
+    operation: template_to_doc
+    template: {file: crates/dev/fdl-book-snippets/snippets/examples/b12-template.yaml}
+    values: {image: {tensor: {dkind: float, rank: 3}}}
+
+  - id: a_private_definition_cant_be_set
+    operation: template_to_doc
+    template: {file: crates/dev/fdl-book-snippets/snippets/examples/b5-template.yaml}
+    values: {image: {tensor: {dkind: float, dtype: f16, rank: 3}}}
+
+  - id: a_private_column_cant_be_set
+    operation: template_to_doc
+    template: {file: crates/dev/fdl-book-snippets/snippets/examples/b5-template.yaml}
+    values: {note: {type: {sig: string}}}
+
+  - id: an_unknown_name_cant_be_set
+    operation: template_to_doc
+    template: {file: crates/dev/fdl-book-snippets/snippets/examples/b5-template.yaml}
+    values: {nope: {a: 1}}
+
+  - id: an_unbound_definition_given_no_value_is_refused
+    operation: template_to_doc
+    template:
+      inline:
+        $definitions: {sig: {s: {public: true}}}
+        accepts: {columns: {x: {type: {sig: {$ref: s}}}}}
+
+  - id: an_unbound_definition_given_a_value_expands
+    operation: template_to_doc
+    template:
+      inline:
+        $definitions: {sig: {s: {public: true}}}
+        accepts: {columns: {x: {type: {sig: {$ref: s}}}}}
+    values: {s: f64}
+    result_equals: {inline: {accepts: {columns: {x: {type: {sig: f64}}}}}}
+
+  - id: a_callers_value_outside_its_bound_is_refused
+    operation: template_to_doc
+    template:
+      inline:
+        $definitions: {sig: {g: {public: true, bound: {f64: {min: 0, max: 1}}}}}
+        accepts: {columns: {x: {type: {sig: {$ref: g}}}}}
+    values: {g: {f64: {min: 0, max: 4}}}
+
+  - id: a_config_escape_is_undone_inline_and_in_a_definition
+    operation: template_to_doc
+    template:
+      inline:
+        $definitions: {config: {k: {value: {$$ref: x, n: 1}}}}
+        stages:
+          - op: {process: p, config: {$ref: k}}
+          - op: {process: p, config: {$$ref: y}}
+    result_equals:
+      inline:
+        stages:
+          - op: {process: p, config: {$ref: x, n: 1}}
+          - op: {process: p, config: {$ref: y}}
+
+  - id: a_given_config_keeps_the_escape
+    operation: template_to_doc
+    template:
+      inline:
+        $definitions: {config: {k: {public: true, value: {n: 1}}}}
+        stages: [{op: {process: p, config: {$ref: k}}}]
+    values: {k: {$$ref: x}}
+    result_equals: {inline: {stages: [{op: {process: p, config: {$ref: x}}}]}}
+
+  - id: a_local_definition_is_out_of_scope_outside_its_stage
+    operation: template_to_doc
+    template:
+      file: crates/dev/fdl-book-snippets/snippets/examples/b5-template.yaml
+      edits: [{set: yields.columns.mask, to: {type: {sig: {$ref: mask}}}}]
+
+  - id: an_anchor_and_its_alias_are_expanded
+    operation: template_to_doc
+    template: {text: "accepts: {columns: {x: &col {type: {sig: f64}}}}\nyields: {columns: {y: *col}}\n"}
+    result_equals: {inline: {accepts: {columns: {x: {type: {sig: f64}}}}, yields: {columns: {y: {type: {sig: f64}}}}}}
+
+  # ── template validity ───────────────────────────────────────────────────
+  - id: a_template_with_unbound_definitions_is_valid
+    operation: template_validity
+    template:
+      inline:
+        $definitions: {sig: {s: {public: true}}}
+        accepts: {columns: {x: {type: {sig: {$ref: s}}}}}
+
+  - id: the_book_templates_are_valid
+    operation: template_validity
+    template: {file: crates/dev/fdl-book-snippets/snippets/examples/sig-flow-template.yaml}
+
+  - id: a_value_fits_its_bound
+    operation: template_validity
+    template:
+      inline:
+        $definitions: {sig: {gain: {public: true, bound: {f64: {min: 0, max: 10}}, value: {f64: {min: 0, max: 4}}}}}
+
+  - id: a_value_outside_its_bound
+    operation: template_validity
+    template:
+      inline:
+        $definitions: {sig: {gain: {public: true, bound: {f64: {min: 0, max: 1}}, value: {f64: {min: 0, max: 4}}}}}
+
+  - id: a_config_has_no_bound
+    operation: template_validity
+    template: {inline: {$definitions: {config: {k: {value: {a: 1}, bound: {a: 1}}}}}}
+
+  - id: a_nested_definition_cant_be_public
+    operation: template_validity
+    template: {inline: {stages: [{$definitions: {sig: {x: {public: true, value: f64}}}}]}}
+
+  - id: a_private_definition_needs_a_value
+    operation: template_validity
+    template: {inline: {$definitions: {sig: {x: {description: d}}}}}
+
+  - id: a_name_defined_twice_in_canonical_order
+    why: one problem, at the block, listing every definition; none is singled out
+    operation: template_validity
+    template: {inline: {$definitions: {sig: {x: {value: f64}}, config: {x: {value: {}}}}}}
+
+  - id: a_name_defined_twice_out_of_canonical_order
+    why: the written order of groups means nothing, so the answer is the same
+    operation: template_validity
+    template: {inline: {$definitions: {config: {x: {value: {}}}, sig: {x: {value: f64}}}}}
+
+  - id: a_name_defined_twice_in_a_stage_block
+    operation: template_validity
+    template: {inline: {stages: [{$definitions: {sig: {x: {value: f64}}, row: {x: {value: {columns: {}}}}}}]}}
+
+  - id: a_reference_to_a_name_defined_twice_gives_nothing_more
+    operation: template_validity
+    template:
+      inline:
+        $definitions: {sig: {x: {value: f64}}, config: {x: {value: {}}}}
+        accepts: {columns: {a: {type: {sig: {$ref: x}}}}}
+
+  - id: a_reference_of_the_wrong_kind_is_refused_not_passed_over
+    why: the stage's config s shadows the root's sig s
+    operation: template_validity
+    template:
+      inline:
+        $definitions: {sig: {s: {value: f64}}}
+        stages:
+          - $definitions: {config: {s: {value: {a: 1}}}}
+            op: {accepts: {columns: {x: {type: {sig: {$ref: s}}}}}}
+
+  - id: definitions_that_depend_on_each_other
+    operation: template_validity
+    template: {inline: {$definitions: {sig: {a: {value: {$ref: b}}, b: {value: {$ref: a}}}}}}
+
+  - id: a_row_that_depends_on_itself
+    operation: template_validity
+    template: {inline: {$definitions: {row: {r: {value: {columns: {x: {type: {row: {$ref: r}}}}}}}}}}
+
+  - id: an_unused_definitions_reference_must_resolve
+    why: reported at its path through value
+    operation: template_validity
+    template: {inline: {$definitions: {type: {t: {value: {sig: {$ref: missing}}}}}}}
+
+  - id: an_unused_definition_must_be_of_its_kind
+    why: a type has exactly one of sig, row and list
+    operation: template_validity
+    template: {inline: {$definitions: {type: {u: {value: {sig: f64, row: {}}}}}}}
+
+  - id: a_reference_whose_name_isnt_text
+    why: a map whose only key is $ref is a reference, and its name must be text
+    operation: template_validity
+    template: {inline: {accepts: {columns: {x: {$ref: 3}}}}}
+
+  - id: a_bare_value_as_a_definition
+    why: one problem at the definition, none of its keys being a record key
+    operation: template_validity
+    template: {inline: {$definitions: {sig: {x: {tensor: {dkind: float, dtype: f32, rank: 1}}}}}}
+
+  - id: a_definition_with_an_unknown_key
+    why: some of its keys are record keys, so each unknown one is refused at its own path
+    operation: template_validity
+    template: {inline: {$definitions: {sig: {x: {value: f64, tensor: {}}}}}}
+
+  - id: an_unknown_definition_kind
+    operation: template_validity
+    template: {inline: {$definitions: {flow: {}}}}
+
+  - id: a_definition_name_that_is_no_identifier
+    why: one problem, where it is defined; its use still resolves, and says nothing more
+    operation: template_validity
+    template:
+      inline:
+        $definitions: {sig: {my-sig: {value: f64}}}
+        accepts: {columns: {x: {type: {sig: {$ref: my-sig}}}}}
+
+  - id: a_definition_named_ref
+    operation: template_validity
+    template: {inline: {stages: [{$definitions: {config: {$ref: {value: {a: 1}}}}}]}}
+
+  # ── interface, unbound, signature ───────────────────────────────────────
+  - id: the_interface_of_b5_template
+    operation: interface
+    template: {file: crates/dev/fdl-book-snippets/snippets/examples/b5-template.yaml}
+
+  - id: the_interface_of_b12_template
+    operation: interface
+    template: {file: crates/dev/fdl-book-snippets/snippets/examples/b12-template.yaml}
+
+  - id: the_interface_of_sig_flow_template
+    operation: interface
+    template: {file: crates/dev/fdl-book-snippets/snippets/examples/sig-flow-template.yaml}
+
+  - id: the_interface_leaves_out_nested_and_private_definitions
+    operation: interface
+    template:
+      inline:
+        $definitions: {sig: {a: {value: f64}, b: {public: true, description: B.}}}
+        stages: [{$definitions: {sig: {c: {value: f64}}}}]
+
+  - id: the_interface_is_in_canonical_group_order
+    why: the groups' written order means nothing; within a group, as written
+    operation: interface
+    template:
+      inline:
+        $definitions:
+          config: {k: {public: true, value: {n: 1}}}
+          row: {r: {public: true, value: {columns: {}}}}
+          sig: {z: {public: true}, a: {public: true, value: f64}}
+
+  - id: unbound_lists_the_interface_without_values
+    operation: unbound
+    template:
+      inline:
+        $definitions: {sig: {a: {public: true}, b: {public: true, value: f64}, c: {value: f64}}}
+
+  - id: unbound_of_b5_template_is_empty
+    operation: unbound
+    template: {file: crates/dev/fdl-book-snippets/snippets/examples/b5-template.yaml}
+
+  - id: the_signature_of_sig_flow_template
+    operation: template_signature
+    template: {file: crates/dev/fdl-book-snippets/snippets/examples/sig-flow-template.yaml}
+    result_equals: {file: crates/dev/fdl-book-snippets/snippets/examples/sig-signature-template.yaml}
+
+  - id: the_signature_of_b5_template
+    operation: template_signature
+    template: {file: crates/dev/fdl-book-snippets/snippets/examples/b5-template.yaml}
+    result_equals: {file: crates/dev/fdl-book-snippets/snippets/examples/b5-signature-template.yaml}
+
+  - id: a_signature_keeps_its_interface
+    why: interface(template_signature(t)) = interface(t)
+    operation: interface
+    template: {file: crates/dev/fdl-book-snippets/snippets/examples/sig-signature-template.yaml}
+    result_equals: {result_of: the_interface_of_sig_flow_template}

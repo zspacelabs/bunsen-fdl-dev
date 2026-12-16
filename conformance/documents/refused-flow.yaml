@@ -1,0 +1,14 @@
+# A flow document whose shape is right but whose field rules doc_to_ir refuses: a two-line label, a config with no process, a project beside a drop, take naming an op path twice, a dotted column name, and a u64 limit below zero.
+label: "two\nlines"
+accepts:
+  columns:
+    image: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+    gain:  {type: {sig: f64}}
+    a.b:   {type: {sig: unit}}
+    count: {type: {sig: {u64: {min: -1}}}}
+stages:
+  - op: {config: {by: 2}}
+  - project: {a: image}
+    drop: [gain]
+  - select: {x: image}
+    take: {x: gain}

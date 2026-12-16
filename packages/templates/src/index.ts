@@ -87,6 +87,12 @@ interface Scope {
   readonly defs: Map<string, Definition>;
   /** On the outermost scope: the definitions being expanded, to refuse one that depends on itself. */
   readonly active?: Set<Definition>;
+  /**
+   * On the outermost scope: how many references gave nothing, quietly, since
+   * what they name is already reported (unbound, refused or defined twice).
+   * A value holding one is not read as its kind: that would report it again.
+   */
+  readonly nothing?: { count: number };
   /** On the outermost scope of a caller's value: it is a plain document, so a reference or a block in it is refused. */
   readonly callerValue?: true;
 }
@@ -97,6 +103,8 @@ interface GivenValues {
   readonly accepted: ReadonlyMap<string, unknown>;
   /** The names whose values were refused: their definitions give nothing. */
   readonly refused: ReadonlySet<string>;
+  /** Template validity alone: a public definition with no value is not a problem. */
+  readonly unboundAllowed?: true;
 }
 
 const NO_VALUES: GivenValues = { accepted: new Map(), refused: new Set() };
@@ -139,6 +147,23 @@ export function templateToDoc(
 }
 
 /**
+ * Template validity: the problems that make a template invalid, with their
+ * paths in the template (an environment entry's at `$env[d].<name>`); empty
+ * when it is valid. Validity is about names only: every reference resolves,
+ * in every definition, used or not; no name is defined twice in a block; no
+ * definition depends on itself; every value and bound is of its group's
+ * kind; private definitions have values; and each value fits its bound. A
+ * public definition with no value is not a problem: a template with unbound
+ * definitions is valid, though it can't yet become a document.
+ */
+export function templateValidity(doc: unknown, env: DefinitionEnv | null = null): ReadError[] {
+  const errs: ReadError[] = [];
+  expandFlow(doc, envScope(env, errs), "", errs, { ...NO_VALUES, unboundAllowed: true });
+  dedupe(errs, 0);
+  return errs;
+}
+
+/**
  * The scope chain an environment makes, outermost last, above an empty root
  * that holds the definitions being expanded. Level d (0 is the innermost)
  * reports its entries at `$env[d].<name>`. An entry of no definition kind is
@@ -147,7 +172,7 @@ export function templateToDoc(
 function envScope(env: DefinitionEnv | null, errs: ReadError[]): Scope {
   const levels: DefinitionEnv[] = [];
   for (let e = env; e; e = e.parent ?? null) levels.push(e);
-  let scope: Scope = { parent: null, defs: new Map(), active: new Set() };
+  let scope: Scope = { parent: null, defs: new Map(), active: new Set(), nothing: { count: 0 } };
   for (let d = levels.length - 1; d >= 0; d--) {
     const level: Scope = { parent: scope, defs: new Map() };
     for (const [name, entry] of Object.entries((levels[d] as DefinitionEnv).defs)) {
@@ -370,17 +395,20 @@ function scopeOf(node: unknown, parent: Scope, path: string, errs: ReadError[], 
   for (const def of all) {
     if (def.body === undefined) continue;
     const before = errs.length;
+    const quiet = nothingCount(def.scope);
     const v = slot(def.kind, def.body, def.scope, def.valuePath, errs, given);
-    // A value whose references failed is already refused; reading it would only repeat that.
-    if (v === null || errs.length > before) continue;
+    // A value whose references failed, or gave nothing, is already refused; reading it would only repeat that.
+    if (v === null || errs.length > before || nothingCount(def.scope) > quiet) continue;
     read.set(def, readAsKind(def.kind, v, def.valuePath, isRef(def.body) ? [] : errs));
   }
   // value ≤ bound, on the two with their references resolved. A bound that
   // isn't of its group's kind is refused, never skipped.
   for (const [def, bound] of bounded) {
     const boundPath = join(def.path, "bound");
+    const quiet = nothingCount(scope);
     const b = slot(def.kind, bound, scope, boundPath, errs, given);
-    const rb = b === null ? null : readAsKind(def.kind, b, boundPath, isRef(bound) ? [] : errs);
+    const rb =
+      b === null || nothingCount(scope) > quiet ? null : readAsKind(def.kind, b, boundPath, isRef(bound) ? [] : errs);
     const rv = read.get(def);
     if (rv && rb && fits(rv, rb).length) err(errs, def.path, "its value doesn't fit its bound");
   }
@@ -427,7 +455,7 @@ function readDefinition(
     const body = given.accepted.get(name);
     return { kind, name, body, scope: callerScope(), path: p, valuePath: valuesPath(name) };
   }
-  if (d.value === undefined && pub) err(errs, p, `'${name}' is unbound: give it a value`);
+  if (d.value === undefined && pub && !given.unboundAllowed) err(errs, p, `'${name}' is unbound: give it a value`);
   // An unbound definition still shadows: its uses resolve to it, and give nothing.
   return { kind, name, body: d.value, scope, path: p, valuePath: join(p, "value") };
 }
@@ -516,13 +544,13 @@ function slot(
     err(errs, refPath, `no definition '${x.$ref}' in scope`);
     return null;
   }
-  if (def.ambiguous) return null;
+  if (def.ambiguous) return gaveNothing(scope);
   if (def.kind !== kind) {
     err(errs, refPath, `'${x.$ref}' is a ${def.kind}; this slot takes a ${kind}`);
     return null;
   }
   // A definition with no value (unbound, or refused) is already reported: its uses give nothing.
-  if (def.body === undefined) return null;
+  if (def.body === undefined) return gaveNothing(scope);
   // A definition reached again while it is being expanded depends on itself,
   // directly or through the definitions its value refers to. Its body goes
   // through `slot`, so a config's `$$ref` escape is undone there too.
@@ -533,12 +561,26 @@ function slot(
   }
   active.add(def);
   const before = errs.length;
+  const quiet = nothingCount(def.scope);
   const out = slot(kind, def.body, def.scope, def.valuePath, errs, given);
   active.delete(def);
   // An environment's entry is checked against its kind where it is used, as a
   // template's own definitions are where they are defined.
-  if (def.outside && out !== null && errs.length === before) readAsKind(kind, out, def.valuePath, errs);
+  if (def.outside && out !== null && errs.length === before && nothingCount(def.scope) === quiet) {
+    readAsKind(kind, out, def.valuePath, errs);
+  }
   return out;
+}
+
+/** A reference to a definition already reported gives nothing, and is counted, so no value holding it is read again. */
+function gaveNothing(scope: Scope): null {
+  const n = outermost(scope).nothing;
+  if (n) n.count++;
+  return null;
+}
+
+function nothingCount(scope: Scope): number {
+  return outermost(scope).nothing?.count ?? 0;
 }
 
 function outermost(scope: Scope): Scope {

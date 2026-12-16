@@ -1,0 +1,84 @@
+# conformance/cases/templates.yaml, case sig_flow_template_expands: template_to_doc.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  label: normalize_and_score
+  description: Normalizes an image, then scores it.
+  accepts:
+    columns:
+      image:
+        type:
+          sig:
+            tensor:
+              dkind: float
+              dtype: f32
+              rank: 3
+  yields:
+    columns:
+      score:
+        type:
+          sig:
+            f64:
+              min: 0
+              max: 1
+  stages:
+    - label: normalize
+      select:
+        x: image
+      update:
+        image: y
+      op:
+        process: vision::normalize
+        config:
+          mean: 0.5
+          std: 0.25
+        accepts:
+          columns:
+            x:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    rank: 3
+        yields:
+          columns:
+            y:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    rank: 3
+    - label: score
+      select:
+        x: image
+      write:
+        score: s
+      op:
+        process: vision::score
+        config:
+          method: mean
+        accepts:
+          columns:
+            x:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    rank: 3
+        yields:
+          columns:
+            s:
+              type:
+                sig:
+                  f64:
+                    min: 0
+                    max: 1
+            aux:
+              type:
+                sig:
+                  ext:
+                    type_name: score_weights

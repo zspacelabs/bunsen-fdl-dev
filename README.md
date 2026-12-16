@@ -194,7 +194,8 @@ Reading the template resolves it into a plain document: every reference replaced
 | `fdl-book/` | The fdl book: contracts, semantics, documents, and annotated examples. |
 | `crates/public/` | Library crates fdl is built on, such as `bunsen-dyn-values`, `bunsen-fdl-base` and `bunsen-fdl-rows`. |
 | `crates/dev/` | Development crates, never published: `fdl-book-snippets` holds the book's annotated examples, its example flows and its JSON Schema, and tests every one against the schema. |
-| `packages/` | The TypeScript implementation, a pnpm workspace: `@fdl/model` (contracts, reading and writing, and every judgement), `@fdl/templates` (`interface`, `template_to_doc`, `template_signature`), `@fdl/schema` (the JSON Schema, validated with Ajv), `@fdl/yaml` (YAML 1.2 as fdl reads it). Tested against the snippets crate's files. |
+| `conformance/` | The conformance corpus, owned by no one implementation: example contracts, flows and templates, the book's operations run on them, and each result as a file that every implementation's runner checks against. Its `README.md` is the format, for writing a runner. |
+| `packages/` | The TypeScript implementation, a pnpm workspace: `@fdl/model` (contracts, reading and writing, and every judgement), `@fdl/templates` (`interface`, `template_to_doc`, `template_signature`), `@fdl/schema` (the JSON Schema, validated with Ajv), `@fdl/yaml` (YAML 1.2 as fdl reads it), `@fdl/conformance` (the corpus's TypeScript runner; `pnpm run conformance:bless` rewrites its expected files). Tested against the snippets crate's files and the corpus. |
 | `apps/` | Apps built on the packages, part of the same pnpm workspace: `apps/explorer` (`@fdl/explorer`), a single-page app that reads fdl documents and shows what the model makes of them, published beside the book. |
 | `tools/books/` | The book's checks: build, pages against sources, links, mermaid. |
 | `scratch/` | Working notes: what is in progress and why. |
@@ -223,7 +224,8 @@ pnpm install
 pnpm check       # biome: format and lint
 pnpm typecheck
 pnpm build
-pnpm test        # vitest
+pnpm test        # vitest, the conformance corpus included
+pnpm run conformance:bless   # rewrite the corpus's expected files from TypeScript, to review as a diff
 ```
 
 The packages run in browsers as well as Node: library code uses no Node

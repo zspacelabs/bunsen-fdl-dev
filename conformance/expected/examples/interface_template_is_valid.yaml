@@ -1,0 +1,4 @@
+# conformance/cases/examples.yaml, case interface_template_is_valid: template_validity.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted

@@ -46,6 +46,7 @@
   - [Schema](documents/schema.md)
   - [Reading and Writing](documents/reading-and-writing.md)
   - [Validation](documents/validation.md)
+  - [Conformance](documents/conformance.md)
 - [Rust Implementation](rust/index.md)
   - [Four Forms per Concept](rust/forms.md)
   - [From a Document to a Bound Flow](rust/loading.md)

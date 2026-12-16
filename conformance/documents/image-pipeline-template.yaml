@@ -1,0 +1,70 @@
+# An image pipeline as a template: public sigs and configs with bounds, private rows shared by stages, a stage-local definition, take, write, update and a closing project.
+label: image_pipeline
+description: |
+  Decodes an encoded image, resizes it and normalizes it for a model, keeping
+  the image and where it came from.
+$definitions:
+  sig:
+    pixels:
+      public: true
+      description: The decoded image, channels first.
+      bound: {tensor: {dkind: float, dtype: f32, rank: 3}}
+      value: {tensor: {dkind: float, dtype: f32, shape: [3, _, _]}}
+    encoded: {value: {tensor_data: {dkind: int, dtype: u8, rank: 1}}}
+  row:
+    stats:
+      value:
+        columns:
+          mean: {type: {sig: {tensor_data: {dkind: float, dtype: f32, shape: [3]}}}}
+          std:  {type: {sig: {tensor_data: {dkind: float, dtype: f32, shape: [3]}}}}
+  config:
+    resize:
+      public: true
+      description: The resize stage's settings.
+      value: {height: 224, width: 224, filter: bilinear}
+    normalize:
+      public: true
+      description: Per-channel mean and standard deviation.
+      value: {mean: [0.485, 0.456, 0.406], std: [0.229, 0.224, 0.225]}
+accepts:
+  columns:
+    encoded: {type: {sig: {$ref: encoded}}}
+    source:  {occurs: maybe, type: {sig: {string: {max_len: 256}}}}
+yields:
+  columns:
+    image:  {type: {sig: {$ref: pixels}}}
+    stats:  {type: {row: {$ref: stats}}}
+    source: {occurs: maybe, type: {sig: {string: {max_len: 256}}}}
+stages:
+  - label: decode
+    take: {bytes: encoded}
+    write: {image: decoded}
+    op:
+      process: vision::decode
+      accepts: {columns: {bytes: {type: {sig: {$ref: encoded}}}}}
+      yields:  {columns: {decoded: {type: {sig: {$ref: pixels}}}}}
+  - label: resize
+    select: {x: image}
+    update: {image: y}
+    op:
+      process: vision::resize
+      config: {$ref: resize}
+      accepts: {columns: {x: {type: {sig: {$ref: pixels}}}}}
+      yields:  {columns: {y: {type: {sig: {$ref: pixels}}}}}
+  - label: normalize
+    $definitions:
+      column:
+        plane: {value: {type: {sig: {$ref: pixels}}}}
+    select: {x: image}
+    update: {image: y}
+    write: {stats: s}
+    op:
+      process: vision::normalize
+      config: {$ref: normalize}
+      accepts: {columns: {x: {$ref: plane}}}
+      yields:
+        columns:
+          y: {$ref: plane}
+          s: {type: {row: {$ref: stats}}}
+  - label: keep_outputs
+    project: {image: image, stats: stats, source?: source?}

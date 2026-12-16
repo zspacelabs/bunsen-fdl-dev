@@ -1,0 +1,24 @@
+# A flow fragment that holds few definitions of its own: its sigs come from its user's environment, one of its own shadows an outer one, and its config is set by the caller.
+label: threshold_fragment
+description: Thresholds a feature map into a mask, as a fragment of a larger flow.
+$definitions:
+  sig:
+    mask: {value: {tensor: {dkind: bool, dtype: bool, rank: 2}}}
+  config:
+    level: {public: true, description: The threshold's settings., value: {at: 0.5}}
+accepts:
+  columns:
+    features: {type: {sig: {$ref: feature_map}}}
+yields:
+  columns:
+    features: {type: {sig: {$ref: feature_map}}}
+    mask:     {type: {sig: {$ref: mask}}}
+stages:
+  - label: threshold
+    select: {x: features}
+    write: {mask: m}
+    op:
+      process: vision::threshold
+      config: {$ref: level}
+      accepts: {columns: {x: {type: {sig: {$ref: feature_map}}}}}
+      yields:  {columns: {m: {type: {sig: {$ref: mask}}}}}

@@ -1,0 +1,70 @@
+# conformance/cases/book-examples.yaml, case b7_open_out: doc_to_ir.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  accepts:
+    columns:
+      state:
+        type:
+          sig:
+            tensor:
+              dkind: float
+              dtype: f32
+              rank: 2
+      meta:
+        type:
+          row:
+            undeclared: allow
+            columns:
+              run_id:
+                type:
+                  sig: string
+              host:
+                type:
+                  sig: string
+  yields:
+    columns:
+      state:
+        type:
+          sig:
+            tensor:
+              dkind: float
+              dtype: f32
+              rank: 2
+      meta:
+        type:
+          row:
+            undeclared: allow
+            columns:
+              run_id:
+                type:
+                  sig: string
+      summary:
+        type:
+          sig: string
+  stages:
+    - label: summarize
+      select:
+        state: state
+        run_id: meta.run_id
+      write:
+        summary: summary
+      op:
+        accepts:
+          columns:
+            state:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    rank: 2
+            run_id:
+              type:
+                sig: string
+        yields:
+          columns:
+            summary:
+              type:
+                sig: string

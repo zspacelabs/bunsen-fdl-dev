@@ -1,0 +1,46 @@
+# conformance/cases/book-examples.yaml, case optional_scale_assembled: assemble.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  accepts:
+    columns:
+      x:
+        type:
+          sig:
+            tensor:
+              dkind: float
+              dtype: f32
+              rank: 2
+      scale:
+        occurs: maybe
+        type:
+          sig:
+            f64:
+              finite: true
+  stages:
+    - edits: []
+      row:
+        columns:
+          x:
+            type:
+              sig:
+                tensor:
+                  dkind: float
+                  dtype: f32
+                  rank: 2
+          scale:
+            type:
+              sig:
+                f64:
+                  finite: true
+    - edits: []
+      row:
+        columns:
+          x:
+            type:
+              sig:
+                tensor:
+                  dkind: float
+                  dtype: f32
+                  rank: 2

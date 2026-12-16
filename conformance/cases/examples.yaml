@@ -1,0 +1,284 @@
+# The corpus's own examples (conformance/documents/), larger than the book's:
+# each template checked, listed and expanded, with values and environments,
+# its expansion read and assembled; a row contract with every kind of value;
+# and documents refused at each stage, with every problem at its path.
+label: Corpus Examples
+cases:
+  # ── image-pipeline-template ─────────────────────────────────────────────
+  - id: image_pipeline_is_valid
+    operation: template_validity
+    template: {file: conformance/documents/image-pipeline-template.yaml}
+
+  - id: image_pipeline_interface
+    operation: interface
+    template: {file: conformance/documents/image-pipeline-template.yaml}
+
+  - id: image_pipeline_signature
+    why: the stages go; encoded and stats stay, as accepts and yields refer to them, and the public definitions stay
+    operation: template_signature
+    template: {file: conformance/documents/image-pipeline-template.yaml}
+
+  - id: image_pipeline_expanded
+    operation: template_to_doc
+    template: {file: conformance/documents/image-pipeline-template.yaml}
+
+  - id: image_pipeline_read
+    operation: doc_to_ir
+    document: {result_of: image_pipeline_expanded}
+
+  - id: image_pipeline_assembled
+    operation: assemble
+    flow: {result_of: image_pipeline_expanded}
+
+  - id: image_pipeline_with_settings
+    operation: template_to_doc
+    template: {file: conformance/documents/image-pipeline-template.yaml}
+    values:
+      resize: {height: 512, width: 384, filter: nearest}
+      pixels: {tensor: {dkind: float, dtype: f32, shape: [1, _, _]}}
+
+  - id: image_pipeline_pixels_outside_their_bound
+    operation: template_to_doc
+    template: {file: conformance/documents/image-pipeline-template.yaml}
+    values: {pixels: {tensor: {dkind: float, dtype: f16, rank: 3}}}
+
+  - id: image_pipeline_stats_are_private
+    operation: template_to_doc
+    template: {file: conformance/documents/image-pipeline-template.yaml}
+    values: {stats: {columns: {}}}
+
+  - id: image_pipeline_project_signature_of_the_expansion
+    why: template_signature commutes with template_to_doc
+    operation: template_signature
+    template: {result_of: image_pipeline_expanded}
+    result_equals:
+      result_of: image_pipeline_expanded
+      edits: [{remove: stages}]
+
+  # ── training-update-template ────────────────────────────────────────────
+  - id: training_update_is_valid
+    operation: template_validity
+    template: {file: conformance/documents/training-update-template.yaml}
+
+  - id: training_update_interface
+    operation: interface
+    template: {file: conformance/documents/training-update-template.yaml}
+
+  - id: training_update_expanded
+    operation: template_to_doc
+    template: {file: conformance/documents/training-update-template.yaml}
+
+  - id: training_update_read
+    operation: doc_to_ir
+    document: {result_of: training_update_expanded}
+
+  - id: training_update_assembled
+    operation: assemble
+    flow: {result_of: training_update_expanded}
+
+  - id: training_update_with_sgd
+    operation: template_to_doc
+    template: {file: conformance/documents/training-update-template.yaml}
+    values:
+      optimizer: {kind: sgd, momentum: 0.9, nesterov: true}
+      targets: {tensor: {dkind: float, dtype: f32, rank: 2}}
+
+  - id: training_update_with_a_config_of_the_wrong_kind
+    operation: template_to_doc
+    template: {file: conformance/documents/training-update-template.yaml}
+    values: {optimizer: [adam]}
+
+  - id: training_update_requiring_clip
+    why: with clip required, the clip stage's c?/clip? marks are on Always links, where a mark is tolerated
+    operation: assemble
+    flow:
+      result_of: training_update_expanded
+      edits: [{remove: accepts.columns.clip.occurs}]
+
+  - id: training_update_reading_weights_unmarked
+    operation: assemble
+    flow:
+      result_of: training_update_expanded
+      edits:
+        - {remove: "stages[0].select.w?"}
+        - {set: "stages[0].select.w", to: batch.weights}
+
+  # ── fdtd-leapfrog-template ──────────────────────────────────────────────
+  - id: fdtd_leapfrog_is_valid
+    operation: template_validity
+    template: {file: conformance/documents/fdtd-leapfrog-template.yaml}
+
+  - id: fdtd_leapfrog_interface
+    operation: interface
+    template: {file: conformance/documents/fdtd-leapfrog-template.yaml}
+
+  - id: fdtd_leapfrog_expands_to_the_book_flow
+    why: the same tick as the book's example flow, its description aside
+    operation: template_to_doc
+    template: {file: conformance/documents/fdtd-leapfrog-template.yaml}
+    result_equals:
+      file: crates/dev/fdl-book-snippets/snippets/flows/fdtd-leapfrog.yaml
+      edits:
+        - set: description
+          to: |
+            One Yee leapfrog tick on a 3D grid: H advances from the curl of E, then E
+            from the curl of the new H. The field sig and the time step's limits are
+            the template's interface.
+
+  - id: fdtd_leapfrog_assembled
+    operation: assemble
+    flow: {result_of: fdtd_leapfrog_expands_to_the_book_flow}
+
+  - id: fdtd_leapfrog_in_f64_is_past_the_field_bound
+    operation: template_to_doc
+    template: {file: conformance/documents/fdtd-leapfrog-template.yaml}
+    values: {field: {tensor: {dkind: float, dtype: f64, rank: 3}}}
+
+  - id: fdtd_leapfrog_with_a_smaller_time_step
+    operation: template_to_doc
+    template: {file: conformance/documents/fdtd-leapfrog-template.yaml}
+    values: {time_step: {f64: {min: 0, max: 0.25, finite: true}}}
+
+  - id: fdtd_leapfrog_with_a_time_step_past_its_bound
+    operation: template_to_doc
+    template: {file: conformance/documents/fdtd-leapfrog-template.yaml}
+    values: {time_step: {f64: {min: 0, max: 2}}}
+
+  - id: fdtd_leapfrog_with_a_time_step_holding_a_reference
+    operation: template_to_doc
+    template: {file: conformance/documents/fdtd-leapfrog-template.yaml}
+    values: {time_step: {$ref: field}}
+
+  # ── interface-template ──────────────────────────────────────────────────
+  - id: interface_template_is_valid
+    operation: template_validity
+    template: {file: conformance/documents/interface-template.yaml}
+
+  - id: interface_template_interface
+    operation: interface
+    template: {file: conformance/documents/interface-template.yaml}
+
+  - id: interface_template_unbound
+    operation: unbound
+    template: {file: conformance/documents/interface-template.yaml}
+
+  - id: interface_template_signature
+    why: scratch and crop_out go with the stages; unit_interval and scoring_default stay through public values
+    operation: template_signature
+    template: {file: conformance/documents/interface-template.yaml}
+
+  - id: interface_template_signature_keeps_the_interface
+    operation: interface
+    template: {result_of: interface_template_signature}
+    result_equals: {result_of: interface_template_interface}
+
+  - id: interface_template_without_its_image
+    operation: template_to_doc
+    template: {file: conformance/documents/interface-template.yaml}
+
+  - id: interface_template_given_its_image
+    operation: template_to_doc
+    template: {file: conformance/documents/interface-template.yaml}
+    values:
+      image: {tensor: {dkind: float, dtype: f32, shape: [3, 128, 128]}}
+      note: {type: {sig: {string: {max_len: 80}}}}
+      boxes: {list: {of: {sig: {tensor_data: {dkind: int, dtype: i64, shape: [4]}}}, max_len: 2}}
+
+  - id: interface_template_read
+    operation: doc_to_ir
+    document: {result_of: interface_template_given_its_image}
+
+  - id: interface_template_assembled
+    operation: assemble
+    flow: {result_of: interface_template_given_its_image}
+
+  - id: interface_template_image_outside_its_bound
+    operation: template_to_doc
+    template: {file: conformance/documents/interface-template.yaml}
+    values: {image: {tensor: {dkind: int, dtype: i32, rank: 3}}}
+
+  # ── environment-template ────────────────────────────────────────────────
+  - id: environment_template_alone_is_invalid
+    operation: template_validity
+    template: {file: conformance/documents/environment-template.yaml}
+
+  - id: environment_template_with_its_environment_is_valid
+    operation: template_validity
+    template: {file: conformance/documents/environment-template.yaml}
+    env: {defs: {feature_map: {kind: sig, value: {tensor: {dkind: float, dtype: f32, rank: 2}}}}}
+
+  - id: environment_template_expanded_in_two_levels
+    why: feature_map refers to grid, which only the outer level defines; the template's own mask shadows the outer one
+    operation: template_to_doc
+    template: {file: conformance/documents/environment-template.yaml}
+    values: {level: {at: 0.25, inclusive: true}}
+    env:
+      defs:
+        feature_map: {kind: sig, value: {$ref: grid}}
+      parent:
+        defs:
+          grid: {kind: sig, value: {tensor: {dkind: float, dtype: f32, shape: [64, 64]}}}
+          mask: {kind: sig, value: {tensor: {dkind: int, dtype: u8, rank: 2}}}
+
+  - id: environment_template_assembled
+    operation: assemble
+    flow: {result_of: environment_template_expanded_in_two_levels}
+
+  - id: environment_template_entry_of_the_wrong_kind
+    operation: template_to_doc
+    template: {file: conformance/documents/environment-template.yaml}
+    env: {defs: {feature_map: {kind: type, value: {sig: f64}}}}
+
+  - id: environment_template_entry_cant_see_the_template
+    why: an entry's references resolve in its own environment, so the template's mask is out of its reach
+    operation: template_to_doc
+    template: {file: conformance/documents/environment-template.yaml}
+    env: {defs: {feature_map: {kind: sig, value: {$ref: mask}}}}
+
+  - id: environment_template_value_for_an_entry
+    operation: template_to_doc
+    template: {file: conformance/documents/environment-template.yaml}
+    values: {feature_map: f64}
+    env: {defs: {feature_map: {kind: sig, value: {tensor: {dkind: float, dtype: f32, rank: 2}}}}}
+
+  # ── sensor-row-contract ─────────────────────────────────────────────────
+  - id: sensor_row_contract_parsed
+    operation: parse_template
+    concept: row_contract
+    input: {file: conformance/documents/sensor-row-contract.yaml}
+
+  - id: sensor_row_contract_read
+    why: written back with its defaults (undeclared deny, min_len 0) omitted
+    operation: doc_to_ir
+    concept: row_contract
+    document: {file: conformance/documents/sensor-row-contract.yaml}
+
+  # ── refused documents ───────────────────────────────────────────────────
+  - id: refused_template_validity
+    operation: template_validity
+    template: {file: conformance/documents/refused-template.yaml}
+
+  - id: refused_template_to_doc
+    why: the same problems as its validity, and no others
+    operation: template_to_doc
+    template: {file: conformance/documents/refused-template.yaml}
+
+  - id: refused_flow
+    operation: doc_to_ir
+    document: {file: conformance/documents/refused-flow.yaml}
+
+  - id: unfolding_flow_reads
+    operation: doc_to_ir
+    document: {file: conformance/documents/unfolding-flow.yaml}
+
+  - id: unfolding_flow_assembled
+    operation: assemble
+    flow: {file: conformance/documents/unfolding-flow.yaml}
+
+  - id: unfolding_flow_appending_its_last_stage
+    operation: append
+    flow:
+      file: conformance/documents/unfolding-flow.yaml
+      edits: [{remove: "stages[2]"}]
+    transaction: {file: conformance/documents/unfolding-flow.yaml, key: "stages[2]"}
+    rules: {extend: allow, strengthen: allow}

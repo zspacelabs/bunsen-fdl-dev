@@ -1,0 +1,6 @@
+# conformance/cases/templates-environments.yaml, case an_entry_that_depends_on_itself: template_to_doc.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: refused
+problems:
+  - path: $env[0].a

@@ -1,0 +1,27 @@
+# conformance/cases/book-examples.yaml, case b6_read_c_extend_named_c: append.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  edits:
+    - rule: extend
+      column: c
+      after:
+        type:
+          sig: f64
+  row:
+    columns:
+      a:
+        type:
+          sig: f64
+      hint:
+        occurs: maybe
+        type:
+          sig: string
+      c:
+        type:
+          sig: f64
+      b:
+        occurs: maybe
+        type:
+          sig: f64

@@ -1,0 +1,193 @@
+# conformance/cases/examples.yaml, case image_pipeline_with_settings: template_to_doc.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  label: image_pipeline
+  description: |
+    Decodes an encoded image, resizes it and normalizes it for a model, keeping
+    the image and where it came from.
+  accepts:
+    columns:
+      encoded:
+        type:
+          sig:
+            tensor_data:
+              dkind: int
+              dtype: u8
+              rank: 1
+      source:
+        occurs: maybe
+        type:
+          sig:
+            string:
+              max_len: 256
+  yields:
+    columns:
+      image:
+        type:
+          sig:
+            tensor:
+              dkind: float
+              dtype: f32
+              shape:
+                - 1
+                - _
+                - _
+      stats:
+        type:
+          row:
+            columns:
+              mean:
+                type:
+                  sig:
+                    tensor_data:
+                      dkind: float
+                      dtype: f32
+                      shape:
+                        - 3
+              std:
+                type:
+                  sig:
+                    tensor_data:
+                      dkind: float
+                      dtype: f32
+                      shape:
+                        - 3
+      source:
+        occurs: maybe
+        type:
+          sig:
+            string:
+              max_len: 256
+  stages:
+    - label: decode
+      take:
+        bytes: encoded
+      write:
+        image: decoded
+      op:
+        process: vision::decode
+        accepts:
+          columns:
+            bytes:
+              type:
+                sig:
+                  tensor_data:
+                    dkind: int
+                    dtype: u8
+                    rank: 1
+        yields:
+          columns:
+            decoded:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    shape:
+                      - 1
+                      - _
+                      - _
+    - label: resize
+      select:
+        x: image
+      update:
+        image: y
+      op:
+        process: vision::resize
+        config:
+          height: 512
+          width: 384
+          filter: nearest
+        accepts:
+          columns:
+            x:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    shape:
+                      - 1
+                      - _
+                      - _
+        yields:
+          columns:
+            y:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    shape:
+                      - 1
+                      - _
+                      - _
+    - label: normalize
+      select:
+        x: image
+      update:
+        image: y
+      write:
+        stats: s
+      op:
+        process: vision::normalize
+        config:
+          mean:
+            - 0.485
+            - 0.456
+            - 0.406
+          std:
+            - 0.229
+            - 0.224
+            - 0.225
+        accepts:
+          columns:
+            x:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    shape:
+                      - 1
+                      - _
+                      - _
+        yields:
+          columns:
+            y:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    shape:
+                      - 1
+                      - _
+                      - _
+            s:
+              type:
+                row:
+                  columns:
+                    mean:
+                      type:
+                        sig:
+                          tensor_data:
+                            dkind: float
+                            dtype: f32
+                            shape:
+                              - 3
+                    std:
+                      type:
+                        sig:
+                          tensor_data:
+                            dkind: float
+                            dtype: f32
+                            shape:
+                              - 3
+    - label: keep_outputs
+      project:
+        image: image
+        stats: stats
+        source?: source?

@@ -1,0 +1,102 @@
+# conformance/cases/examples.yaml, case sensor_row_contract_read: doc_to_ir.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  columns:
+    frame:
+      type:
+        sig:
+          tensor:
+            dkind: float
+            dtype: f16
+            shape:
+              - _
+              - 480
+              - 640
+    depth:
+      occurs: maybe
+      type:
+        sig:
+          tensor_data:
+            dkind: float
+            dtype: f32
+            rank: 2
+    exposure:
+      type:
+        sig:
+          f64:
+            min: 0
+            max: 1
+            finite: true
+        checks:
+          - check: finite
+    gain_db:
+      type:
+        sig:
+          i64:
+            min: -12
+            max: 48
+    frame_index:
+      type:
+        sig:
+          u64:
+            max: 9007199254740991
+    serial:
+      type:
+        sig:
+          string:
+            min_len: 4
+            max_len: 32
+    calibrated:
+      type:
+        sig: bool
+    marker:
+      type:
+        sig: unit
+    extras:
+      occurs: maybe
+      type:
+        sig: value_node
+    pose:
+      type:
+        sig:
+          ext:
+            type_name: rigid_transform
+    detections:
+      type:
+        list:
+          of:
+            sig:
+              tensor_data:
+                dkind: float
+                dtype: f32
+                shape:
+                  - 6
+          min_len: 0
+          max_len: 64
+    meta:
+      type:
+        row:
+          undeclared: allow
+          columns:
+            device:
+              type:
+                sig: string
+            clock:
+              occurs: maybe
+              type:
+                sig:
+                  f64:
+                    min: 0
+    limits:
+      occurs: maybe
+      type:
+        row:
+          columns:
+            low:
+              type:
+                sig: f64
+            high:
+              type:
+                sig: f64

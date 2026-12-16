@@ -1,0 +1,13 @@
+# conformance/cases/examples.yaml, case interface_template_unbound: unbound.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  - name: image
+    kind: sig
+    description: The input image.
+    bound:
+      tensor:
+        dkind: float
+        dtype: f32
+        rank: 3

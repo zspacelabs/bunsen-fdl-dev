@@ -1,0 +1,157 @@
+# The fdl Conformance Corpus
+
+Example contracts, flows and templates, the operations of the fdl book run on them, and the result of each, stored
+as files. Every implementation of fdl runs the same cases and checks its results against the same files, so two
+implementations agree exactly when both pass, and a new implementation needs only a runner. The corpus belongs to no
+one language: this page is all a runner's author needs.
+
+What each operation means is the book's ([Reading and Writing](../fdl-book/src/documents/reading-and-writing.md),
+[Templates](../fdl-book/src/documents/templates.md), [Building a Flow](../fdl-book/src/semantics/building-a-flow.md));
+the corpus only pins what it gives on these inputs.
+
+## Layout
+
+| Path | What |
+|----|----|
+| `cases/<name>.yaml` | Case files: each a list of cases, one operation each. |
+| `documents/` | The corpus's own example documents, larger than the book's. Each starts with a one-line comment saying what it exercises. |
+| `expected/<case file>/<case id>.yaml` | One expected result per case, written by a runner's bless mode and reviewed as a diff. |
+
+Cases also read the book's own examples where they are, in `crates/dev/fdl-book-snippets/snippets/examples/` and
+`snippets/flows/` (the book includes those files, so they stay there): every outcome the book's examples state is
+pinned here too.
+
+| Case file | What it pins |
+|----|----|
+| `parse-template.yaml` | `parse_template`: form problems; names, dtypes and rank; and YAML 1.2 as fdl reads it (scalars, tags, integers, keys, anchors). |
+| `templates.yaml` | Template validity, `template_to_doc` with caller values, `interface`, `unbound`, `template_signature`, on the book's templates and small inline ones. |
+| `templates-environments.yaml` | `template_to_doc` and validity with a definition environment. |
+| `book-examples.yaml` | `doc_to_ir` of the book's documents, `apply` of its transactions, `append` of Assembly's candidates under each rule set, and `assemble` of every example flow. |
+| `examples.yaml` | The documents in `documents/`: templates checked, listed and expanded, their expansions read and assembled, and refused documents. |
+
+## Reading YAML
+
+Case files, documents and expected files are YAML read by the book's rules
+([YAML 1.2](../fdl-book/src/documents/reading-and-writing.md#yaml-12)): the YAML 1.2 core schema, an integer literal
+within ±(2⁵³ − 1), only the core tags, a key written twice refused. A YAML 1.1 reader gets some of them wrong: it reads
+`2026-12-07` as a date, `yes` as a boolean, `017` as octal. A runner reads the corpus with its implementation's own
+document reader, or one configured to these rules.
+
+## Case Files
+
+```yaml
+label: Templates                       # a title
+cases:
+  - id: a_callers_value_replaces_the_default   # snake_case, unique in the file: the expected file's name
+    why: optional, one line               # what the case shows, when the id doesn't say it
+    operation: template_to_doc            # one of the operations below
+    template: {file: crates/dev/fdl-book-snippets/snippets/examples/b5-template.yaml}
+    values: {smoothing: {sigma: 3}}       # the operation's other arguments
+    result_equals:                        # optional: a claim about the result, checked by every runner
+      file: crates/dev/fdl-book-snippets/snippets/examples/b5-flow.yaml
+      edits: [{set: "stages[0].op.config", to: {sigma: 3}}]
+```
+
+A runner refuses a case file, or a case, with a key this page doesn't describe, an unknown operation, a missing
+argument or an id used twice: the corpus is then malformed, which is a different failure from a wrong result.
+
+### Inputs
+
+Every document argument is an input, one of:
+
+| Input | The document |
+|----|----|
+| `{text: "…"}` | YAML text, read by the implementation. |
+| `{file: path}` | A file, by its path from the repository root. |
+| `{inline: …}` | The value written in the case file. |
+| `{result_of: id}` | The `result` of an earlier, accepted case of the same file. A runner takes it from that case's expected file, so it can run this case without running that one's operation. |
+
+`file`, `inline` and `result_of` may add `key`, a path into the document (a map of examples, say), and `edits`, made
+in order to a copy: `{set: path, to: value}` replaces or adds the node at `path`; `{remove: path}` removes it, an
+item of a list included. A path is keys joined by `.`, list items as `[i]` (`stages[0].op.config`); a key holding
+`.` or `[` can't be reached. A whole `{file}` with no `key` or `edits` is also text, which `parse_template` reads as
+such; every other operation reads it as a document.
+
+### Operations
+
+| Operation | Arguments | An accepted result |
+|----|----|----|
+| `parse_template` | `input`, `concept?` | the template, as read |
+| `template_validity` | `template`, `env?` | none: the template is valid |
+| `template_to_doc` | `template`, `values?`, `env?` | the document, references replaced and `$definitions` removed, everything else as written |
+| `interface` | `template` | its entries, in order: `{name, kind, description?, bound?, value?}`, bound and value as written |
+| `unbound` | `template` | the entries of `interface` with no value |
+| `template_signature` | `template` | the signature template |
+| `doc_to_ir` | `document`, `concept?` | the semantic value, written by `ir_to_doc` in canonical form |
+| `apply` | `row`, `transaction` | `T(R)`: the row contract after the transaction, in canonical form |
+| `append` | `flow`, `transaction`, `rules?` | `{edits, row}`: the edits made to the flow's input, and the row state after the new stage |
+| `assemble` | `flow`, `rules?` | `{accepts, stages}`: the flow's input after every edit, and `{edits, row}` for each stage appended, in order |
+
+- `concept` names the document's form: `row_process_flow_contract` (the default), `row_transaction_contract` or
+  `row_contract`.
+- `values` maps a public definition's name to the caller's value for it ([Templates](../fdl-book/src/documents/templates.md)).
+- `env` is a definition environment: `{defs: {name: {kind, value}}, parent?}`, `kind` a definition kind, `parent`
+  another environment, the outer one. Level d, 0 the innermost, reports its entries at `$env[d].<name>`.
+- `rules` is an `AssemblyRulesDoc`: `{extend?, strengthen?}`, each `deny` (the default), `allow` or `{named: [names]}`.
+- An edit to the flow's input is `{rule, column, before?, after}`: `rule` `extend` or `strengthen`, `column` its path,
+  `before` the column it replaced (none for `extend`), `after` the column it made, each as a canonical column document.
+- `apply`, `append` and `assemble` take documents that read: a flow, a transaction or a row that `doc_to_ir` refuses is the
+  corpus's mistake, not a result. `assemble` takes a flow with at least one stage. `assemble` appends the flow's stages
+  one by one to the flow with its input and output and no stages, and stops at the first that isn't appended.
+
+**`parse_template`'s inputs.** An implementation may read further than form at this stage, resolving references and
+applying the documents' field rules; the corpus's `parse_template` cases are written so that this gives the same
+answer. Each input is a valid template apart from the problems it is about, with no unbound definition, no field rule
+broken but those it is about, and template syntax only in a flow.
+
+## Expected Files
+
+```yaml
+outcome: accepted          # accepted, refused, or invalid (append and assemble: a flow that isn't prefix well formed)
+result: …                  # accepted: the result above; assemble: as far as it got, whatever the outcome
+problems:                  # refused: every problem, in its canonical order
+  - path: values.smoothing
+```
+
+Each starts with a comment naming its case. Results compare by **ValueNode Equality**: numbers by value (one NaN; 0
+equals -0; an integer and a float of the same value are equal, since not every implementation keeps a number's kind),
+maps by their keys whatever their order, lists in order, everything else exactly.
+
+**Problems compare by their structure, never their message.** Messages are each implementation's own; what is
+compared is where a problem is and what case it is:
+
+| Operations | A problem | Its order |
+|----|----|----|
+| `parse_template`, `template_validity`, `template_to_doc`, `doc_to_ir` | `{path}`, the path into the document (`(root)` for the whole text), as the book writes paths: a caller's value's at `values.<name>`, an environment entry's at `$env[d].<name>` | by path, each path once |
+| `apply` | `{column, case}`: the refusal record's column and its case, snake_case (`op_mismatch`) | by column, then case |
+| `append`, `assemble` | `{stage, column, case, origin?, rule?}`: `origin` `entry` or `{stage: k}`; `rule` `{edit: {extend or strengthen: column}, permitted, blocked: [{stage}]}` | by stage, column, then case |
+
+A document problem has no code yet: two problems at one path are one entry. When document problems carry a stable
+code, each entry gains a `code`, and runners compare it.
+
+## Runners
+
+A runner reads every case file, runs each case, and compares its result with the expected file by the rules above.
+
+- **Skips are explicit.** A runner that doesn't implement an operation, or a concept, reports each of its cases as
+  skipped, with the reason, and the count; it never passes them quietly. A runner whose implementation does more
+  than an operation needs, or less, says so in the reason, not by answering differently.
+- **`result_equals`** is checked against the result too: the case states something the result must be, such as
+  "b5's template expands to b5's flow", from the book.
+- **Every expected file is a case's.** A runner fails on an expected file no case has.
+- **Bless mode** writes each case's expected file from the implementation's result instead of comparing, and removes
+  those no case has. A change of outcome then shows up as a diff in review. Bless from one implementation, review the
+  diff against the book, and run every other runner on the result.
+
+Runners today:
+
+| Language | Runner | Check | Bless |
+|----|----|----|----|
+| TypeScript | `packages/conformance` (`@fdl/conformance`), a vitest suite over `@fdl/model` and `@fdl/templates` | `pnpm test` | `pnpm run conformance:bless` |
+
+## Adding a Case
+
+1. Add the case to a case file; a new document goes in `documents/`, with its one-line purpose comment.
+2. Bless (`pnpm run conformance:bless`), and read the new expected file against the book. A result that disagrees
+   with the book is an implementation's bug, or the book's: fix the one that is wrong, and bless again.
+3. Run every runner.

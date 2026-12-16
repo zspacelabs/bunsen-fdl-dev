@@ -1,0 +1,21 @@
+# A template with many validity problems at once, each reported at its own path: a reference of the wrong kind, an unresolved one, a cycle, a value outside its bound, a duplicated name, a nested public definition and a private one without a value.
+$definitions:
+  sig:
+    gain:  {public: true, bound: {f64: {min: 0, max: 1}}, value: {f64: {min: 0, max: 2}}}
+    a:     {value: {$ref: b}}
+    b:     {value: {$ref: a}}
+    dup:   {value: f64}
+    lonely: {description: no value}
+  config:
+    dup:   {value: {n: 1}}
+    k:     {value: {n: 1}, bound: {n: 1}}
+accepts:
+  columns:
+    x: {type: {sig: {$ref: k}}}
+    y: {type: {sig: {$ref: missing}}}
+stages:
+  - $definitions:
+      sig:
+        inner: {public: true, value: f64}
+    select: {v: x}
+    op: {accepts: {columns: {v: {type: {sig: {$ref: inner}}}}}}

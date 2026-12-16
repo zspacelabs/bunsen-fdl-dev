@@ -1,0 +1,6 @@
+# conformance/cases/parse-template.yaml, case y_is_a_column_name_and_a_quoted_number_is_not_a_number: parse_template.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: refused
+problems:
+  - path: columns.y.type.sig.f64.min

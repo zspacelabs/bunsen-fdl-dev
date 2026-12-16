@@ -1,0 +1,67 @@
+# conformance/cases/examples.yaml, case environment_template_expanded_in_two_levels: template_to_doc.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  label: threshold_fragment
+  description: Thresholds a feature map into a mask, as a fragment of a larger flow.
+  accepts:
+    columns:
+      features:
+        type:
+          sig:
+            tensor:
+              dkind: float
+              dtype: f32
+              shape:
+                - 64
+                - 64
+  yields:
+    columns:
+      features:
+        type:
+          sig:
+            tensor:
+              dkind: float
+              dtype: f32
+              shape:
+                - 64
+                - 64
+      mask:
+        type:
+          sig:
+            tensor:
+              dkind: bool
+              dtype: bool
+              rank: 2
+  stages:
+    - label: threshold
+      select:
+        x: features
+      write:
+        mask: m
+      op:
+        process: vision::threshold
+        config:
+          at: 0.25
+          inclusive: true
+        accepts:
+          columns:
+            x:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    shape:
+                      - 64
+                      - 64
+        yields:
+          columns:
+            m:
+              type:
+                sig:
+                  tensor:
+                    dkind: bool
+                    dtype: bool
+                    rank: 2

@@ -1,0 +1,19 @@
+# conformance/cases/book-examples.yaml, case b6_read_a_unit_fixed_input: append.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: refused
+problems:
+  - stage: 3
+    column: a
+    case: wrong_type
+    origin: entry
+    rule:
+      edit:
+        strengthen:
+          type:
+            sig:
+              f64:
+                min: 0
+                max: 1
+      permitted: false
+      blocked: []

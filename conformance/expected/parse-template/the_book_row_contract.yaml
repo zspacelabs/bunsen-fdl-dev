@@ -1,0 +1,42 @@
+# conformance/cases/parse-template.yaml, case the_book_row_contract: parse_template.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  columns:
+    image:
+      type:
+        sig:
+          tensor:
+            dkind: float
+            dtype: f32
+            rank: 3
+    gain:
+      type:
+        sig:
+          f64:
+            min: 0
+            max: 4
+        checks:
+          - check: finite
+    note:
+      occurs: maybe
+      type:
+        sig: string
+    meta:
+      type:
+        row:
+          columns:
+            run_id:
+              type:
+                sig: string
+    boxes:
+      type:
+        list:
+          of:
+            sig:
+              tensor_data:
+                dkind: float
+                dtype: f32
+                rank: 1
+          max_len: 16

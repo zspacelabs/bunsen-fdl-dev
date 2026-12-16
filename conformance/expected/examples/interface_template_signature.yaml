@@ -1,0 +1,78 @@
+# conformance/cases/examples.yaml, case interface_template_signature: template_signature.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  label: scored_crop
+  description: Crops a region from an image and scores it.
+  $definitions:
+    sig:
+      image:
+        public: true
+        description: The input image.
+        bound:
+          tensor:
+            dkind: float
+            dtype: f32
+            rank: 3
+      score:
+        public: true
+        value:
+          $ref: unit_interval
+      unit_interval:
+        value:
+          f64:
+            min: 0
+            max: 1
+      region:
+        value:
+          tensor_data:
+            dkind: int
+            dtype: i64
+            shape:
+              - 4
+    type:
+      boxes:
+        public: true
+        description: Up to 8 regions.
+        value:
+          list:
+            of:
+              sig:
+                $ref: region
+            max_len: 8
+    column:
+      note:
+        public: true
+        value:
+          occurs: maybe
+          type:
+            sig: string
+    config:
+      scoring:
+        public: true
+        description: How the crop is scored.
+        value:
+          $ref: scoring_default
+      scoring_default:
+        value:
+          method: mean
+  accepts:
+    columns:
+      image:
+        type:
+          sig:
+            $ref: image
+      boxes:
+        type:
+          $ref: boxes
+      note:
+        $ref: note
+  yields:
+    columns:
+      score:
+        type:
+          sig:
+            $ref: score
+      note:
+        $ref: note

@@ -1,0 +1,31 @@
+# A flow that reads but doesn't fold: its third stage reads a column the first moved into its op, and a value its own row holds as optional, so assembly stops there with both refusals.
+label: read_after_take
+accepts:
+  columns:
+    image: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+    seed:  {type: {sig: u64}}
+    note:  {occurs: maybe, type: {sig: string}}
+yields:
+  columns:
+    image: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}
+stages:
+  - label: consume_seed
+    take: {s: seed}
+    op:
+      process: rng::seed
+      accepts: {columns: {s: {type: {sig: u64}}}}
+  - label: brighten
+    select: {x: image}
+    update: {image: y}
+    op:
+      process: vision::brighten
+      accepts: {columns: {x: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}}}
+      yields:  {columns: {y: {type: {sig: {tensor: {dkind: float, dtype: f32, rank: 3}}}}}}
+  - label: reseed
+    select: {s: seed, n: note}
+    op:
+      process: rng::reseed
+      accepts:
+        columns:
+          s: {type: {sig: u64}}
+          n: {type: {sig: string}}

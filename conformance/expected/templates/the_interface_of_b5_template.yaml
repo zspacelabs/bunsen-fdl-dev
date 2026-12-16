@@ -1,0 +1,10 @@
+# conformance/cases/templates.yaml, case the_interface_of_b5_template: interface.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  - name: smoothing
+    kind: config
+    description: Gaussian blur settings for the smooth stage.
+    value:
+      sigma: 1.5

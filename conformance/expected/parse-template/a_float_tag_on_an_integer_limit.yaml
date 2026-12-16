@@ -1,0 +1,11 @@
+# conformance/cases/parse-template.yaml, case a_float_tag_on_an_integer_limit: parse_template.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  columns:
+    x:
+      type:
+        sig:
+          u64:
+            max: 1

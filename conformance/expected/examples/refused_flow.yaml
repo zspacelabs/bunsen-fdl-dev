@@ -1,0 +1,11 @@
+# conformance/cases/examples.yaml, case refused_flow: doc_to_ir.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: refused
+problems:
+  - path: accepts.columns.a.b
+  - path: accepts.columns.count.type.sig.u64.min
+  - path: label
+  - path: stages[0].op.config
+  - path: stages[1].drop
+  - path: stages[2].take.x

@@ -1,0 +1,238 @@
+# conformance/cases/examples.yaml, case training_update_with_sgd: template_to_doc.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  label: training_update
+  description: |
+    Computes the loss and gradients of one batch, clips the gradients when a
+    clip norm is given, and applies the optimizer.
+  accepts:
+    columns:
+      batch:
+        type:
+          row:
+            columns:
+              inputs:
+                type:
+                  sig:
+                    tensor:
+                      dkind: float
+                      dtype: f32
+                      rank: 2
+              labels:
+                type:
+                  sig:
+                    tensor:
+                      dkind: float
+                      dtype: f32
+                      rank: 2
+              weights:
+                occurs: maybe
+                type:
+                  sig:
+                    tensor:
+                      dkind: float
+                      dtype: f32
+                      rank: 1
+      params:
+        type:
+          sig:
+            ext:
+              type_name: model_params
+      optim:
+        type:
+          row:
+            columns:
+              lr:
+                type:
+                  sig:
+                    f64:
+                      min: 0
+                      finite: true
+              iteration:
+                type:
+                  sig: u64
+      clip:
+        occurs: maybe
+        type:
+          sig:
+            f64:
+              min: 0
+              finite: true
+  yields:
+    columns:
+      params:
+        type:
+          sig:
+            ext:
+              type_name: model_params
+      optim:
+        type:
+          row:
+            columns:
+              lr:
+                type:
+                  sig:
+                    f64:
+                      min: 0
+                      finite: true
+              iteration:
+                type:
+                  sig: u64
+      metrics:
+        type:
+          row:
+            columns:
+              loss:
+                type:
+                  sig:
+                    f64:
+                      min: 0
+              grad_norm:
+                occurs: maybe
+                type:
+                  sig:
+                    f64:
+                      min: 0
+  stages:
+    - label: loss_and_grads
+      select:
+        x: batch.inputs
+        y: batch.labels
+        w?: batch.weights?
+        p: params
+      write:
+        metrics: m
+        grads: g
+      op:
+        process: train::loss_and_grads
+        accepts:
+          columns:
+            x:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    rank: 2
+            y:
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    rank: 2
+            w:
+              occurs: maybe
+              type:
+                sig:
+                  tensor:
+                    dkind: float
+                    dtype: f32
+                    rank: 1
+            p:
+              type:
+                sig:
+                  ext:
+                    type_name: model_params
+        yields:
+          columns:
+            m:
+              type:
+                row:
+                  columns:
+                    loss:
+                      type:
+                        sig:
+                          f64:
+                            min: 0
+            g:
+              type:
+                sig:
+                  ext:
+                    type_name: model_grads
+    - label: clip_grads
+      select:
+        g: grads
+        c?: clip?
+      update:
+        grads: g
+      write:
+        metrics.grad_norm?: n?
+      op:
+        process: train::clip_by_norm
+        accepts:
+          columns:
+            g:
+              type:
+                sig:
+                  ext:
+                    type_name: model_grads
+            c:
+              occurs: maybe
+              type:
+                sig:
+                  f64:
+                    min: 0
+                    finite: true
+        yields:
+          columns:
+            g:
+              type:
+                sig:
+                  ext:
+                    type_name: model_grads
+            n:
+              occurs: maybe
+              type:
+                sig:
+                  f64:
+                    min: 0
+    - label: apply_optimizer
+      select:
+        p: params
+        lr: optim.lr
+        i: optim.iteration
+      take:
+        g: grads
+      update:
+        params: p
+        optim.iteration: i
+      op:
+        process: train::optimizer_update
+        config:
+          kind: sgd
+          momentum: 0.9
+          nesterov: true
+        accepts:
+          columns:
+            p:
+              type:
+                sig:
+                  ext:
+                    type_name: model_params
+            g:
+              type:
+                sig:
+                  ext:
+                    type_name: model_grads
+            lr:
+              type:
+                sig:
+                  f64:
+                    min: 0
+                    finite: true
+            i:
+              type:
+                sig: u64
+        yields:
+          columns:
+            p:
+              type:
+                sig:
+                  ext:
+                    type_name: model_params
+            i:
+              type:
+                sig: u64

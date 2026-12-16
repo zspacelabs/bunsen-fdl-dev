@@ -1,0 +1,96 @@
+# Definitions from outside (fdl-book/src/documents/templates.md, Names and
+# Scope): a template evaluated with an environment, a lexical chain of
+# definition maps. An environment is {defs: {name: {kind, value}}, parent?};
+# level d (0 the innermost) reports its entries at $env[d].<name>. Moved from
+# the template spike's case files.
+label: Templates with Environments
+cases:
+  - id: a_free_reference_is_looked_up_in_the_environment
+    operation: template_to_doc
+    template: {inline: {accepts: {columns: {x: {type: {sig: {$ref: img}}}}}}}
+    env: {defs: {img: {kind: sig, value: f64}}}
+    result_equals: {inline: {accepts: {columns: {x: {type: {sig: f64}}}}}}
+
+  - id: without_the_environment_it_doesnt_resolve
+    operation: template_to_doc
+    template: {inline: {accepts: {columns: {x: {type: {sig: {$ref: img}}}}}}}
+
+  - id: lookup_falls_through_to_the_parent
+    operation: template_to_doc
+    template: {inline: {accepts: {columns: {x: {type: {sig: {$ref: img}}}}}}}
+    env: {defs: {}, parent: {defs: {img: {kind: sig, value: f64}}}}
+    result_equals: {inline: {accepts: {columns: {x: {type: {sig: f64}}}}}}
+
+  - id: the_inner_level_shadows_the_outer
+    operation: template_to_doc
+    template: {inline: {accepts: {columns: {x: {type: {sig: {$ref: img}}}}}}}
+    env: {defs: {img: {kind: sig, value: bool}}, parent: {defs: {img: {kind: sig, value: f64}}}}
+    result_equals: {inline: {accepts: {columns: {x: {type: {sig: bool}}}}}}
+
+  - id: the_template_shadows_the_environment
+    operation: template_to_doc
+    template:
+      inline:
+        $definitions: {sig: {img: {value: bool}}}
+        accepts: {columns: {x: {type: {sig: {$ref: img}}}}}
+    env: {defs: {img: {kind: sig, value: f64}}}
+    result_equals: {inline: {accepts: {columns: {x: {type: {sig: bool}}}}}}
+
+  - id: an_entrys_references_resolve_in_its_own_environment
+    why: the template's own s is never seen from the entry
+    operation: template_to_doc
+    template:
+      inline:
+        $definitions: {sig: {s: {value: bool}}}
+        accepts: {columns: {x: {type: {sig: {$ref: inner}}}}}
+    env: {defs: {inner: {kind: sig, value: {$ref: s}}}}
+
+  - id: an_entrys_references_resolve_through_its_parent
+    operation: template_to_doc
+    template:
+      inline:
+        $definitions: {sig: {s: {value: bool}}}
+        accepts: {columns: {x: {type: {sig: {$ref: inner}}}}}
+    env: {defs: {inner: {kind: sig, value: {$ref: s}}}, parent: {defs: {s: {kind: sig, value: f64}}}}
+    result_equals: {inline: {accepts: {columns: {x: {type: {sig: f64}}}}}}
+
+  - id: an_entry_of_the_wrong_kind_is_refused
+    operation: template_to_doc
+    template: {inline: {accepts: {columns: {x: {type: {sig: {$ref: k}}}}}}}
+    env: {defs: {k: {kind: config, value: {a: 1}}}}
+
+  - id: values_cant_set_an_environments_entry
+    operation: template_to_doc
+    template: {inline: {accepts: {columns: {x: {type: {sig: {$ref: img}}}}}}}
+    values: {img: bool}
+    env: {defs: {img: {kind: sig, value: f64}}}
+
+  - id: an_entry_is_checked_only_when_a_reference_reaches_it
+    operation: template_to_doc
+    template: {inline: {accepts: {columns: {x: {type: {$ref: ty}}}}}}
+    env: {defs: {ty: {kind: type, value: {sig: f64}}, bad: {kind: type, value: {sig: f64, row: {}}}}}
+    result_equals: {inline: {accepts: {columns: {x: {type: {sig: f64}}}}}}
+
+  - id: a_reached_entry_not_of_its_kind_is_refused_at_the_entry
+    operation: template_to_doc
+    template: {inline: {accepts: {columns: {x: {type: {$ref: bad}}}}}}
+    env: {defs: {bad: {kind: type, value: {sig: f64, row: {}}}}}
+
+  - id: an_entry_that_depends_on_itself
+    operation: template_to_doc
+    template: {inline: {accepts: {columns: {x: {type: {sig: {$ref: a}}}}}}}
+    env: {defs: {a: {kind: sig, value: {$ref: a}}}}
+
+  - id: an_entry_of_no_definition_kind
+    operation: template_to_doc
+    template: {inline: {accepts: {columns: {x: {type: {sig: f64}}}}}}
+    env: {defs: {a: {kind: flow, value: 1}}}
+
+  - id: an_environment_makes_a_reference_valid
+    operation: template_validity
+    template: {inline: {accepts: {columns: {x: {type: {sig: {$ref: img}}}}}}}
+    env: {defs: {img: {kind: sig, value: f64}}}
+
+  - id: a_free_reference_without_an_environment_is_invalid
+    operation: template_validity
+    template: {inline: {accepts: {columns: {x: {type: {sig: {$ref: img}}}}}}}

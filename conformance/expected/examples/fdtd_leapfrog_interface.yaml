@@ -1,0 +1,31 @@
+# conformance/cases/examples.yaml, case fdtd_leapfrog_interface: interface.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  - name: field
+    kind: sig
+    description: Each field component's sig.
+    bound:
+      tensor:
+        dkind: float
+        rank: 3
+        dtype: f32
+    value:
+      tensor:
+        dkind: float
+        dtype: f32
+        rank: 3
+  - name: time_step
+    kind: sig
+    description: The time step, within the Courant limit.
+    bound:
+      f64:
+        min: 0
+        max: 1
+        finite: true
+    value:
+      f64:
+        min: 0
+        max: 0.5
+        finite: true

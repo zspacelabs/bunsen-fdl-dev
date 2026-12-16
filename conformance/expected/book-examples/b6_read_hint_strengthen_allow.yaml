@@ -1,0 +1,27 @@
+# conformance/cases/book-examples.yaml, case b6_read_hint_strengthen_allow: append.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  edits:
+    - rule: strengthen
+      column: hint
+      before:
+        occurs: maybe
+        type:
+          sig: string
+      after:
+        type:
+          sig: string
+  row:
+    columns:
+      a:
+        type:
+          sig: f64
+      hint:
+        type:
+          sig: string
+      b:
+        occurs: maybe
+        type:
+          sig: f64

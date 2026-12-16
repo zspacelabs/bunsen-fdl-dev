@@ -1,0 +1,49 @@
+# conformance/cases/book-examples.yaml, case b6_flow_assembled: assemble.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  accepts:
+    columns:
+      a:
+        type:
+          sig: f64
+      seed:
+        type:
+          sig: u64
+      hint:
+        occurs: maybe
+        type:
+          sig: string
+  stages:
+    - edits: []
+      row:
+        columns:
+          a:
+            type:
+              sig: f64
+          hint:
+            occurs: maybe
+            type:
+              sig: string
+          b:
+            occurs: maybe
+            type:
+              sig: f64
+          tmp:
+            type:
+              sig: unit
+    - edits: []
+      row:
+        columns:
+          a:
+            type:
+              sig: f64
+          hint:
+            occurs: maybe
+            type:
+              sig: string
+          b:
+            occurs: maybe
+            type:
+              sig: f64
