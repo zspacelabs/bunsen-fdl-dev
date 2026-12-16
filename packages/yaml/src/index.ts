@@ -42,7 +42,7 @@ export const YAML_PROBLEM_CODES = {
   tag_mismatch: "malformed",
   recursive_alias: "malformed",
   alias_limit: "constraint",
-  integer_out_of_range: "constraint",
+  integer_out_of_range: "unsupported",
 } as const;
 
 export type YamlProblemCode = keyof typeof YAML_PROBLEM_CODES;

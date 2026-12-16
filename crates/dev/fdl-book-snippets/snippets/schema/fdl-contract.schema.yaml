@@ -6,9 +6,10 @@
 # forms fdl reads and writes beside documents: descriptions, assembly rules,
 # refusal records.
 #
-# Each Doc type is its template form, $ref'd from the template schema, and
-# narrowed: its slots to the Doc types (a {$ref} map is none of them), no
-# $definitions, and its field rules. So the two can't disagree on form.
+# Each Doc type XDoc is its template form XTemplateDoc, $ref'd from the
+# template schema, and narrowed: its slots to the Doc types (a {$ref} map is
+# none of them), no $definitions, and its field rules. So the two can't
+# disagree on form.
 # Checked by `cargo test -p fdl-book-snippets` and `@fdl/schema`'s tests;
 # included by fdl-book/src/documents/schema.md.
 $schema: https://json-schema.org/draft/2020-12/schema
@@ -52,7 +53,7 @@ $defs:
 
   # ── sigs ─────────────────────────────────────────────────────────────────
   SigDoc:
-    $ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/Sig"
+    $ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/SigTemplateDoc"
     properties:
       tensor: {$ref: "#/$defs/TensorMetaDoc"}
       tensor_data: {$ref: "#/$defs/TensorMetaDoc"}
@@ -67,10 +68,10 @@ $defs:
     not: {required: [rank, shape]}
 
   # ── types, columns, rows ─────────────────────────────────────────────────
-  CheckRefDoc: {$ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/CheckRef"}
+  CheckRefDoc: {$ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/CheckRefTemplateDoc"}
   ValueTypeDoc:
     description: Exactly one of sig (with checks), row and list.
-    $ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/ValueType"
+    $ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/ValueTypeTemplateDoc"
     properties:
       sig: {$ref: "#/$defs/SigDoc"}
       row: {$ref: "#/$defs/RowContractDoc"}
@@ -83,20 +84,20 @@ $defs:
       - required: [list]
         not: {anyOf: [{required: [sig]}, {required: [row]}, {required: [checks]}]}
   ListDoc:
-    $ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/List"
+    $ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/ListTemplateDoc"
     properties:
       of: {$ref: "#/$defs/ValueTypeDoc"}
   ColumnContractDoc:
-    $ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/Column"
+    $ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/ColumnContractTemplateDoc"
     properties:
       type: {$ref: "#/$defs/ValueTypeDoc"}
   RowContractDoc:
-    $ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/RowContract"
+    $ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/RowContractTemplateDoc"
     not: {required: [$definitions]}
     properties:
       columns: {additionalProperties: {$ref: "#/$defs/ColumnContractDoc"}}
   RowProcessContractDoc:
-    $ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/RowProcessContract"
+    $ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/RowProcessContractTemplateDoc"
     properties:
       accepts: {$ref: "#/$defs/RowContractDoc"}
       yields: {$ref: "#/$defs/RowContractDoc"}
@@ -104,7 +105,7 @@ $defs:
   # ── transactions and flows ───────────────────────────────────────────────
   RowTransactionOpDoc:
     description: A config configures a process.
-    $ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/Op"
+    $ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/RowTransactionOpTemplateDoc"
     properties:
       accepts: {$ref: "#/$defs/RowContractDoc"}
       yields: {$ref: "#/$defs/RowContractDoc"}

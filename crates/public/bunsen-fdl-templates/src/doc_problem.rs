@@ -88,7 +88,7 @@ problem_codes! {
     /// Aliases expand past the reader's limit.
     AliasLimit = "alias_limit", Constraint;
     /// An integer beyond ±(2⁵³ − 1).
-    IntegerOutOfRange = "integer_out_of_range", Constraint;
+    IntegerOutOfRange = "integer_out_of_range", Unsupported;
     /// A key the form doesn't have.
     UnknownKey = "unknown_key", Malformed;
     /// A key the form has, where it can't stand.

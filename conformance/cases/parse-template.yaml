@@ -158,6 +158,12 @@ cases:
     concept: row_contract
     input: {text: "{columns: {y: {type: {sig: {f64: {min: '0'}}}}}}"}
 
+  - id: a_quoted_inf_is_text_not_an_infinity
+    why: a limit's '.inf' is text, so it is no number; the schemas see the infinity's spelling (unstated-rules.yaml)
+    operation: parse_template
+    concept: row_contract
+    input: {text: "{columns: {x: {type: {sig: {f64: {max: '.inf'}}}}}}"}
+
   - id: booleans_and_names
     why: only true and false (in three spellings) are booleans; yes, on and no are text
     operation: parse_template

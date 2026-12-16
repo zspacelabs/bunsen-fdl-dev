@@ -4,8 +4,10 @@
 # form ($definitions and {$ref} slots where templates allow them, known keys,
 # kinds, variants, names, paths, dtypes, no rank 0), and nothing more: no
 # field rule (doc_to_ir's, which the contract schema adds), no name resolved
-# (template validity's). Checked by `cargo test -p fdl-book-snippets` and
-# `@fdl/schema`'s tests; included by fdl-book/src/documents/schema.md.
+# (template validity's). An entry for a type of the book is named as the book
+# names its template form, XTemplateDoc (the contract schema's XDoc narrows
+# it). Checked by `cargo test -p fdl-book-snippets` and `@fdl/schema`'s
+# tests; included by fdl-book/src/documents/schema.md.
 $schema: https://json-schema.org/draft/2020-12/schema
 $id: urn:fdl:schema:fdl-template.schema.yaml
 title: fdl template
@@ -59,7 +61,7 @@ $defs:
       $ref: {$ref: "#/$defs/Name"}
     required: [$ref]
     additionalProperties: false
-  Definitions:
+  DefinitionsDoc:
     description: Names defined for a subtree, grouped by kind; one namespace of names.
     type: object
     properties:
@@ -69,7 +71,7 @@ $defs:
       row:    {type: object, propertyNames: {$ref: "#/$defs/Name"}, additionalProperties: {$ref: "#/$defs/RowDefinition"}}
       config: {type: object, propertyNames: {$ref: "#/$defs/Name"}, additionalProperties: {$ref: "#/$defs/ConfigDefinition"}}
     additionalProperties: false
-  Definition:
+  DefinitionDoc:
     description: >-
       A definition: {description?, value?, bound?, public?}. That one not
       marked public has a value is a rule of template validity, not of form.
@@ -80,15 +82,15 @@ $defs:
       bound: true
       public: {type: boolean}
     additionalProperties: false
-  SigDefinition:    {$ref: "#/$defs/Definition", properties: {value: {$ref: "#/$defs/SigSlot"},    bound: {$ref: "#/$defs/SigSlot"}}}
-  TypeDefinition:   {$ref: "#/$defs/Definition", properties: {value: {$ref: "#/$defs/TypeSlot"},   bound: {$ref: "#/$defs/TypeSlot"}}}
-  ColumnDefinition: {$ref: "#/$defs/Definition", properties: {value: {$ref: "#/$defs/ColumnSlot"}, bound: {$ref: "#/$defs/ColumnSlot"}}}
-  RowDefinition:    {$ref: "#/$defs/Definition", properties: {value: {$ref: "#/$defs/RowSlot"},    bound: {$ref: "#/$defs/RowSlot"}}}
+  SigDefinition:    {$ref: "#/$defs/DefinitionDoc", properties: {value: {$ref: "#/$defs/SigSlot"},    bound: {$ref: "#/$defs/SigSlot"}}}
+  TypeDefinition:   {$ref: "#/$defs/DefinitionDoc", properties: {value: {$ref: "#/$defs/TypeSlot"},   bound: {$ref: "#/$defs/TypeSlot"}}}
+  ColumnDefinition: {$ref: "#/$defs/DefinitionDoc", properties: {value: {$ref: "#/$defs/ColumnSlot"}, bound: {$ref: "#/$defs/ColumnSlot"}}}
+  RowDefinition:    {$ref: "#/$defs/DefinitionDoc", properties: {value: {$ref: "#/$defs/RowSlot"},    bound: {$ref: "#/$defs/RowSlot"}}}
   ConfigDefinition:
     description: >-
       A config definition. That it has no bound is a rule of template
       validity, not of form.
-    $ref: "#/$defs/Definition"
+    $ref: "#/$defs/DefinitionDoc"
     properties: {value: {$ref: "#/$defs/ConfigSlot"}, bound: {$ref: "#/$defs/ConfigSlot"}}
 
   # ── numbers ──────────────────────────────────────────────────────────────
@@ -130,8 +132,8 @@ $defs:
 
   # ── sigs ─────────────────────────────────────────────────────────────────
   SigSlot:
-    anyOf: [{$ref: "#/$defs/Ref"}, {$ref: "#/$defs/Sig"}]
-  Sig:
+    anyOf: [{$ref: "#/$defs/Ref"}, {$ref: "#/$defs/SigTemplateDoc"}]
+  SigTemplateDoc:
     oneOf:
       - enum: [unit, bool, i64, u64, f64, string, value_node]
       - {$ref: "#/$defs/TensorSig", title: tensor}
@@ -181,10 +183,11 @@ $defs:
     additionalProperties: false
   NoFields:
     anyOf: [{type: "null"}, {type: object, maxProperties: 0}]
-  # For now, an i64 or u64 a document holds is within ±(2⁵³ − 1), which
-  # every reader holds exactly; the full 64-bit range needs exact readers.
+  # For now, an integer a document holds is within ±(2⁵³ − 1): an
+  # implementation gap (the JSON data model's Number is a double), not a rule
+  # of fdl's types; Reading and Writing, The Integer Bound.
   DocumentInt:
-    description: An integer within ±(2⁵³ − 1), which every reader holds exactly.
+    description: An integer within ±(2⁵³ − 1), which every reader holds exactly, for now.
     type: integer
     minimum: -9007199254740991
     maximum: 9007199254740991
@@ -221,7 +224,7 @@ $defs:
         additionalProperties: false
 
   # ── types, columns, rows ─────────────────────────────────────────────────
-  CheckRef:
+  CheckRefTemplateDoc:
     type: object
     properties:
       check: {$ref: "#/$defs/BoundName"}
@@ -230,10 +233,10 @@ $defs:
     additionalProperties: false
   Checks:
     type: array
-    items: {$ref: "#/$defs/CheckRef"}
+    items: {$ref: "#/$defs/CheckRefTemplateDoc"}
   TypeSlot:
-    anyOf: [{$ref: "#/$defs/Ref"}, {$ref: "#/$defs/ValueType"}]
-  ValueType:
+    anyOf: [{$ref: "#/$defs/Ref"}, {$ref: "#/$defs/ValueTypeTemplateDoc"}]
+  ValueTypeTemplateDoc:
     description: >-
       At least one of sig (with checks), row and list. Exactly one, and checks
       only beside sig, are field rules.
@@ -242,10 +245,10 @@ $defs:
       sig: {$ref: "#/$defs/SigSlot"}
       checks: {$ref: "#/$defs/Checks"}
       row: {$ref: "#/$defs/RowSlot"}
-      list: {$ref: "#/$defs/List"}
+      list: {$ref: "#/$defs/ListTemplateDoc"}
     additionalProperties: false
     anyOf: [{required: [sig]}, {required: [row]}, {required: [list]}]
-  List:
+  ListTemplateDoc:
     type: object
     properties:
       of: {$ref: "#/$defs/TypeSlot"}
@@ -255,8 +258,8 @@ $defs:
     required: [of]
     additionalProperties: false
   ColumnSlot:
-    anyOf: [{$ref: "#/$defs/Ref"}, {$ref: "#/$defs/Column"}]
-  Column:
+    anyOf: [{$ref: "#/$defs/Ref"}, {$ref: "#/$defs/ColumnContractTemplateDoc"}]
+  ColumnContractTemplateDoc:
     type: object
     properties:
       occurs: {enum: [always, maybe]}
@@ -264,18 +267,18 @@ $defs:
     required: [type]
     additionalProperties: false
   RowSlot:
-    anyOf: [{$ref: "#/$defs/Ref"}, {$ref: "#/$defs/RowContract"}]
-  RowContract:
+    anyOf: [{$ref: "#/$defs/Ref"}, {$ref: "#/$defs/RowContractTemplateDoc"}]
+  RowContractTemplateDoc:
     type: object
     properties:
-      $definitions: {$ref: "#/$defs/Definitions"}
+      $definitions: {$ref: "#/$defs/DefinitionsDoc"}
       undeclared: {enum: [allow, deny]}
       columns:
         type: object
         propertyNames: {$ref: "#/$defs/Name"}
         additionalProperties: {$ref: "#/$defs/ColumnSlot"}
     additionalProperties: false
-  RowProcessContract:
+  RowProcessContractTemplateDoc:
     type: object
     properties:
       accepts: {$ref: "#/$defs/RowSlot"}
@@ -283,7 +286,7 @@ $defs:
     additionalProperties: false
 
   # ── transactions and flows ───────────────────────────────────────────────
-  Op:
+  RowTransactionOpTemplateDoc:
     type: object
     properties:
       process: {$ref: "#/$defs/BoundName"}
@@ -312,7 +315,7 @@ $defs:
     properties:
       label: {$ref: "#/$defs/Label"}
       description: {type: string}
-      $definitions: {$ref: "#/$defs/Definitions"}
+      $definitions: {$ref: "#/$defs/DefinitionsDoc"}
       select: {$ref: "#/$defs/OutToOuter"}
       take:
         description: >-
@@ -322,7 +325,7 @@ $defs:
       drop: {type: array, items: {$ref: "#/$defs/MarkedPath"}}
       write: {$ref: "#/$defs/OuterToOp"}
       update: {$ref: "#/$defs/OuterToOp"}
-      op: {$ref: "#/$defs/Op"}
+      op: {$ref: "#/$defs/RowTransactionOpTemplateDoc"}
       project: {$ref: "#/$defs/OutToOuter"}
       carry: {type: boolean}
     additionalProperties: false
@@ -331,7 +334,7 @@ $defs:
     properties:
       label: {$ref: "#/$defs/Label"}
       description: {type: string}
-      $definitions: {$ref: "#/$defs/Definitions"}
+      $definitions: {$ref: "#/$defs/DefinitionsDoc"}
       accepts: {$ref: "#/$defs/RowSlot"}
       yields: {$ref: "#/$defs/RowSlot"}
       stages:
@@ -344,7 +347,7 @@ $defs:
     properties:
       label: {$ref: "#/$defs/Label"}
       description: {type: string}
-      $definitions: {$ref: "#/$defs/Definitions"}
+      $definitions: {$ref: "#/$defs/DefinitionsDoc"}
       accepts: {$ref: "#/$defs/RowSlot"}
       yields: {$ref: "#/$defs/RowSlot"}
     additionalProperties: false

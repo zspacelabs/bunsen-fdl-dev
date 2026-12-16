@@ -176,6 +176,6 @@ describe("problem codes", () => {
   });
 
   test("every code is one of the categories", () => {
-    for (const c of Object.values(YAML_PROBLEM_CODES)) expect(["malformed", "constraint"]).toContain(c);
+    for (const c of Object.values(YAML_PROBLEM_CODES)) expect(["malformed", "constraint", "unsupported"]).toContain(c);
   });
 });

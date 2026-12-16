@@ -1,8 +1,13 @@
-# The rules of fdl's reading stages that its JSON Schemas can't state, by
-# problem code, and why. Each schema accepts exactly what its stage accepts
-# (template: parse_template; contract: doc_to_ir) but for these: the
-# both-ways tests leave out a document whose every problem carries a code
-# listed here for that schema, and count it. Included by
+# The rules of fdl's reading stages that its JSON Schemas can't state, and
+# why. Each schema accepts exactly what its stage accepts (template:
+# parse_template; contract: doc_to_ir) but for these. Most are listed by
+# problem code: the both-ways tests leave out a document whose every problem
+# carries a code listed here for that schema. A rule no code names alone
+# (its code is also raised for rules the schemas do state) is listed by a
+# snake_case name, with the conformance cases that show it (`<case file>/<case
+# id>`): the tests leave out those cases' documents, and fail if the schema
+# and the stage agree on one, since the rule is then stated after all. Either
+# way the tests count and print what they leave out. Included by
 # fdl-book/src/documents/schema.md.
 - codes: [yaml_syntax, duplicate_key, key_not_text, unknown_tag, tag_mismatch, recursive_alias, alias_limit]
   schemas: [template, contract]
@@ -39,3 +44,11 @@
   why: >-
     A tensor value's data against the shape its description states compares
     an array's lengths with a product of other values.
+- rule: quoted_non_finite_float
+  cases: [parse-template/a_quoted_inf_is_text_not_an_infinity]
+  schemas: [template, contract]
+  why: >-
+    A quoted `'.inf'` (or `'-.inf'`, `'.nan'`) is text to fdl's readers, so a
+    number field refuses it (`wrong_kind`), while an unquoted `.inf` is an
+    infinity. JSON has no non-finite numbers, so a schema sees the infinity
+    as its YAML spelling, the text `.inf`, and can't tell the two apart.
