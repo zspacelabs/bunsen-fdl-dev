@@ -51,3 +51,4 @@
   - [From a Document to a Bound Flow](rust/loading.md)
   - [Errors](rust/errors.md)
   - [The Base Crate](rust/base.md)
+  - [Rows at Run Time](rust/rows.md)

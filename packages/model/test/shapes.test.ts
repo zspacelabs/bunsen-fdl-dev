@@ -64,8 +64,8 @@ describe("reading and writing", () => {
     expect(a).toStrictEqual(b);
     expect(a).toStrictEqual(t("_", "_", "_"));
     expect(sigDoc(b)).toEqual({ tensor: { dkind: "float", dtype: "f32", rank: 3 } });
-    expect(sigDoc(sig("{tensor_data: {dkind: float, dtype: f32, shape: []}}"))).toEqual({
-      tensor_data: { dkind: "float", dtype: "f32", rank: 0 },
+    expect(sigDoc(sig("{tensor_data: {dkind: float, dtype: f32, shape: [_]}}"))).toEqual({
+      tensor_data: { dkind: "float", dtype: "f32", rank: 1 },
     });
   });
 

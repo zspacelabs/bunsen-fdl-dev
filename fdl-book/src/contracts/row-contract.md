@@ -122,11 +122,11 @@ CheckRef = {
   - `Tensor`: A tensor on a device.
     - `dkind`: The element kind.
     - `dtype`: The element dtype.
-    - `shape`: One entry per axis; its length is the rank.
+    - `shape`: One entry per axis; its length is the rank, at least 1 ([no rank 0](#types), for now).
   - `TensorData`: Host tensor data.
     - `dkind`: The element kind.
     - `dtype`: The element dtype.
-    - `shape`: One entry per axis; its length is the rank.
+    - `shape`: One entry per axis; its length is the rank, at least 1.
   - `Bool`: True or false.
   - `I64`: A signed 64-bit integer.
     - `min`: The least value allowed. Absent: no bound.
@@ -175,7 +175,8 @@ rank(s)       = |s.shape|,  for a Tensor or TensorData sig s
 - **Presence is its own fact.** A namespace is present or absent apart from its leaves: a Maybe namespace may be absent, or present with no columns. Dropping its last leaf leaves it present.
 
 - **Identity and reach stop at a value.** Everything inside a list is data: an element, and every part of an element record, has no value id of its own and is reached by no transaction. It is judged only by its contract.
-- **Two kinds of scalar.** `TensorData` of rank 0 is a value-library scalar, with [fdl's dtypes](terms.md#why-fdl-owns-its-dtypes). `Bool`, `I64`, `U64`, `F64` and `String` are the row's own scalar kinds: one width each, since a dynamic value in a column costs more than a narrower type would save.
+- **Two kinds of scalar.** `Bool`, `I64`, `U64`, `F64` and `String` are the row's own scalar kinds: one width each, since a dynamic value in a column costs more than a narrower type would save. A value-library scalar, with [fdl's dtypes](terms.md#why-fdl-owns-its-dtypes), is `TensorData` of shape `[1]`.
+- **No rank 0, for now.** A `Tensor` or `TensorData`, sig or value, has at least one axis: every reader refuses `rank: 0` and `shape: []`. This is burn's restriction, not fdl's: burn, the value library fdl's Rust crates run on, has no rank-0 tensor, and rank-0 data, which could never move to a device, is refused with it to keep `Tensor` and `TensorData` alike. Rank 0 for both is [Future Work](../beyond/future/types-and-presence.md), when burn has it.
 - Two CheckRefs are equal when their names are equal and their configs are equal by [ValueNode Equality](terms.md#valuenode-equality): key order plays no part, NaN equals NaN, and `.inf` differs from `-.inf` and from `null`. A check name the check library doesn't have is refused by `init` ([Binding](../semantics/binding.md)).
 - Checks are written on F.accepts, F.yields, and each op's accepts and yields. A derived stage contract carries each value's checks from its origin (the flow's input, or the op output that wrote it). An op's input checks run when a value is selected into it.
 - In a flow, every row root is closed ([RowProcessFlowContract](row-process-flow-contract.md)). Any RowContract may be open elsewhere.
@@ -263,7 +264,7 @@ ValueDescription
   - `Tensor`, `TensorData`: Also the shape: every axis's size, where a sig may leave a size open.
     - `dkind`: The element kind.
     - `dtype`: The element dtype.
-    - `shape`: The size of each axis; its length is the rank.
+    - `shape`: The size of each axis; its length is the rank, at least 1 ([no rank 0](#types), for now).
   - `Bool`, `I64`, `U64`, `F64`, `String`: The scalar kinds. A description holds no value, so it says nothing about limits.
   - `Ext`: An external type, by name.
     - `type_name`: The type's registered name.

@@ -144,13 +144,16 @@ $defs:
         required: [ext]
         additionalProperties: false
   TensorMeta:
-    description: A tensor's dkind, dtype, and exactly one of rank (that many axes of any size) and shape.
+    description: >-
+      A tensor's dkind, dtype, and exactly one of rank (that many axes of any
+      size) and shape. No rank 0, for now: burn, the value library, has no
+      rank-0 tensor.
     type: object
     properties:
       dkind: {$ref: "#/$defs/DKind"}
       dtype: {$ref: "#/$defs/DType"}
-      rank: {type: integer, minimum: 0}
-      shape: {type: array, items: {$ref: "#/$defs/AxisSize"}}
+      rank: {type: integer, minimum: 1}
+      shape: {type: array, minItems: 1, items: {$ref: "#/$defs/AxisSize"}}
     required: [dkind, dtype]
     oneOf: [{required: [rank]}, {required: [shape]}]
     additionalProperties: false
@@ -398,11 +401,12 @@ $defs:
         required: [list]
         additionalProperties: false
   Shaped:
+    description: A tensor's or tensor data's metadata. No rank 0, for now, as TensorMeta.
     type: object
     properties:
       dkind: {$ref: "#/$defs/DKind"}
       dtype: {$ref: "#/$defs/DType"}
-      shape: {type: array, items: {type: integer, minimum: 0}}
+      shape: {type: array, minItems: 1, items: {type: integer, minimum: 0}}
     required: [dkind, dtype, shape]
     additionalProperties: false
 

@@ -9,7 +9,7 @@ Exercises [RowContract](../contracts/row-contract.md): `occurs`, closed and open
 - ① No `undeclared` key: the default, `deny`. The root is closed, so a row holds no column it doesn't declare.
 - ② No `occurs` key: the default, `always`. Every row has an `image`, a rank-3 f32 tensor on a device.
 - ③ A check, bound by name. It runs only at depth `Checks`, and plays no part in fit.
-- ④ `occurs: maybe`: a row may lack `bias`, host tensor data of rank 0. If it has one, the value must satisfy the column.
+- ④ `occurs: maybe`: a row may lack `bias`, host tensor data of rank 1 (no rank 0, for now, since burn has none: [RowContract](../contracts/row-contract.md#types)). If it has one, the value must satisfy the column.
 - ⑤ A namespace value, `Row(R′)`. Its contract is open: a `meta` must have a `run_id`, and may hold any other names.
 
 A row that satisfies it at every depth:

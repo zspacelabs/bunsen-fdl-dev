@@ -803,6 +803,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "bunsen-fdl-rows"
+version = "0.1.0"
+dependencies = [
+ "bunsen",
+ "bunsen-dyn-values",
+ "bunsen-fdl-base",
+]
+
+[[package]]
 name = "bunsen-fetch"
 version = "0.46.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

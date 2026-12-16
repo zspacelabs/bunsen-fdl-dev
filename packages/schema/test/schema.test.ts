@@ -147,6 +147,25 @@ describe("the fdl schema", () => {
     }
   });
 
+  test("no rank 0, for now (burn has no rank-0 tensor): a tensor or tensor_data sig or description has an axis", () => {
+    const cases: [DefinitionName, string, boolean][] = [
+      ["ValueDescription", "{tensor_data: {dkind: float, dtype: f32, shape: [1]}}", true],
+      ["ValueDescription", "{tensor_data: {dkind: float, dtype: f32, shape: []}}", false],
+      ["ValueDescription", "{tensor_data: {dkind: float, dtype: f32, shape: [1], x: 1}}", false],
+      ["ValueDescription", "{tensor: {dkind: float, dtype: f32, shape: [3, 64]}}", true],
+      ["ValueDescription", "{tensor: {dkind: float, dtype: f32, shape: []}}", false],
+      ["Sig", "{tensor: {dkind: float, dtype: f32, rank: 1}}", true],
+      ["Sig", "{tensor: {dkind: float, dtype: f32, rank: 0}}", false],
+      ["Sig", "{tensor: {dkind: float, dtype: f32, shape: []}}", false],
+      ["Sig", "{tensor_data: {dkind: int, dtype: u8, rank: 0}}", false],
+      ["Sig", "{tensor_data: {dkind: int, dtype: u8, shape: []}}", false],
+      ["Sig", "{tensor_data: {dkind: int, dtype: u8, shape: [_]}}", true],
+    ];
+    for (const [definition, doc, valid] of cases) {
+      expect(isValid(definition, parseYaml(doc)), `${definition}: ${doc}`).toBe(valid);
+    }
+  });
+
   test("free-form data may hold any FloatNumber, NaN included", () => {
     for (const doc of [".nan", "[.inf, -.inf, .nan]", "{fill: .nan}"]) {
       expect(isValid("ValueNode", parseYaml(doc)), doc).toBe(true);

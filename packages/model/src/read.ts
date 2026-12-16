@@ -178,9 +178,19 @@ function readMarkedPath(x: unknown, path: string, errs: ReadError[], form: PathF
   return p;
 }
 
+/**
+ * Why a tensor or tensor_data of rank 0 is refused, for now: the value
+ * library, burn, has no rank-0 tensor (Future Work).
+ */
+const NO_RANK_ZERO = "no rank 0, for now: burn, the value library, has no rank-0 tensor; give it at least one axis";
+
 function readRank(x: unknown, path: string, errs: ReadError[]): number | null {
   if (!Number.isInteger(x) || (x as number) < 0) {
-    err(errs, path, "rank must be a non-negative integer");
+    err(errs, path, "rank must be a positive integer");
+    return null;
+  }
+  if (x === 0) {
+    err(errs, path, NO_RANK_ZERO);
     return null;
   }
   return x as number;
@@ -190,6 +200,10 @@ function readRank(x: unknown, path: string, errs: ReadError[]): number | null {
 function readShape(x: unknown, path: string, errs: ReadError[]): AxisSize[] | null {
   if (!Array.isArray(x)) {
     err(errs, path, "shape is a list: one size or _ per axis, such as [3, _, _]");
+    return null;
+  }
+  if (x.length === 0) {
+    err(errs, path, NO_RANK_ZERO);
     return null;
   }
   const out: AxisSize[] = [];
@@ -837,6 +851,9 @@ export function readValue(x: unknown, path: string, errs: ReadError[]): Value | 
   let shape: number[] | null = body.shape === undefined ? [] : (body.shape as number[]);
   if (!Array.isArray(shape) || !shape.every((d) => Number.isInteger(d) && d >= 0)) {
     err(errs, joinPath(p, "shape"), "shape is a list of non-negative integers");
+    shape = null;
+  } else if (shape.length === 0) {
+    err(errs, joinPath(p, "shape"), NO_RANK_ZERO);
     shape = null;
   }
   if (element === null || shape === null) return null;
