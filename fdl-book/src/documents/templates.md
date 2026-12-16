@@ -43,14 +43,14 @@ DefinitionDoc(T) = {
 - `XTemplateDoc`: The written form of concept X: `RowContractTemplateDoc`, `RowTransactionContractTemplateDoc`, `RowProcessFlowContractTemplateDoc`, and so on. It is `XDoc` with a `Slot` wherever a value of a nameable kind may stand, and a `$definitions` field on flows, transactions and row contracts.
 - `Slot(T)`: A position that takes a T: the value written in place, or a reference to a definition.
   - `Inline`: The value, written in place. Untagged: a slot written as its value is its value.
-  - `Ref`: `{$ref: name}`: the definition of that name in scope. A slot is a reference exactly when it is a map whose only key is `$ref`.
+  - `Ref`: `{$ref: name}`: the definition of that name in scope. A slot is a reference exactly when it is a map whose only key is `$ref`, whatever that key holds: `{$ref: 3}` is a reference whose name isn't text, one problem at its `$ref`. Read as the slot's value instead, it would be refused twice, at the slot and at `$ref` as an unknown key, and neither would name the cause.
 - `DefinitionsDoc`: Names defined for a subtree, grouped by kind. Every group may be omitted: `type: {}` is never needed.
   - `sig`: Sigs, used where a column's `sig` stands.
   - `type`: Value types, used as a column's `type`: a sig with its checks, or a row. A column that refers to a type sets its own `occurs`.
   - `column`: Column contracts, used as a column's contract, presence included.
   - `row`: Row contracts, used wherever a row contract stands: `accepts`, `yields`, an op's rows, a column's `row`.
   - `config`: Configs, used as a check's or an op's `config`.
-- `DefinitionDoc(T)`: A definition: always this record, since the slot already says it is a definition. Its name is its key, a `Name` ([an ASCII identifier](../contracts/terms.md#why-names-are-identifiers)); its kind, its group.
+- `DefinitionDoc(T)`: A definition: always this record, since the slot already says it is a definition. Its name is its key, a `Name` ([an ASCII identifier](../contracts/terms.md#why-names-are-identifiers)); its kind, its group. A definition written as a bare value, none of its keys a record key (`x: {tensor: …}`, `x: f64`), is one problem at the definition, with its fix: a definition is a record; to give it a value, write `x: {value: …}`. It is the likely mistake, so it is named once rather than as an unknown key per field. A record with an unknown key beside its own is refused at each unknown key.
   - `description`: What the definition is, for whoever reads or sets it.
   - `value`: Its value: a value of the group's kind, which may itself use references. For a `public` definition, a default the template's user may override. Absent, on a public definition: it is **unbound**, and must be given a value when the template is used.
   - `bound`: What any value of it must fit: the value, and anything it is set to, must satisfy `value ≤ bound` ([RowContract](../contracts/row-contract.md#fit)). Not for `config`, which has no fit. Absent: any value of the kind.
@@ -93,7 +93,7 @@ stages:
 
 ### Names and Scope
 
-- **One flat namespace.** The groups give each definition its kind; they are not separate namespaces. A name is defined at most once in a block, whatever its group.
+- **One flat namespace.** The groups give each definition its kind; they are not separate namespaces. A name is defined at most once in a block, whatever its group. A name defined in several groups of one block is one problem, at the block, listing every definition of it in the canonical group order (`sig`, `type`, `column`, `row`, `config`): none is taken as the definition, since none is more the definition than the others, and the order groups are written in means nothing ([Key Order](#key-order)). A reference to the name gives no further problem; each definition is still checked as its own kind.
 - **Scope is the subtree.** A `$definitions` block on a flow, a transaction or a row contract is in scope for that node and everything inside it. An inner definition shadows an outer one of the same name, whatever either's kind.
 - **Lookup.** A reference resolves to the nearest definition of its name. If that definition's kind isn't the kind its slot takes, the reference is refused; lookup never passes over it to an outer definition of the right kind.
 - **Order.** Definitions may refer to each other in any order, within a block and outward, as long as no definition depends on itself.
@@ -110,15 +110,19 @@ A template is **valid** when its structure is sound. Template validity is about 
 - every definition name is a `Name`, an ASCII identifier;
 - no name is defined twice in one block;
 - no definition depends on itself;
-- every `value` and `bound` is of its group's kind, and `config` definitions have no `bound`;
+- every `value` and `bound` is of its group's kind (a `config`'s value is a `ConfigValue`), and `config` definitions have no `bound`;
 - a private definition (every definition not marked `public`, and every nested one) has a `value`, and no nested definition is marked `public`;
 - a definition's `value` fits its `bound`: `value ≤ bound`. This one is a contract judgement, fit, made on the two definitions alone, with their references resolved.
 
-`interface(t)` lists the template's public root definitions: each one's name, kind, description, bound and value, if any. `unbound(t)` is those of them with no value. A template with unbound definitions is valid; it can't yet become a document.
+Each problem is reported at the node it is about, as written. A problem inside a definition's value is at its path through `value` (`$definitions.type.t.value.sig.$ref`), once, however many references reach it.
+
+`interface(t)` lists the template's public root definitions: each one's name, kind, description, bound and value, if any, in the canonical group order (`sig`, `type`, `column`, `row`, `config`), and within a group as written. The written order of groups is not part of the template: readers accept any order, and `write_template` emits the canonical one. `unbound(t)` is those of them with no value. A template with unbound definitions is valid; it can't yet become a document.
 
 ## `template_to_doc` and `doc_to_template`
 
-`template_to_doc(t, values, scope)` makes the document a template stands for. It sets each public root definition from `values`, or keeps its own `value`, replaces every reference with the value it names, and drops the `$definitions`. References resolve after values are set, so setting `image` changes every sig, column and row that refers to it. A reference no definition of t resolves is looked up in `scope`, the user's environment; an entry of it is checked against its kind when a reference reaches it, and only then, since the environment is its user's, not the template's. It refuses: an invalid template; an unbound definition given no value; a value for a definition that isn't in the interface (unknown, private or nested); a value of the wrong kind; and a value that doesn't fit its definition's `bound`. The result holds no references and no definitions. A value can still make a template whose instantiation fails contract validation: whether a setting type-checks is known only after `doc_to_ir` ([Validation](validation.md)).
+`template_to_doc(t, values, scope)` makes the document a template stands for. It sets each public root definition from `values`, or keeps its own `value`, replaces every reference with the value it names, and drops the `$definitions`. References resolve after values are set, so setting `image` changes every sig, column and row that refers to it. A reference no definition of t resolves is looked up in `scope`, the user's environment; an entry of it is checked against its kind when a reference reaches it, and only then, since the environment is its user's, not the template's. It refuses: an invalid template; an unbound definition given no value; a value for a definition that isn't in the interface (unknown, private or nested); a value of the wrong kind; a value that holds a reference or a `$definitions` block; and a value that doesn't fit its definition's `bound`. The result holds no references and no definitions. A value can still make a template whose instantiation fails contract validation: whether a setting type-checks is known only after `doc_to_ir` ([Validation](validation.md)).
+
+**A caller's value is a plain document of its kind.** Each of `values` holds no references and no definitions, and is read as its definition's kind before anything is substituted: a value refused there is not substituted, so it is reported once, where the caller wrote it, not wherever the template uses it. Problems with a caller's values are reported at `values.<name>`: `values: {smoothing: 2}`, for a config, at `values.smoothing`; `values: {scoring: {$ref: norm}}` at `values.scoring.$ref`. The names in a caller's text are the caller's, not the template's: resolved in the template's scope they would reach its private definitions, and make them part of its interface. How references in a caller's value could be evaluated is [Deferred](../beyond/deferred.md#references-in-caller-values). A config given as a value keeps the documents' escape, since the same reader reads it: `$$ref` at its top level is a literal `$ref` key ([`$` Keys](#-keys)).
 
 `doc_to_template(d)` is the document as a template: one with no definitions and no references. It never refuses.
 

@@ -106,6 +106,10 @@ $defs:
       - const: ".nan"
 
   # ── values ───────────────────────────────────────────────────────────────
+  # An integer literal beyond ±(2⁵³ − 1), here or anywhere, never reaches the
+  # schema: the YAML reader refuses it, as it refuses a tag other than the
+  # core ones. The schema can't say it: to JSON Schema an integral float
+  # (`1e20`) is an integer too, and the reader keeps float literals.
   ValueNode:
     description: Free-form data. CBOR's null, booleans, floats, text, arrays and text-keyed maps.
     anyOf:

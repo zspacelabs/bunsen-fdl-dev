@@ -72,10 +72,11 @@ describe("template_to_doc", () => {
     expect(e12.paths).toEqual([]);
     expect(e12.out.accepts.columns.bundle.type.row.columns.image.type.sig).toEqual(f16);
     expect(e12.out.stages[0].op.accepts.columns.x.type.sig).toEqual(f16);
-    // A private definition, or a name not in the interface, may not be set.
-    expect(run({ image: f16 })).toEqual(["image"]);
-    expect(run({ note: { type: { sig: "string" } } })).toEqual(["note"]);
-    expect(run({ nope: {} })).toEqual(["nope"]);
+    // A private definition, or a name not in the interface, may not be set:
+    // refused at the caller's value, `values.<name>`.
+    expect(run({ image: f16 })).toEqual(["values.image"]);
+    expect(run({ note: { type: { sig: "string" } } })).toEqual(["values.note"]);
+    expect(run({ nope: {} })).toEqual(["values.nope"]);
     // An unbound definition must be given a value.
     const unbound = structuredClone(t);
     delete unbound.$definitions.config.smoothing.value;
@@ -243,7 +244,7 @@ describe("template_to_doc, definitions and their scopes", () => {
 
   test("an unused definition is still checked: its references must resolve", () => {
     const t = parseYaml("$definitions: {sig: {spare: {value: {$ref: nowhere}}}}\naccepts: {columns: {}}");
-    expect(expand(t).paths).toEqual(["$definitions.sig.spare.$ref"]);
+    expect(expand(t).paths).toEqual(["$definitions.sig.spare.value.$ref"]);
   });
 
   test("a config definition's value takes the $$ref escape, as an inline config does", () => {
@@ -270,7 +271,7 @@ describe("template_to_doc, definitions and their scopes", () => {
   test("with no root block, a nested definition still can't be public, and values are still checked", () => {
     const t = parseYaml("stages: [{$definitions: {sig: {s: {public: true, value: f64}}}}]");
     expect(expand(t).paths).toEqual(["stages[0].$definitions.sig.s.public"]);
-    expect(expand(parseYaml("accepts: {columns: {}}"), { nope: 1 }).paths).toEqual(["nope"]);
+    expect(expand(parseYaml("accepts: {columns: {}}"), { nope: 1 }).paths).toEqual(["values.nope"]);
   });
 });
 
@@ -292,9 +293,14 @@ describe("template validity: every value and bound is of its group's kind", () =
     expect(oneDef("sig", { value: tensor("float", "f32", 3) })).toEqual([]);
   });
 
-  test("a caller's value of the wrong kind is refused at its name", () => {
-    expect(oneDef("sig", {}, { x: 7 })).toEqual(["x"]);
+  test("a caller's value of the wrong kind is refused at the value", () => {
+    expect(oneDef("sig", {}, { x: 7 })).toEqual(["values.x"]);
     expect(oneDef("sig", {}, { x: tensor("float", "f32", 3) })).toEqual([]);
+  });
+
+  test("a config definition's value must be a config", () => {
+    expect(oneDef("config", { value: 2 })).toEqual(["$definitions.config.x.value"]);
+    expect(oneDef("config", { value: { a: [1, "b"] } })).toEqual([]);
   });
 
   test("a value that is a reference is checked once, where its definition is", () => {
@@ -367,7 +373,9 @@ stages:
   });
 
   test("values can't set an environment entry: it isn't in the interface", () => {
-    expect(expand(uses("image"), { image: f16 }, env({ image: { kind: "sig", value: f32 } })).paths).toEqual(["image"]);
+    expect(expand(uses("image"), { image: f16 }, env({ image: { kind: "sig", value: f32 } })).paths).toEqual([
+      "values.image",
+    ]);
   });
 
   test("an entry is checked when a reference reaches it, and only then", () => {
@@ -388,8 +396,136 @@ stages:
     ).toEqual(["$env[0].a b"]);
   });
 
+  test("a config entry is checked as a config", () => {
+    const t = parseYaml("stages: [{op: {process: p, config: {$ref: k}}}]");
+    expect(expand(t, {}, env({ k: { kind: "config", value: 2 } })).paths).toEqual(["$env[0].k"]);
+    expect(expand(t, {}, env({ k: { kind: "config", value: { n: 1 } } })).paths).toEqual([]);
+  });
+
   test("an entry of no definition kind is refused, at its level", () => {
     const outer = env({ odd: { kind: "process" as never, value: 1 } });
     expect(expand(parseYaml("accepts: {columns: {}}"), {}, env({}, outer)).paths).toEqual(["$env[1].odd"]);
+  });
+});
+
+describe("a caller's values: plain documents of their kind, read before substitution", () => {
+  test("a value of the wrong kind is refused at the value, and not substituted", () => {
+    // b5's smoothing is a config: a config is a map.
+    const { out, paths } = expand(example("b5-template"), { smoothing: 2 });
+    expect(paths).toEqual(["values.smoothing"]);
+    expect(out.stages[0].op.config).toBeNull();
+    const sig = expand(
+      parseYaml("$definitions: {sig: {s: {public: true}}}\naccepts: {columns: {x: {type: {sig: {$ref: s}}}}}"),
+      {
+        s: { tensor: { dkind: "float", rank: 3 } },
+      },
+    );
+    expect(sig.paths).toEqual(["values.s.tensor.dtype"]);
+    // Refused, not unbound: one problem.
+    expect(sig.out.accepts.columns.x.type.sig).toBeNull();
+  });
+
+  test("a reference in a caller's value is refused at the value; the template's names are not the caller's", () => {
+    // sig-flow-template's scoring is public, and norm a private config beside it.
+    const t = example("sig-flow-template");
+    expect(expand(t, { scoring: { $ref: "norm" } }).paths).toEqual(["values.scoring.$ref"]);
+    expect(expand(t, { scoring: { $ref: "scoring_default" } }).paths).toEqual(["values.scoring.$ref"]);
+    expect(expand(t, { scoring: { method: "max" } }).paths).toEqual([]);
+    // Wherever a slot stands in the value.
+    const typed = parseYaml("$definitions: {sig: {s: {value: f64}}, type: {t: {public: true}}}");
+    expect(expand(typed, { t: { sig: { $ref: "s" } } }).paths).toEqual(["values.t.sig.$ref"]);
+    expect(expand(typed, { t: { list: { of: { $ref: "s" } } } }).paths).toEqual(["values.t.list.of.$ref"]);
+  });
+
+  test("a caller's value holds no definitions", () => {
+    const t = parseYaml("$definitions: {row: {r: {public: true}}}\naccepts: {$ref: r}");
+    const r = { $definitions: { sig: { s: { value: "f64" } } }, columns: { x: { type: { sig: "f64" } } } };
+    expect(expand(t, { r }).paths).toEqual(["values.r.$definitions"]);
+  });
+
+  test("a caller's config keeps the documents' escape: $$ref is a literal $ref key", () => {
+    const { out, paths } = expand(example("b5-template"), { smoothing: { $$ref: "kernel", sigma: 2 } });
+    expect(paths).toEqual([]);
+    expect(out.stages[0].op.config).toEqual({ $ref: "kernel", sigma: 2 });
+  });
+});
+
+describe("a name defined in several groups of one block", () => {
+  test("one problem, at the block, listing every definition in the canonical group order", () => {
+    const t = parseYaml("$definitions: {config: {x: {value: {}}}, sig: {x: {value: f64}}, row: {x: {value: {}}}}");
+    const errs: ReadError[] = [];
+    templateToDoc(t, {}, errs);
+    expect(errs.map((e) => e.path)).toEqual(["$definitions"]);
+    expect(errs[0]?.message).toContain("$definitions.sig.x, $definitions.row.x, $definitions.config.x");
+  });
+
+  test("in a nested block too; a reference to the name gives nothing more, and other names are unharmed", () => {
+    const t: Doc = parseYaml(`
+stages:
+  - $definitions: {sig: {x: {value: f64}, y: {value: bool}}, type: {x: {value: {sig: f64}}}}
+    op: {accepts: {columns: {a: {type: {sig: {$ref: x}}}, b: {type: {sig: {$ref: y}}}}}}
+`);
+    const { out, paths } = expand(t);
+    expect(paths).toEqual(["stages[0].$definitions"]);
+    expect(out.stages[0].op.accepts.columns.b.type.sig).toBe("bool");
+    // From a slot of either kind, or of neither.
+    t.stages[0].op.accepts.columns.c = { type: { $ref: "x" } };
+    t.stages[0].op.config = { $ref: "x" };
+    expect(expand(t).paths).toEqual(["stages[0].$definitions"]);
+  });
+
+  test("each definition is still checked as its own kind", () => {
+    const t = parseYaml("$definitions: {sig: {x: {value: 7}}, config: {x: {value: {}}}}");
+    expect(expand(t).paths).toEqual(["$definitions", "$definitions.sig.x.value"]);
+  });
+
+  test("the interface lists in the canonical group order, not the written one", () => {
+    const t = parseYaml(`
+$definitions:
+  config: {c: {public: true, value: {}}}
+  row: {r: {public: true, value: {columns: {}}}}
+  sig: {s: {public: true, value: f64}, s2: {public: true, value: bool}}
+`);
+    expect(templateInterface(t).map((e) => e.name)).toEqual(["s", "s2", "r", "c"]);
+  });
+});
+
+describe("where a problem is reported", () => {
+  test("a problem inside a definition's value is at its real path, through the value", () => {
+    const t = parseYaml(
+      "$definitions: {type: {t: {value: {sig: {$ref: missing}}}}}\naccepts: {columns: {x: {type: {$ref: t}}}}",
+    );
+    // Reached from accepts and checked where it is defined: one problem, at the node.
+    expect(expand(t).paths).toEqual(["$definitions.type.t.value.sig.$ref"]);
+    const bad = parseYaml("$definitions: {row: {r: {value: {columns: {a: {occurs: sometimes, type: {sig: f64}}}}}}}");
+    expect(expand(bad).paths).toEqual(["$definitions.row.r.value.columns.a.occurs"]);
+  });
+
+  test("{$ref: 3} is a reference with a bad name: one problem, at its $ref", () => {
+    const t = parseYaml("accepts: {columns: {x: {$ref: 3}}}");
+    expect(expand(t).paths).toEqual(["accepts.columns.x.$ref"]);
+    expect(expand(parseYaml("$definitions: {sig: {s: {value: {$ref: [s]}}}}")).paths).toEqual([
+      "$definitions.sig.s.value.$ref",
+    ]);
+    // A map with $ref and another key is no reference: $ref is an unknown key of the value.
+    expect(templateSignature(parseYaml("accepts: {$ref: 3}\nstages: []"))).toEqual({ accepts: { $ref: 3 } });
+  });
+
+  test("a definition written as a bare value: one problem, at the definition, with the fix", () => {
+    const t = parseYaml("$definitions: {sig: {x: {tensor: {dkind: float, dtype: f32, rank: 1}}}}");
+    const errs: ReadError[] = [];
+    templateToDoc(t, {}, errs);
+    expect(errs.map((e) => e.path)).toEqual(["$definitions.sig.x"]);
+    expect(errs[0]?.message).toContain("a definition is a record; to give it a value, write `x: {value: …}`");
+    // A bare sig, and a bare value used by a reference: still one problem.
+    const used = parseYaml("$definitions: {sig: {x: f64}}\naccepts: {columns: {a: {type: {sig: {$ref: x}}}}}");
+    expect(expand(used).paths).toEqual(["$definitions.sig.x"]);
+  });
+
+  test("a record with an unknown key beside its own: each unknown key at its path", () => {
+    const t = parseYaml("$definitions: {sig: {x: {value: f64, tensor: {}, kind: 1}}}");
+    expect(expand(t).paths).toEqual(["$definitions.sig.x.tensor", "$definitions.sig.x.kind"]);
+    // An empty record is a record: a private one with no value.
+    expect(expand(parseYaml("$definitions: {sig: {x: {}}}")).paths).toEqual(["$definitions.sig.x"]);
   });
 });
