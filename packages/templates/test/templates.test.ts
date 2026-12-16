@@ -653,6 +653,39 @@ accepts: {columns: {a: {type: {$ref: t}}}}
   });
 });
 
+describe("definition records", () => {
+  test("a record's description is text and its public mark a boolean; the definition still stands", () => {
+    const t = parseYaml(
+      "$definitions: {sig: {s: {value: f64, description: 3, public: yes}}}\naccepts: {columns: {x: {type: {sig: {$ref: s}}}}}",
+    );
+    expect(templateValidity(t).map((e) => `${e.path} ${e.code}`)).toEqual([
+      "$definitions.sig.s.description wrong_kind",
+      "$definitions.sig.s.public wrong_kind",
+    ]);
+  });
+});
+
+describe("check configs", () => {
+  test("a check's config is a config slot, a leaf's and a list's alike", () => {
+    const t = parseYaml(`
+$definitions:
+  config: {lim: {value: {lo: 0}}}
+accepts:
+  columns:
+    x: {type: {sig: f64, checks: [{check: in_range, config: {$ref: lim}}]}}
+    l: {type: {list: {of: {sig: f64}, checks: [{check: sorted, config: {$ref: lim}}]}}}
+`);
+    const { out, coded } = expand(t);
+    expect(coded).toEqual([]);
+    expect(out.accepts.columns.x.type.checks[0].config).toEqual({ lo: 0 });
+    expect(out.accepts.columns.l.type.list.checks[0].config).toEqual({ lo: 0 });
+    const bad = parseYaml(
+      "accepts: {columns: {l: {type: {list: {of: {sig: f64}, checks: [{check: c, config: {$ref: nope}}]}}}}}",
+    );
+    expect(expand(bad).coded).toEqual(["accepts.columns.l.type.list.checks[0].config.$ref unresolved_reference"]);
+  });
+});
+
 describe("problem codes and related paths", () => {
   const coded = (t: string, values: TemplateValues = {}) => expand(parseYaml(t), values).coded;
 

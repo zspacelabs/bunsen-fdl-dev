@@ -192,8 +192,8 @@ Reading the template resolves it into a plain document: every reference replaced
 | Path | What |
 | --- | --- |
 | `fdl-book/` | The fdl book: contracts, semantics, documents, and annotated examples. |
-| `crates/public/` | Library crates fdl is built on, such as `bunsen-dyn-values`, `bunsen-fdl-base` and `bunsen-fdl-rows`. |
-| `crates/dev/` | Development crates, never published: `fdl-book-snippets` holds the book's annotated examples, its example flows and its JSON Schema, and tests every one against the schema. |
+| `crates/public/` | Library crates fdl is built on, such as `bunsen-dyn-values`, `bunsen-fdl-base`, `bunsen-fdl-rows` and `bunsen-fdl-templates`. |
+| `crates/dev/` | Development crates, never published: `fdl-book-snippets` holds the book's annotated examples, its example flows and its JSON Schema, and tests every one against the schema; `fdl-conformance` is the conformance corpus's Rust runner. |
 | `conformance/` | The conformance corpus, owned by no one implementation: example contracts, flows and templates, the book's operations run on them, and each result as a file that every implementation's runner checks against. Its `README.md` is the format, for writing a runner. |
 | `packages/` | The TypeScript implementation, a pnpm workspace: `@fdl/model` (contracts, reading and writing, and every judgement), `@fdl/templates` (`interface`, `template_to_doc`, `template_signature`), `@fdl/schema` (the JSON Schema, validated with Ajv), `@fdl/yaml` (YAML 1.2 as fdl reads it), `@fdl/conformance` (the corpus's TypeScript runner; `pnpm run conformance:bless` rewrites its expected files). Tested against the snippets crate's files and the corpus. |
 | `apps/` | Apps built on the packages, part of the same pnpm workspace: `apps/explorer` (`@fdl/explorer`), a single-page app that reads fdl documents and shows what the model makes of them, published beside the book. |

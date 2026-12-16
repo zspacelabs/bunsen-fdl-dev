@@ -1,0 +1,14 @@
+[package]
+name = "fdl-conformance"
+description = "The Rust runner of the conformance corpus (`conformance/` at the repository root), over `bunsen-fdl-templates`: every case of the template operations, checked against its expected file; every other operation an explicit, counted skip."
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[dependencies]
+bunsen-fdl-base = { path = "../../public/bunsen-fdl-base" }
+bunsen-fdl-templates = { path = "../../public/bunsen-fdl-templates", features = ["testing"] }
+
+[lints]
+workspace = true

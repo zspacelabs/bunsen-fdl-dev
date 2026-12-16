@@ -669,6 +669,13 @@ class Expansion {
       err(this.errs, join(p, k), "unknown_key", `unknown key '${k}'; a definition is {${RECORD_KEYS.join("?, ")}?}`);
     }
     if (unknown.length) return [broken, undefined];
+    // A record's own fields are of their kinds; a wrong one is refused, and the definition still stands.
+    if ("description" in d && typeof d.description !== "string") {
+      err(this.errs, join(p, "description"), "wrong_kind", "a definition's description is text");
+    }
+    if ("public" in d && typeof d.public !== "boolean") {
+      err(this.errs, join(p, "public"), "wrong_kind", "public is true or false");
+    }
     if (kind === "config" && "bound" in d) {
       err(this.errs, join(p, "bound"), "misplaced_key", "a config has no fit, so no bound");
     }
@@ -720,17 +727,24 @@ class Expansion {
     const y = { ...x };
     if ("sig" in y) y.sig = this.slot("sig", y.sig, scope, join(path, "sig"), poisoned);
     if ("row" in y) y.row = this.slot("row", y.row, scope, join(path, "row"), poisoned);
-    if (isMap(y.list) && "of" in y.list) {
-      y.list = { ...y.list, of: this.slot("type", y.list.of, scope, join(join(path, "list"), "of"), poisoned) };
+    if (isMap(y.list)) {
+      const listPath = join(path, "list");
+      const list = { ...y.list };
+      if ("of" in list) list.of = this.slot("type", list.of, scope, join(listPath, "of"), poisoned);
+      if (Array.isArray(list.checks)) list.checks = this.checks(list.checks, scope, listPath, poisoned);
+      y.list = list;
     }
-    if (Array.isArray(y.checks)) {
-      y.checks = y.checks.map((c: unknown, i) =>
-        isMap(c) && "config" in c
-          ? { ...c, config: this.slot("config", c.config, scope, `${join(path, "checks")}[${i}].config`, poisoned) }
-          : c,
-      );
-    }
+    if (Array.isArray(y.checks)) y.checks = this.checks(y.checks, scope, path, poisoned);
     return y;
+  }
+
+  /** The checks of a leaf or a list, at `path` (the node that holds them): each check's config is a slot. */
+  private checks(checks: unknown[], scope: Scope, path: string, poisoned: string[]): unknown[] {
+    return checks.map((c: unknown, i) =>
+      isMap(c) && "config" in c
+        ? { ...c, config: this.slot("config", c.config, scope, `${join(path, "checks")}[${i}].config`, poisoned) }
+        : c,
+    );
   }
 
   private transaction(x: unknown, scope: Scope, path: string): unknown {

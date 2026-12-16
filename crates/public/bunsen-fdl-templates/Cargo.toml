@@ -1,0 +1,27 @@
+[package]
+name = "bunsen-fdl-templates"
+description = "fdl's template reader: YAML 1.2 to a located tree, typed document and template forms read with every problem, and template validity, interfaces, environments, signatures and template_to_doc. Needs no contract crate, rows crate or bunsen."
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+repository.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+bunsen-fdl-base = { path = "../bunsen-fdl-base" }
+derive-where = { workspace = true }
+indexmap = { workspace = true }
+serde-saphyr = { workspace = true }
+
+[features]
+# Test support (`testing`): a stand-in `DefinitionJudge`, for this crate's
+# tests and for conformance runners.
+testing = []
+
+[dev-dependencies]
+# Turns on `testing` for this crate's own tests.
+bunsen-fdl-templates = { path = ".", features = ["testing"] }
