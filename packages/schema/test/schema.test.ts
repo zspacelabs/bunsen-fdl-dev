@@ -32,9 +32,9 @@ import {
   yamlFiles,
 } from "./snippets.js";
 
-const COLUMN: Def = ["template", "Column"];
-const OP: Def = ["template", "Op"];
-const VALUE_TYPE: Def = ["template", "ValueType"];
+const COLUMN: Def = ["template", "ColumnContractTemplateDoc"];
+const OP: Def = ["template", "RowTransactionOpTemplateDoc"];
+const VALUE_TYPE: Def = ["template", "ValueTypeTemplateDoc"];
 const COLUMN_DOC: Def = ["contract", "ColumnContractDoc"];
 const OP_DOC: Def = ["contract", "RowTransactionOpDoc"];
 const VALUE_TYPE_DOC: Def = ["contract", "ValueTypeDoc"];

@@ -43,7 +43,7 @@ export const PROBLEM_CODES = {
   empty_namespace: "malformed",
   not_one_line: "malformed",
   // Rules between values.
-  integer_out_of_range: "constraint",
+  integer_out_of_range: "unsupported",
   dkind_mismatch: "constraint",
   min_above_max: "constraint",
   nan_limit: "constraint",

@@ -29,9 +29,9 @@ type Shape = { doc: Def } | { map: Def } | { list: Def } | { keys: Record<string
 
 export const FLOW: Def = ["template", "RowProcessFlowContractTemplateDoc"];
 export const TX: Def = ["template", "RowTransactionContractTemplateDoc"];
-export const ROW: Def = ["template", "RowContract"];
+export const ROW: Def = ["template", "RowContractTemplateDoc"];
 export const SIGNATURE: Def = ["template", "RowProcessSignatureTemplateDoc"];
-export const SIG: Def = ["template", "Sig"];
+export const SIG: Def = ["template", "SigTemplateDoc"];
 export const FLOW_DOC: Def = ["contract", "RowProcessFlowContractDoc"];
 export const TX_DOC: Def = ["contract", "RowTransactionContractDoc"];
 export const ROW_DOC: Def = ["contract", "RowContractDoc"];
@@ -140,18 +140,34 @@ export function valid(def: Def, value: unknown): boolean {
   return def[0] === "template" ? isValid("template", def[1], value) : isValid("contract", def[1], value);
 }
 
-/** `unstated-rules.yaml`: for each schema, the codes of the rules it can't state. */
-export function unstatedCodes(): Record<SchemaName, Set<string>> {
+/**
+ * `unstated-rules.yaml`, for one schema: the codes of the rules it can't
+ * state, and the corpus cases (`<case file>/<case id>`) of the named rules,
+ * each with its rule's name.
+ */
+export interface Unstated {
+  readonly codes: Set<string>;
+  readonly cases: Map<string, string>;
+}
+
+/** `unstated-rules.yaml`, by schema. */
+export function unstatedRules(): Record<SchemaName, Unstated> {
   const rules = readSnippet("schema", "unstated-rules.yaml");
   if (!Array.isArray(rules)) throw new Error("unstated-rules.yaml is a list");
-  const out: Record<SchemaName, Set<string>> = { template: new Set(), contract: new Set() };
+  const out: Record<SchemaName, Unstated> = {
+    template: { codes: new Set(), cases: new Map() },
+    contract: { codes: new Set(), cases: new Map() },
+  };
   for (const r of rules) {
-    if (!isObject(r) || JSON.stringify(Object.keys(r).sort()) !== '["codes","schemas","why"]') {
-      throw new Error(`a rule is {codes, schemas, why}: ${JSON.stringify(r)}`);
+    const keys = isObject(r) ? JSON.stringify(Object.keys(r).sort()) : "";
+    if (keys !== '["codes","schemas","why"]' && keys !== '["cases","rule","schemas","why"]') {
+      throw new Error(`a rule is {codes, schemas, why} or {rule, cases, schemas, why}: ${JSON.stringify(r)}`);
     }
-    for (const s of r.schemas as SchemaName[]) {
+    const rule = r as { codes?: string[]; rule?: string; cases?: string[]; schemas: SchemaName[] };
+    for (const s of rule.schemas) {
       if (!(s in out)) throw new Error(`no schema ${s}`);
-      for (const c of r.codes as string[]) out[s].add(c);
+      for (const c of rule.codes ?? []) out[s].codes.add(c);
+      for (const c of rule.cases ?? []) out[s].cases.set(c, rule.rule as string);
     }
   }
   return out;

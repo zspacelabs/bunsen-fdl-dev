@@ -13,7 +13,8 @@
 //!   of a template, what `parse_template` accepts; `fdl-contract.schema.yaml`,
 //!   resolved documents, what `doc_to_ir` accepts, whose Doc types `$ref` the
 //!   template schema's and narrow them; and `unstated-rules.yaml`, the rules of
-//!   the two stages the schemas can't state, by problem code.
+//!   the two stages the schemas can't state, by problem code or, for a rule no
+//!   code names alone, by name with the corpus cases that show it.
 //! - `snippets/flows/<name>.yaml`: whole example flows, each a well-formed
 //!   `RowProcessFlowContractDoc`. The TypeScript implementation's tests
 //!   (`packages/`) fold each one, and read these same files.
@@ -125,10 +126,10 @@ mod tests {
 
     const FLOW: Def = (Template, "RowProcessFlowContractTemplateDoc");
     const TX: Def = (Template, "RowTransactionContractTemplateDoc");
-    const ROW: Def = (Template, "RowContract");
+    const ROW: Def = (Template, "RowContractTemplateDoc");
     const SIGNATURE: Def = (Template, "RowProcessSignatureTemplateDoc");
-    const COLUMN: Def = (Template, "Column");
-    const SIG: Def = (Template, "Sig");
+    const COLUMN: Def = (Template, "ColumnContractTemplateDoc");
+    const SIG: Def = (Template, "SigTemplateDoc");
     const FLOW_DOC: Def = (Contract, "RowProcessFlowContractDoc");
     const TX_DOC: Def = (Contract, "RowTransactionContractDoc");
     const ROW_DOC: Def = (Contract, "RowContractDoc");
@@ -633,7 +634,7 @@ mod tests {
     fn refused_documents_fail_their_schemas() {
         use RefusedBy::*;
         let column_doc = (Contract, "ColumnContractDoc");
-        let op = (Template, "Op");
+        let op = (Template, "RowTransactionOpTemplateDoc");
         let op_doc = (Contract, "RowTransactionOpDoc");
         let cases: &[(&str, Def, Def, &str, RefusedBy)] = &[
             (
@@ -645,14 +646,14 @@ mod tests {
             ),
             (
                 "checks on a row",
-                (Template, "ValueType"),
+                (Template, "ValueTypeTemplateDoc"),
                 (Contract, "ValueTypeDoc"),
                 "{row: {columns: {}}, checks: [{check: finite}]}",
                 FieldRule,
             ),
             (
                 "a type with none of sig, row and list",
-                (Template, "ValueType"),
+                (Template, "ValueTypeTemplateDoc"),
                 (Contract, "ValueTypeDoc"),
                 "{checks: []}",
                 Form,
@@ -988,11 +989,26 @@ mod tests {
 
     // ── both ways ────────────────────────────────────────────────────────
 
-    /// `unstated-rules.yaml`: for each schema, the codes of the rules it
-    /// can't state.
-    fn unstated_codes() -> BTreeMap<Schema, BTreeSet<String>> {
+    /// `unstated-rules.yaml`, for one schema: the codes of the rules it
+    /// can't state, and the corpus cases (`<case file>/<case id>`) of the
+    /// named rules, each with its rule's name.
+    #[derive(Default)]
+    struct Unstated {
+        codes: BTreeSet<String>,
+        cases: BTreeMap<String, String>,
+    }
+
+    /// `unstated-rules.yaml`, by schema.
+    fn unstated_rules() -> BTreeMap<Schema, Unstated> {
         let rules = read_yaml(&snippets().join("schema/unstated-rules.yaml"));
-        let mut out: BTreeMap<Schema, BTreeSet<String>> = BTreeMap::new();
+        let mut out: BTreeMap<Schema, Unstated> = BTreeMap::new();
+        let strings = |v: &Value| -> Vec<String> {
+            v.as_array()
+                .unwrap_or_else(|| panic!("a list: {v}"))
+                .iter()
+                .map(|x| x.as_str().unwrap().to_string())
+                .collect()
+        };
         for rule in rules.as_array().expect("a list of rules") {
             let keys: BTreeSet<&str> = rule
                 .as_object()
@@ -1000,17 +1016,26 @@ mod tests {
                 .keys()
                 .map(String::as_str)
                 .collect();
-            assert_eq!(keys, BTreeSet::from(["codes", "schemas", "why"]), "{rule}");
+            assert!(
+                keys == BTreeSet::from(["codes", "schemas", "why"])
+                    || keys == BTreeSet::from(["rule", "cases", "schemas", "why"]),
+                "a rule is {{codes, schemas, why}} or {{rule, cases, schemas, why}}: {rule}"
+            );
             assert!(rule["why"].as_str().is_some_and(|w| !w.is_empty()));
-            for s in rule["schemas"].as_array().unwrap() {
+            for s in strings(&rule["schemas"]) {
                 let schema = Schema::ALL
                     .into_iter()
-                    .find(|x| Some(x.name()) == s.as_str())
+                    .find(|x| x.name() == s)
                     .unwrap_or_else(|| panic!("no schema {s}"));
-                for c in rule["codes"].as_array().unwrap() {
-                    out.entry(schema)
-                        .or_default()
-                        .insert(c.as_str().unwrap().to_string());
+                let entry = out.entry(schema).or_default();
+                match rule.get("rule") {
+                    None => entry.codes.extend(strings(&rule["codes"])),
+                    Some(name) => {
+                        let name = name.as_str().expect("a rule's name is text");
+                        for c in strings(&rule["cases"]) {
+                            entry.cases.insert(c, name.to_string());
+                        }
+                    }
                 }
             }
         }
@@ -1018,25 +1043,95 @@ mod tests {
     }
 
     #[test]
-    fn the_unstated_rules_are_the_books_codes() {
-        let unstated = unstated_codes();
-        for (schema, codes) in &unstated {
-            for c in codes {
+    fn the_unstated_rules_are_the_books_codes_and_the_corpus_cases() {
+        let unstated = unstated_rules();
+        let corpus: BTreeSet<String> = case_files(&repository_root().join("conformance"))
+            .unwrap()
+            .iter()
+            .flat_map(|f| f.cases.iter().map(case_name))
+            .collect();
+        for (schema, rules) in &unstated {
+            for c in &rules.codes {
                 assert!(
                     DocProblemCode::from_name(c).is_some(),
                     "{c} ({}) is no problem code",
                     schema.name()
                 );
             }
+            for (case, name) in &rules.cases {
+                assert!(
+                    corpus.contains(case),
+                    "{name} ({}): no corpus case {case}",
+                    schema.name()
+                );
+                assert!(
+                    DocProblemCode::from_name(name).is_none()
+                        && name.chars().all(|c| c.is_ascii_lowercase() || c == '_'),
+                    "{name}: a rule's name is snake_case, and no problem code"
+                );
+            }
         }
         // What the template schema can't state, the contract schema can't
         // either: it holds the template form.
-        assert!(unstated[&Template].is_subset(&unstated[&Contract]));
+        assert!(
+            unstated[&Template]
+                .codes
+                .is_subset(&unstated[&Contract].codes)
+        );
+        assert!(
+            unstated[&Template]
+                .cases
+                .iter()
+                .all(|(c, n)| unstated[&Contract].cases.get(c) == Some(n))
+        );
+    }
+
+    /// A named rule's case is left out only while the schema and the stage
+    /// disagree on it: once they agree, the schema states the rule, and the
+    /// run says to take the case off the list.
+    #[test]
+    fn a_named_rule_the_schema_states_is_a_disagreement() {
+        let schemas = Schemas::new();
+        let probe = |case: &str, text: &str, stage: &[&str]| Probe {
+            origin: format!("{case}.input"),
+            case: Some(case.to_string()),
+            def: ROW,
+            doc: read_yaml_tree(text).map_err(|e| e.into_problems()),
+            stage: stage.iter().map(|c| c.to_string()).collect(),
+        };
+        let unstated = Unstated {
+            codes: BTreeSet::new(),
+            cases: BTreeMap::from([
+                ("f/quoted".to_string(), "a_rule".to_string()),
+                ("f/stated".to_string(), "a_rule".to_string()),
+            ]),
+        };
+        let run = BothWays::run(
+            &schemas,
+            &unstated,
+            &[
+                probe(
+                    "f/quoted",
+                    "{columns: {x: {type: {sig: {f64: {max: '.inf'}}}}}}",
+                    &["wrong_kind"],
+                ),
+                probe(
+                    "f/stated",
+                    "{columns: {x: {type: {sig: {f64: {max: '1'}}}}}}",
+                    &["wrong_kind"],
+                ),
+            ],
+        );
+        assert_eq!(run.excluded.len(), 2);
+        assert_eq!(run.disagreements.len(), 1, "{:?}", run.disagreements);
+        assert!(run.disagreements[0].starts_with("f/stated.input"));
     }
 
     /// One document, the stage's answer for it, and where it came from.
     struct Probe {
         origin: String,
+        /// The corpus case it is an argument of (`<case file>/<case id>`).
+        case: Option<String>,
         def: Def,
         /// The document as the implementation's YAML reader gave it, or the
         /// reader's problems.
@@ -1057,10 +1152,9 @@ mod tests {
     impl BothWays {
         fn run(
             schemas: &Schemas,
-            schema: Schema,
+            unstated: &Unstated,
             probes: &[Probe],
         ) -> Self {
-            let unstated = &unstated_codes()[&schema];
             let mut out = BothWays::default();
             let mut seen = BTreeSet::new();
             for p in probes {
@@ -1071,7 +1165,22 @@ mod tests {
                 if !seen.insert(key) {
                     continue;
                 }
-                if !p.stage.is_empty() && p.stage.iter().all(|c| unstated.contains(c)) {
+                if let Some(name) = p.case.as_ref().and_then(|c| unstated.cases.get(c)) {
+                    // A named rule: the schema and the stage disagree on it,
+                    // or the schema states it after all.
+                    if let Ok(doc) = &p.doc
+                        && schemas.is_valid(p.def, &to_json(doc)) == p.stage.is_empty()
+                    {
+                        out.disagreements.push(format!(
+                            "{}: listed under {name}, but the schema and the stage agree; take it off the list",
+                            p.origin
+                        ));
+                    }
+                    out.excluded
+                        .push(format!("{} [{}] ({name})", p.origin, p.stage.join(", ")));
+                    continue;
+                }
+                if !p.stage.is_empty() && p.stage.iter().all(|c| unstated.codes.contains(c)) {
                     out.excluded
                         .push(format!("{} [{}]", p.origin, p.stage.join(", ")));
                     continue;
@@ -1169,6 +1278,11 @@ mod tests {
     /// entry, the case, and the document as read.
     type CorpusDocument = (String, Def, Case, Result<DocNode, Vec<DocProblem>>);
 
+    /// A corpus case as `unstated-rules.yaml` names it.
+    fn case_name(case: &Case) -> String {
+        format!("{}/{}", case.file, case.id)
+    }
+
     /// Every document argument of every corpus case.
     fn corpus_documents() -> Vec<CorpusDocument> {
         let corpus = repository_root().join("conformance");
@@ -1229,6 +1343,7 @@ mod tests {
     /// A probe of the template schema: `doc` read by `parse_template`.
     fn template_probe(
         origin: String,
+        case: Option<String>,
         def: Def,
         doc: Result<DocNode, Vec<DocProblem>>,
     ) -> Probe {
@@ -1238,6 +1353,7 @@ mod tests {
         };
         Probe {
             origin,
+            case,
             def,
             doc,
             stage,
@@ -1250,8 +1366,8 @@ mod tests {
     #[test]
     fn the_template_schema_accepts_what_parse_template_accepts() {
         let mut probes = vec![];
-        for (origin, def, _, doc) in corpus_documents() {
-            probes.push(template_probe(origin, def, doc));
+        for (origin, def, case, doc) in corpus_documents() {
+            probes.push(template_probe(origin, Some(case_name(&case)), def, doc));
         }
         let (examples, problems) = example_documents();
         assert!(problems.is_empty(), "{problems:?}");
@@ -1276,16 +1392,21 @@ mod tests {
             };
             let text = serde_json::to_string(&value).unwrap();
             let doc = read_yaml_tree(&text).map_err(|e| e.into_problems());
-            probes.push(template_probe(format!("examples/{at}"), template, doc));
+            probes.push(template_probe(
+                format!("examples/{at}"),
+                None,
+                template,
+                doc,
+            ));
         }
         for file in flow_files() {
             let text = fs::read_to_string(&file).unwrap();
             let doc = read_yaml_tree(&text).map_err(|e| e.into_problems());
             let name = file.file_name().unwrap().to_string_lossy().into_owned();
-            probes.push(template_probe(format!("flows/{name}"), FLOW, doc));
+            probes.push(template_probe(format!("flows/{name}"), None, FLOW, doc));
         }
         let schemas = Schemas::new();
-        let run = BothWays::run(&schemas, Template, &probes);
+        let run = BothWays::run(&schemas, &unstated_rules()[&Template], &probes);
         println!("{}", run.report(Template, "parse_template"));
         println!("  (examples no template reader reads, left out: {no_reader})");
         assert!(
@@ -1321,13 +1442,14 @@ mod tests {
             };
             probes.push(Probe {
                 origin,
+                case: Some(case_name(&case)),
                 def: contract_def(def),
                 doc,
                 stage,
             });
         }
         let schemas = Schemas::new();
-        let run = BothWays::run(&schemas, Contract, &probes);
+        let run = BothWays::run(&schemas, &unstated_rules()[&Contract], &probes);
         println!("{}", run.report(Contract, "doc_to_ir"));
         assert!(
             run.disagreements.is_empty(),

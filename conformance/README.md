@@ -167,7 +167,10 @@ The expected files of the operations Rust skips are TypeScript's alone until a R
 
 The [schemas](../fdl-book/src/documents/schema.md)' tests read every case's documents too (`fdl-book-snippets` in Rust,
 `@fdl/schema` in TypeScript), and check each schema against its stage on them, both ways: a new case is a new probe for
-them, and a disagreement is a schema's bug or a stage's.
+them, and a disagreement is a schema's bug or a stage's, or a rule no schema can state: such a rule is listed in
+`crates/dev/fdl-book-snippets/snippets/schema/unstated-rules.yaml`, by its problem code, or by name with the ids of
+the cases that show it (`parse-template/a_quoted_inf_is_text_not_an_infinity`), and renaming such a case changes the
+list too.
 
 ## Adding a Case
 
