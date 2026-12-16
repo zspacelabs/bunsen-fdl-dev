@@ -1,0 +1,9 @@
+# conformance/cases/templates.yaml, case a_field_rule_broken_in_the_body_is_left_to_doc_to_ir: template_to_doc.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: accepted
+result:
+  label: |-
+    two
+    lines
+  stages: []

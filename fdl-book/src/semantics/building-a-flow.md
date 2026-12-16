@@ -189,7 +189,7 @@ Blocked = {
   - `origin`: Where the value at `column` was born, if it exists.
   - `rule`: The coercion rule tried for this column, if one applies, and how it went.
   - `fix`: A suggested change, where one exists.
-- `RefusalCase`: Why a column was refused. Each case has one category, the table below's, from the four of [Document Problems](../documents/problems.md#categories): a column that isn't there to read or edit is `absent`, an op row left open is `malformed`, and every other case, a rule of assembly broken, is a `constraint`. The record doesn't hold the category: it follows from the case.
+- `RefusalCase`: Why a column was refused. Each case has one category, the table below's, from the four of [Document Problems](../documents/problems.md#categories): a column that isn't there to read or edit is `absent`, and every other case, a rule of assembly broken (an op row left open among them), is a `constraint`. The record doesn't hold the category: it follows from the case.
   - `New`: A read of a column no earlier stage state has held, the flow's input included.
   - `Gone`: A read of a column that an earlier stage dropped, whether it came from the flow's input or was written by a stage. Its origin is the dropped value's birth.
   - `WeakInput`: A required read of a column optional on the flow's input.
@@ -234,5 +234,5 @@ Blocked = {
 | `ParentOpen` | constraint | stage n+1 edits c inside an open namespace | close the namespace |
 | `OpMismatch` | constraint | select or a target of Tₙ₊₁ disagrees with its op | per the mismatch |
 | `TargetConflict` | constraint | Tₙ₊₁'s edits name c and a path overlapping it (c itself, or inside it), in two of write, update and drop, or two of its op paths overlap; `column` is the containing path | keep one, or edit inside c without editing c |
-| `OpenRow` | malformed | an op row of Tₙ₊₁ is open | set `undeclared: deny` |
+| `OpenRow` | constraint | an op row of Tₙ₊₁ is open | set `undeclared: deny` |
 | `Unmarked` | constraint | stage n+1 names c, and its link l may be absent there, but isn't marked | write c with every Maybe link marked: `l?` |

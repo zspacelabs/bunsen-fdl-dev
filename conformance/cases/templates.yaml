@@ -201,7 +201,25 @@ cases:
     template: {text: "accepts: {columns: {x: &col {type: {sig: f64}}}}\nyields: {columns: {y: *col}}\n"}
     result_equals: {inline: {accepts: {columns: {x: {type: {sig: f64}}}}, yields: {columns: {y: {type: {sig: f64}}}}}}
 
+  - id: a_body_malformed_outside_any_definition
+    why: the template is invalid, so it gives no document; its form, as parse_template reads it, not its field rules
+    operation: template_to_doc
+    template: {inline: {accepts: {columns: {x: {type: {sig: f64}}}}, stagse: []}}
+
+  - id: a_field_rule_broken_in_the_body_is_left_to_doc_to_ir
+    why: a label on two lines; template_to_doc gives the document, which doc_to_ir refuses
+    operation: template_to_doc
+    template: {inline: {label: "two\nlines", stages: []}}
+
   # ── template validity ───────────────────────────────────────────────────
+  - id: a_definitions_value_breaking_a_field_rule_is_invalid
+    why: a definition's value is read as its kind, field rules included; the body's field rules are doc_to_ir's
+    operation: template_validity
+    template:
+      inline:
+        $definitions: {sig: {s: {value: {tensor: {dkind: int, dtype: f32, rank: 1}}}}}
+        accepts: {columns: {x: {type: {sig: {$ref: s}}}}}
+
   - id: a_template_with_unbound_definitions_is_valid
     operation: template_validity
     template:

@@ -1,12 +1,14 @@
-# The shape of fdl documents, as JSON Schema 2020-12, written in YAML and
-# evaluated on YAML. It describes the template form (every document is a
-# template): what parse_template accepts. It checks shape only, as
-# parse_template does: no field rule beyond shape, no name resolution, no
-# contract rule. Checked by `cargo test -p fdl-book-snippets`; included by
-# fdl-book/src/documents/schema.md.
+# The template schema: the form of an fdl template, as JSON Schema 2020-12,
+# written in YAML and evaluated on YAML. Every document is a template, so it
+# describes every document too. It accepts what parse_template accepts: the
+# form ($definitions and {$ref} slots where templates allow them, known keys,
+# kinds, variants, names, paths, dtypes, no rank 0), and nothing more: no
+# field rule (doc_to_ir's, which the contract schema adds), no name resolved
+# (template validity's). Checked by `cargo test -p fdl-book-snippets` and
+# `@fdl/schema`'s tests; included by fdl-book/src/documents/schema.md.
 $schema: https://json-schema.org/draft/2020-12/schema
-$id: urn:fdl:schema:fdl.schema.yaml
-title: fdl document (template form)
+$id: urn:fdl:schema:fdl-template.schema.yaml
+title: fdl template
 $ref: "#/$defs/RowProcessFlowContractTemplateDoc"
 
 $defs:
@@ -26,28 +28,28 @@ $defs:
     description: A path whose links may each be marked `name?`, where its column may be absent.
     type: string
     pattern: "^[A-Za-z_][A-Za-z0-9_]*\\??(\\.[A-Za-z_][A-Za-z0-9_]*\\??)*$"
-  OutPath:
-    description: >-
-      An out path: an op path select builds, or a project's out path. Only its
-      last link may be marked; a namespace above it is constructed Always.
-    type: string
-    pattern: "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*\\??$"
   DKind:
     description: An element kind of a tensor, one of fdl's three.
     enum: [float, int, bool]
   DType:
     description: >-
       A tensor dtype, one of fdl's closed list of fourteen; any other is
-      refused. A dtype's kind (float, int or bool) is the dkind beside it,
-      which doc_to_ir checks.
-    enum: [f64, f32, flex32, f16, bf16, i64, i32, i16, i8, u64, u32, u16, u8, bool]
+      refused. A dtype's kind is the dkind beside it, a field rule the
+      contract schema states.
+    anyOf:
+      - {$ref: "#/$defs/FloatDType"}
+      - {$ref: "#/$defs/IntDType"}
+      - {$ref: "#/$defs/BoolDType"}
+  FloatDType: {description: The dtypes of kind float., enum: [f64, f32, flex32, f16, bf16]}
+  IntDType: {description: The dtypes of kind int., enum: [i64, i32, i16, i8, u64, u32, u16, u8]}
+  BoolDType: {description: The dtype of kind bool., const: bool}
   BoundName:
     description: A process or check name, resolved by a library.
     type: string
     pattern: "^[a-z][a-z0-9_]*(::[a-z][a-z0-9_]*)*$"
   Label:
+    description: A label's form is text; one non-empty line is a field rule.
     type: string
-    pattern: "^[^\\n]+$"
 
   # ── templates ────────────────────────────────────────────────────────────
   Ref:
@@ -68,7 +70,9 @@ $defs:
       config: {type: object, propertyNames: {$ref: "#/$defs/Name"}, additionalProperties: {$ref: "#/$defs/ConfigDefinition"}}
     additionalProperties: false
   Definition:
-    description: "A definition: {description?, value?, bound?, public?}. One not marked public needs a value."
+    description: >-
+      A definition: {description?, value?, bound?, public?}. That one not
+      marked public has a value is a rule of template validity, not of form.
     type: object
     properties:
       description: {type: string}
@@ -76,21 +80,21 @@ $defs:
       bound: true
       public: {type: boolean}
     additionalProperties: false
-    if: {not: {properties: {public: {const: true}}, required: [public]}}
-    then: {required: [value]}
   SigDefinition:    {$ref: "#/$defs/Definition", properties: {value: {$ref: "#/$defs/SigSlot"},    bound: {$ref: "#/$defs/SigSlot"}}}
   TypeDefinition:   {$ref: "#/$defs/Definition", properties: {value: {$ref: "#/$defs/TypeSlot"},   bound: {$ref: "#/$defs/TypeSlot"}}}
   ColumnDefinition: {$ref: "#/$defs/Definition", properties: {value: {$ref: "#/$defs/ColumnSlot"}, bound: {$ref: "#/$defs/ColumnSlot"}}}
   RowDefinition:    {$ref: "#/$defs/Definition", properties: {value: {$ref: "#/$defs/RowSlot"},    bound: {$ref: "#/$defs/RowSlot"}}}
   ConfigDefinition:
+    description: >-
+      A config definition. That it has no bound is a rule of template
+      validity, not of form.
     $ref: "#/$defs/Definition"
-    properties: {value: {$ref: "#/$defs/ConfigSlot"}}
-    not: {required: [bound]}
+    properties: {value: {$ref: "#/$defs/ConfigSlot"}, bound: {$ref: "#/$defs/ConfigSlot"}}
 
   # ── numbers ──────────────────────────────────────────────────────────────
   # JSON has no non-finite numbers, so a YAML reader that hands a document
   # to a JSON Schema validator keeps them as the canonical strings `.inf`,
-  # `-.inf` and `.nan` (serde-saphyr does).
+  # `-.inf` and `.nan`.
   ExtendedNumber:
     description: >-
       An ordered f64: a number, or an infinity in its YAML spelling (`.inf`,
@@ -109,7 +113,8 @@ $defs:
   # An integer literal beyond ±(2⁵³ − 1), here or anywhere, never reaches the
   # schema: the YAML reader refuses it, as it refuses a tag other than the
   # core ones. The schema can't say it: to JSON Schema an integral float
-  # (`1e20`) is an integer too, and the reader keeps float literals.
+  # (`1e20`) is an integer too, and the reader keeps float literals
+  # (unstated-rules.yaml lists it).
   ValueNode:
     description: Free-form data. CBOR's null, booleans, floats, text, arrays and text-keyed maps.
     anyOf:
@@ -149,21 +154,21 @@ $defs:
         additionalProperties: false
   TensorMeta:
     description: >-
-      A tensor's dkind, dtype, and exactly one of rank (that many axes of any
-      size) and shape. No rank 0, for now: burn, the value library, has no
-      rank-0 tensor.
+      A tensor's dkind, dtype, and rank (that many axes of any size) or shape.
+      Exactly one of the two, and the dkind its dtype's kind, are field rules.
+      No rank 0, for now: burn, the value library, has no rank-0 tensor.
     type: object
     properties:
       dkind: {$ref: "#/$defs/DKind"}
       dtype: {$ref: "#/$defs/DType"}
-      rank: {type: integer, minimum: 1}
+      rank: {$ref: "#/$defs/DocumentNatural", minimum: 1}
       shape: {type: array, minItems: 1, items: {$ref: "#/$defs/AxisSize"}}
     required: [dkind, dtype]
-    oneOf: [{required: [rank]}, {required: [shape]}]
+    anyOf: [{required: [rank]}, {required: [shape]}]
     additionalProperties: false
   AxisSize:
     description: One axis of a tensor sig, a fixed size or _ (any size).
-    anyOf: [{type: integer, minimum: 0}, {const: _}]
+    anyOf: [{$ref: "#/$defs/DocumentNatural"}, {const: _}]
   TensorSig:
     type: object
     properties: {tensor: {$ref: "#/$defs/TensorMeta"}}
@@ -183,6 +188,10 @@ $defs:
     type: integer
     minimum: -9007199254740991
     maximum: 9007199254740991
+  DocumentNatural:
+    description: A non-negative DocumentInt.
+    $ref: "#/$defs/DocumentInt"
+    minimum: 0
   IntLimits:
     anyOf:
       - {type: "null"}
@@ -194,20 +203,21 @@ $defs:
       - {type: "null"}
       - type: object
         properties:
-          min: {$ref: "#/$defs/DocumentInt", minimum: 0}
-          max: {$ref: "#/$defs/DocumentInt", minimum: 0}
+          min: {$ref: "#/$defs/DocumentNatural"}
+          max: {$ref: "#/$defs/DocumentNatural"}
         additionalProperties: false
   FloatLimits:
+    description: An f64's limits. Its form takes any FloatNumber; no NaN limit is a field rule.
     anyOf:
       - {type: "null"}
       - type: object
-        properties: {min: {$ref: "#/$defs/ExtendedNumber"}, max: {$ref: "#/$defs/ExtendedNumber"}, finite: {type: boolean}}
+        properties: {min: {$ref: "#/$defs/FloatNumber"}, max: {$ref: "#/$defs/FloatNumber"}, finite: {type: boolean}}
         additionalProperties: false
   LenLimits:
     anyOf:
       - {type: "null"}
       - type: object
-        properties: {min_len: {type: integer, minimum: 0}, max_len: {type: integer, minimum: 0}}
+        properties: {min_len: {$ref: "#/$defs/DocumentNatural"}, max_len: {$ref: "#/$defs/DocumentNatural"}}
         additionalProperties: false
 
   # ── types, columns, rows ─────────────────────────────────────────────────
@@ -224,7 +234,9 @@ $defs:
   TypeSlot:
     anyOf: [{$ref: "#/$defs/Ref"}, {$ref: "#/$defs/ValueType"}]
   ValueType:
-    description: Exactly one of sig (with checks), row, list.
+    description: >-
+      At least one of sig (with checks), row and list. Exactly one, and checks
+      only beside sig, are field rules.
     type: object
     properties:
       sig: {$ref: "#/$defs/SigSlot"}
@@ -232,19 +244,13 @@ $defs:
       row: {$ref: "#/$defs/RowSlot"}
       list: {$ref: "#/$defs/List"}
     additionalProperties: false
-    oneOf:
-      - required: [sig]
-        not: {anyOf: [{required: [row]}, {required: [list]}]}
-      - required: [row]
-        not: {anyOf: [{required: [sig]}, {required: [list]}, {required: [checks]}]}
-      - required: [list]
-        not: {anyOf: [{required: [sig]}, {required: [row]}, {required: [checks]}]}
+    anyOf: [{required: [sig]}, {required: [row]}, {required: [list]}]
   List:
     type: object
     properties:
       of: {$ref: "#/$defs/TypeSlot"}
-      min_len: {type: integer, minimum: 0}
-      max_len: {type: integer, minimum: 0}
+      min_len: {$ref: "#/$defs/DocumentNatural"}
+      max_len: {$ref: "#/$defs/DocumentNatural"}
       checks: {$ref: "#/$defs/Checks"}
     required: [of]
     additionalProperties: false
@@ -287,16 +293,15 @@ $defs:
     additionalProperties: false
   OutToOuter:
     description: >-
-      out path ← outer path, for select (op paths) and project (out paths). A
-      string value is the outer path. A map value constructs the namespace its
-      key names, Always (its key takes no `?`), and holds that namespace's
-      entries: `{x: {a: w}}` is `{x.a: w}`.
+      out path ← outer path, for select and take (op paths) and project (out
+      paths). A string value is the outer path. A map value constructs the
+      namespace its key names, and holds that namespace's entries: `{x: {a:
+      w}}` is `{x.a: w}`. Where a mark may stand in an out path, and that a
+      constructed namespace holds an entry, are field rules.
     type: object
-    propertyNames: {$ref: "#/$defs/OutPath"}
-    patternProperties:
-      "\\?$": {$ref: "#/$defs/MarkedPath"}
+    propertyNames: {$ref: "#/$defs/MarkedPath"}
     additionalProperties:
-      anyOf: [{$ref: "#/$defs/MarkedPath"}, {$ref: "#/$defs/OutToOuter", minProperties: 1}]
+      anyOf: [{$ref: "#/$defs/MarkedPath"}, {$ref: "#/$defs/OutToOuter"}]
   OuterToOp:
     description: outer path ← op path, for write and update; each link of either may be marked.
     type: object
@@ -314,25 +319,13 @@ $defs:
           Written-form shorthand: `take: {k: v}` is `select: {k: v}, drop: [v]`,
           marks and all. doc_to_ir expands it; the writer never emits it.
         $ref: "#/$defs/OutToOuter"
-      drop: {type: array, items: {$ref: "#/$defs/MarkedPath"}, uniqueItems: true}
+      drop: {type: array, items: {$ref: "#/$defs/MarkedPath"}}
       write: {$ref: "#/$defs/OuterToOp"}
       update: {$ref: "#/$defs/OuterToOp"}
       op: {$ref: "#/$defs/Op"}
       project: {$ref: "#/$defs/OutToOuter"}
       carry: {type: boolean}
     additionalProperties: false
-    dependentRequired:
-      carry: [project]
-    if: {required: [project]}
-    then:
-      not:
-        anyOf:
-          - {required: [select]}
-          - {required: [take]}
-          - {required: [drop]}
-          - {required: [write]}
-          - {required: [update]}
-          - {required: [op]}
   RowProcessFlowContractTemplateDoc:
     type: object
     properties:
@@ -354,102 +347,4 @@ $defs:
       $definitions: {$ref: "#/$defs/Definitions"}
       accepts: {$ref: "#/$defs/RowSlot"}
       yields: {$ref: "#/$defs/RowSlot"}
-    additionalProperties: false
-  InputEditPolicy:
-    anyOf:
-      - enum: [deny, allow]
-      - type: object
-        properties: {named: {type: array, items: {$ref: "#/$defs/Name"}, uniqueItems: true}}
-        required: [named]
-        additionalProperties: false
-  AssemblyRules:
-    type: object
-    properties:
-      extend: {$ref: "#/$defs/InputEditPolicy"}
-      strengthen: {$ref: "#/$defs/InputEditPolicy"}
-    additionalProperties: false
-
-  # ── descriptions ─────────────────────────────────────────────────────────
-  RowDescription:
-    type: object
-    propertyNames: {$ref: "#/$defs/Name"}
-    additionalProperties: {$ref: "#/$defs/ValueDescription"}
-  ValueDescription:
-    oneOf:
-      - enum: [unit, bool, i64, u64, f64, string, value_node]
-      - type: object
-        properties:
-          tensor: {$ref: "#/$defs/Shaped"}
-        required: [tensor]
-        additionalProperties: false
-      - type: object
-        properties:
-          tensor_data: {$ref: "#/$defs/Shaped"}
-        required: [tensor_data]
-        additionalProperties: false
-      - type: object
-        properties:
-          ext:
-            type: object
-            properties: {type_name: {type: string, minLength: 1}}
-            required: [type_name]
-            additionalProperties: false
-        required: [ext]
-        additionalProperties: false
-      - type: object
-        properties: {row: {$ref: "#/$defs/RowDescription"}}
-        required: [row]
-        additionalProperties: false
-      - type: object
-        properties: {list: {type: array, items: {$ref: "#/$defs/ValueDescription"}}}
-        required: [list]
-        additionalProperties: false
-  Shaped:
-    description: A tensor's or tensor data's metadata. No rank 0, for now, as TensorMeta.
-    type: object
-    properties:
-      dkind: {$ref: "#/$defs/DKind"}
-      dtype: {$ref: "#/$defs/DType"}
-      shape: {type: array, minItems: 1, items: {type: integer, minimum: 0}}
-    required: [dkind, dtype, shape]
-    additionalProperties: false
-
-  # ── refusal records ──────────────────────────────────────────────────────
-  AppendRefusal:
-    description: A refused column of an append, in serde form (Building a flow, Refusal records).
-    type: object
-    properties:
-      stage: {type: integer, minimum: 1}
-      column: {$ref: "#/$defs/Path"}
-      case:
-        enum: [new, gone, weak_input, weak_stage, wrong_type, write_declared, update_undeclared,
-               drop_undeclared, parent_weak, parent_open, op_mismatch, target_conflict, open_row, unmarked]
-      origin:
-        anyOf:
-          - const: entry
-          - type: object
-            properties: {stage: {type: integer, minimum: 1}}
-            required: [stage]
-            additionalProperties: false
-      rule:
-        type: object
-        properties:
-          edit:
-            oneOf:
-              - {type: object, properties: {extend: {$ref: "#/$defs/Column"}}, required: [extend], additionalProperties: false}
-              - {type: object, properties: {strengthen: {$ref: "#/$defs/Column"}}, required: [strengthen], additionalProperties: false}
-          permitted: {type: boolean}
-          blocked:
-            type: array
-            items:
-              type: object
-              properties:
-                stage: {type: integer, minimum: 1}
-                why: {type: string}
-              required: [stage, why]
-              additionalProperties: false
-        required: [edit, permitted, blocked]
-        additionalProperties: false
-      fix: {type: string}
-    required: [stage, column, case]
     additionalProperties: false

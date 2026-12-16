@@ -1,0 +1,7 @@
+# conformance/cases/doc-to-ir.yaml, case checks_on_a_row: doc_to_ir.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: refused
+problems:
+  - path: columns.x.type.checks
+    code: misplaced_key

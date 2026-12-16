@@ -6,7 +6,7 @@
  * instead.
  */
 import type { ReadError } from "@fdl/model";
-import { ROOT_DEFINITION } from "@fdl/schema";
+import { ROOT_DEFINITIONS } from "@fdl/schema";
 import { type InterfaceEntry, templateInterface, templateSignature, templateToDoc } from "@fdl/templates";
 import { type Parsed, type Problem, parseText, readProblems, schemaProblems, toYaml } from "./doc";
 
@@ -28,7 +28,7 @@ export interface InterfaceView extends InterfaceEntry {
 
 export interface TemplateView {
   readonly yamlError: string | null;
-  /** The template against the schema's root definition. */
+  /** The template against the template schema's root definition. */
   readonly schema: readonly Problem[];
   readonly entries: readonly InterfaceView[];
   /** Why the template has no interface and no signature: its validity problems; empty for a valid template. */
@@ -77,7 +77,7 @@ export function templateView(text: string, overrides: ReadonlyMap<string, Overri
   const signature = invalid.length ? null : templateSignature(parsed.value);
   return {
     yamlError: null,
-    schema: schemaProblems(ROOT_DEFINITION, parsed.value),
+    schema: schemaProblems("template", ROOT_DEFINITIONS.template, parsed.value),
     entries,
     invalid: readProblems(invalid),
     resolved: toYaml(doc),

@@ -286,6 +286,9 @@ importers:
         specifier: 8.20.0
         version: 8.20.0
     devDependencies:
+      '@fdl/model':
+        specifier: workspace:*
+        version: link:../model
       '@fdl/yaml':
         specifier: workspace:*
         version: link:../yaml

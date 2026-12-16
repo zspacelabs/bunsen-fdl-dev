@@ -55,9 +55,10 @@ pub fn parse_template<T: TemplateRoot>(text: &str) -> Result<ParsedTemplate<T>, 
 ///
 /// It checks the form: every key known (`$ref` and `$definitions` where
 /// templates allow them), every variant a case, every value of the kind its
-/// field takes, every definition a record; and the rules read off one node
-/// (names, dtypes and their kinds, no rank 0). It resolves no name: that is
-/// [`template_validity`].
+/// field takes, every definition a record, every spelling (names, paths,
+/// dtypes and dkinds on fdl's lists, no rank 0). It applies no field rule
+/// (a dkind against its dtype, `rank` beside `shape`, limits in order): those
+/// are `doc_to_ir`'s. It resolves no name: that is [`template_validity`].
 ///
 /// # Errors
 ///

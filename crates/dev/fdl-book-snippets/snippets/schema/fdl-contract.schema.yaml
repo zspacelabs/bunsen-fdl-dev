@@ -1,0 +1,269 @@
+# The contract schema: fdl's documents, as JSON Schema 2020-12, written in
+# YAML and evaluated on YAML. It accepts what doc_to_ir accepts: a resolved
+# document (no $definitions, no {$ref} slot) of the template schema's form,
+# whose Doc types' field rules hold, as far as JSON Schema can state them
+# (the book's Schema page lists the rest). It also holds the other written
+# forms fdl reads and writes beside documents: descriptions, assembly rules,
+# refusal records.
+#
+# Each Doc type is its template form, $ref'd from the template schema, and
+# narrowed: its slots to the Doc types (a {$ref} map is none of them), no
+# $definitions, and its field rules. So the two can't disagree on form.
+# Checked by `cargo test -p fdl-book-snippets` and `@fdl/schema`'s tests;
+# included by fdl-book/src/documents/schema.md.
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: urn:fdl:schema:fdl-contract.schema.yaml
+title: fdl document (contract)
+$ref: "#/$defs/RowProcessFlowContractDoc"
+
+$defs:
+  # ── shared with the template schema ──────────────────────────────────────
+  Name: {$ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/Name"}
+  Path: {$ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/Path"}
+  DKind: {$ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/DKind"}
+  DType: {$ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/DType"}
+  ExtendedNumber: {$ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/ExtendedNumber"}
+  ValueNode: {$ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/ValueNode"}
+
+  # ── field rules of one node ──────────────────────────────────────────────
+  Label:
+    description: One non-empty line.
+    type: string
+    pattern: "^[^\\r\\n]*\\S[^\\r\\n]*$"
+  OutPath:
+    description: >-
+      An out path: an op path select or take builds, or a project's out
+      path. Only its last link may be marked; a namespace above it is
+      constructed Always.
+    type: string
+    pattern: "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*\\??$"
+  ElementOfItsKind:
+    description: A tensor's dkind is its dtype's kind.
+    anyOf:
+      - properties:
+          dkind: {const: float}
+          dtype: {$ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/FloatDType"}
+      - properties:
+          dkind: {const: int}
+          dtype: {$ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/IntDType"}
+      - properties:
+          dkind: {const: bool}
+          dtype: {$ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/BoolDType"}
+
+  # ── sigs ─────────────────────────────────────────────────────────────────
+  SigDoc:
+    $ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/Sig"
+    properties:
+      tensor: {$ref: "#/$defs/TensorMetaDoc"}
+      tensor_data: {$ref: "#/$defs/TensorMetaDoc"}
+      f64:
+        description: No NaN limit, which lies within no order.
+        anyOf:
+          - {type: "null"}
+          - properties: {min: {$ref: "#/$defs/ExtendedNumber"}, max: {$ref: "#/$defs/ExtendedNumber"}}
+  TensorMetaDoc:
+    description: Exactly one of rank and shape; the dkind its dtype's kind.
+    $ref: "#/$defs/ElementOfItsKind"
+    not: {required: [rank, shape]}
+
+  # ── types, columns, rows ─────────────────────────────────────────────────
+  CheckRefDoc: {$ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/CheckRef"}
+  ValueTypeDoc:
+    description: Exactly one of sig (with checks), row and list.
+    $ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/ValueType"
+    properties:
+      sig: {$ref: "#/$defs/SigDoc"}
+      row: {$ref: "#/$defs/RowContractDoc"}
+      list: {$ref: "#/$defs/ListDoc"}
+    oneOf:
+      - required: [sig]
+        not: {anyOf: [{required: [row]}, {required: [list]}]}
+      - required: [row]
+        not: {anyOf: [{required: [sig]}, {required: [list]}, {required: [checks]}]}
+      - required: [list]
+        not: {anyOf: [{required: [sig]}, {required: [row]}, {required: [checks]}]}
+  ListDoc:
+    $ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/List"
+    properties:
+      of: {$ref: "#/$defs/ValueTypeDoc"}
+  ColumnContractDoc:
+    $ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/Column"
+    properties:
+      type: {$ref: "#/$defs/ValueTypeDoc"}
+  RowContractDoc:
+    $ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/RowContract"
+    not: {required: [$definitions]}
+    properties:
+      columns: {additionalProperties: {$ref: "#/$defs/ColumnContractDoc"}}
+  RowProcessContractDoc:
+    $ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/RowProcessContract"
+    properties:
+      accepts: {$ref: "#/$defs/RowContractDoc"}
+      yields: {$ref: "#/$defs/RowContractDoc"}
+
+  # ── transactions and flows ───────────────────────────────────────────────
+  RowTransactionOpDoc:
+    description: A config configures a process.
+    $ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/Op"
+    properties:
+      accepts: {$ref: "#/$defs/RowContractDoc"}
+      yields: {$ref: "#/$defs/RowContractDoc"}
+    dependentRequired:
+      config: [process]
+  OutPathsDoc:
+    description: >-
+      select, take or project, with its marks where they may stand: an out
+      path is marked on its last link only, a key whose value is a map (a
+      namespace it constructs, Always) takes no mark, and that map holds at
+      least one entry.
+    type: object
+    propertyNames: {$ref: "#/$defs/OutPath"}
+    patternProperties:
+      "\\?$": {type: string}
+    additionalProperties:
+      anyOf: [{type: string}, {$ref: "#/$defs/OutPathsDoc", minProperties: 1}]
+  RowTransactionContractDoc:
+    description: >-
+      project stands alone, beside only label, description and carry; carry
+      only with project. A path dropped twice as written is refused here; a
+      path written twice in other ways is a rule the schema can't state.
+    $ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/RowTransactionContractTemplateDoc"
+    not: {required: [$definitions]}
+    properties:
+      label: {$ref: "#/$defs/Label"}
+      select: {$ref: "#/$defs/OutPathsDoc"}
+      take: {$ref: "#/$defs/OutPathsDoc"}
+      drop: {uniqueItems: true}
+      op: {$ref: "#/$defs/RowTransactionOpDoc"}
+      project: {$ref: "#/$defs/OutPathsDoc"}
+    dependentRequired:
+      carry: [project]
+    if: {required: [project]}
+    then:
+      not:
+        anyOf:
+          - {required: [select]}
+          - {required: [take]}
+          - {required: [drop]}
+          - {required: [write]}
+          - {required: [update]}
+          - {required: [op]}
+  RowProcessFlowContractDoc:
+    $ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/RowProcessFlowContractTemplateDoc"
+    not: {required: [$definitions]}
+    properties:
+      label: {$ref: "#/$defs/Label"}
+      accepts: {$ref: "#/$defs/RowContractDoc"}
+      yields: {$ref: "#/$defs/RowContractDoc"}
+      stages: {items: {$ref: "#/$defs/RowTransactionContractDoc"}}
+  RowProcessSignatureDoc:
+    description: A flow without its stages (RowProcessSignature).
+    $ref: "urn:fdl:schema:fdl-template.schema.yaml#/$defs/RowProcessSignatureTemplateDoc"
+    not: {required: [$definitions]}
+    properties:
+      label: {$ref: "#/$defs/Label"}
+      accepts: {$ref: "#/$defs/RowContractDoc"}
+      yields: {$ref: "#/$defs/RowContractDoc"}
+
+  # ── assembly rules ───────────────────────────────────────────────────────
+  InputEditPolicyDoc:
+    anyOf:
+      - enum: [deny, allow]
+      - type: object
+        properties: {named: {type: array, items: {$ref: "#/$defs/Name"}, uniqueItems: true}}
+        required: [named]
+        additionalProperties: false
+  AssemblyRulesDoc:
+    type: object
+    properties:
+      extend: {$ref: "#/$defs/InputEditPolicyDoc"}
+      strengthen: {$ref: "#/$defs/InputEditPolicyDoc"}
+    additionalProperties: false
+
+  # ── descriptions ─────────────────────────────────────────────────────────
+  RowDescriptionDoc:
+    type: object
+    propertyNames: {$ref: "#/$defs/Name"}
+    additionalProperties: {$ref: "#/$defs/ValueDescriptionDoc"}
+  ValueDescriptionDoc:
+    oneOf:
+      - enum: [unit, bool, i64, u64, f64, string, value_node]
+      - type: object
+        properties:
+          tensor: {$ref: "#/$defs/Shaped"}
+        required: [tensor]
+        additionalProperties: false
+      - type: object
+        properties:
+          tensor_data: {$ref: "#/$defs/Shaped"}
+        required: [tensor_data]
+        additionalProperties: false
+      - type: object
+        properties:
+          ext:
+            type: object
+            properties: {type_name: {type: string, minLength: 1}}
+            required: [type_name]
+            additionalProperties: false
+        required: [ext]
+        additionalProperties: false
+      - type: object
+        properties: {row: {$ref: "#/$defs/RowDescriptionDoc"}}
+        required: [row]
+        additionalProperties: false
+      - type: object
+        properties: {list: {type: array, items: {$ref: "#/$defs/ValueDescriptionDoc"}}}
+        required: [list]
+        additionalProperties: false
+  Shaped:
+    description: >-
+      A tensor's or tensor data's metadata, its dkind its dtype's kind. No
+      rank 0, for now, as a sig.
+    type: object
+    properties:
+      dkind: {$ref: "#/$defs/DKind"}
+      dtype: {$ref: "#/$defs/DType"}
+      shape: {type: array, minItems: 1, items: {type: integer, minimum: 0}}
+    required: [dkind, dtype, shape]
+    additionalProperties: false
+    $ref: "#/$defs/ElementOfItsKind"
+
+  # ── refusal records ──────────────────────────────────────────────────────
+  AppendRefusal:
+    description: A refused column of an append, in serde form (Building a flow, Refusal records).
+    type: object
+    properties:
+      stage: {type: integer, minimum: 1}
+      column: {$ref: "#/$defs/Path"}
+      case:
+        enum: [new, gone, weak_input, weak_stage, wrong_type, write_declared, update_undeclared,
+               drop_undeclared, parent_weak, parent_open, op_mismatch, target_conflict, open_row, unmarked]
+      origin:
+        anyOf:
+          - const: entry
+          - type: object
+            properties: {stage: {type: integer, minimum: 1}}
+            required: [stage]
+            additionalProperties: false
+      rule:
+        type: object
+        properties:
+          edit:
+            oneOf:
+              - {type: object, properties: {extend: {$ref: "#/$defs/ColumnContractDoc"}}, required: [extend], additionalProperties: false}
+              - {type: object, properties: {strengthen: {$ref: "#/$defs/ColumnContractDoc"}}, required: [strengthen], additionalProperties: false}
+          permitted: {type: boolean}
+          blocked:
+            type: array
+            items:
+              type: object
+              properties:
+                stage: {type: integer, minimum: 1}
+                why: {type: string}
+              required: [stage, why]
+              additionalProperties: false
+        required: [edit, permitted, blocked]
+        additionalProperties: false
+      fix: {type: string}
+    required: [stage, column, case]
+    additionalProperties: false

@@ -157,7 +157,7 @@ problem_codes! {
     /// A `$definitions` block inside a caller's value.
     DefinitionsInCallerValue = "definitions_in_caller_value", Malformed;
     /// A flow's input or output allows undeclared columns.
-    OpenFlowRow = "open_flow_row", Malformed;
+    OpenFlowRow = "open_flow_row", Constraint;
     /// A column the flow's output requires, which the last stage's row
     /// doesn't declare.
     OutputAbsent = "output_absent", Absent;

@@ -1,0 +1,9 @@
+# conformance/cases/templates.yaml, case a_definitions_value_breaking_a_field_rule_is_invalid: template_validity.
+# Written by a runner's bless mode (TypeScript: pnpm run conformance:bless). Change the case or the
+# implementation, then bless and review the diff; don't edit this file by hand.
+outcome: refused
+problems:
+  - path: $definitions.sig.s.value.tensor.dkind
+    code: dkind_mismatch
+    related:
+      - $definitions.sig.s.value.tensor.dtype

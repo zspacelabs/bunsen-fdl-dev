@@ -23,9 +23,10 @@ use crate::{
 /// - `check_kind` applies the book's field rules for the definition kinds'
 ///   documents: a type has no more than one of `sig`, `row` and `list`
 ///   (`field_conflict`), and `checks` only beside `sig` (`misplaced_key`); a
-///   tensor sig has no more than one of `rank` and `shape` (`field_conflict`);
-///   limits are in order (`min_above_max`) and no `f64` limit is NaN
-///   (`nan_limit`). At any depth.
+///   tensor sig's dkind is its dtype's kind (`dkind_mismatch`, related: the
+///   dtype), and it has no more than one of `rank` and `shape`
+///   (`field_conflict`); limits are in order (`min_above_max`) and no `f64`
+///   limit is NaN (`nan_limit`). At any depth.
 /// - `fits` is the book's fit (Building a Flow, Fit): a sig's kind, ext type
 ///   name, and a tensor's dkind, dtype and rank are exact; axis sizes and
 ///   limits fit by inclusion; a column that may be absent doesn't fit one that
@@ -49,12 +50,29 @@ fn check_sig(
 ) {
     let p = path.key(sig.tag());
     match sig {
-        SigDoc::Tensor(t) | SigDoc::TensorData(t) if t.rank.is_some() && t.shape.is_some() => {
-            out.push(problem(
-                p,
-                DocProblemCode::FieldConflict,
-                "a tensor sig takes exactly one of rank and shape",
-            ));
+        SigDoc::Tensor(t) | SigDoc::TensorData(t) => {
+            if t.dtype.dkind() != t.dkind {
+                out.push(
+                    problem(
+                        p.key("dkind"),
+                        DocProblemCode::DkindMismatch,
+                        &format!(
+                            "dtype {} is of kind {}, not {}",
+                            t.dtype.name(),
+                            t.dtype.dkind().name(),
+                            t.dkind.name()
+                        ),
+                    )
+                    .with_related(vec![p.key("dtype")]),
+                );
+            }
+            if t.rank.is_some() && t.shape.is_some() {
+                out.push(problem(
+                    p,
+                    DocProblemCode::FieldConflict,
+                    "a tensor sig takes exactly one of rank and shape",
+                ));
+            }
         }
         SigDoc::I64 {
             min: Some(lo),
@@ -384,6 +402,15 @@ mod tests {
             )),
             [at("v.tensor", FieldConflict)]
         );
+        assert_eq!(
+            checked(&sig("{tensor_data: {dkind: int, dtype: f32, rank: 1}}")),
+            [at("v.tensor_data.dkind", DkindMismatch)]
+        );
+        let problems = StandInDefinitionJudge.check_kind(
+            &sig("{tensor: {dkind: bool, dtype: u8, rank: 1}}"),
+            &DocPath::parse("v"),
+        );
+        assert_eq!(problems[0].related, [DocPath::parse("v.tensor.dtype")]);
         assert_eq!(
             checked(&ty("{sig: f64, row: {}}")),
             [at("v", FieldConflict)]

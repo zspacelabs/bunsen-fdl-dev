@@ -1,12 +1,14 @@
 [package]
 name = "fdl-book-snippets"
-description = "The YAML the fdl book includes: its annotated examples and its JSON Schema. `cargo test` checks every example against the schema, so the book's documents cannot drift from it."
+description = "The YAML the fdl book includes: its annotated examples and its two JSON Schemas (templates, contracts). `cargo test` checks every example against them, and each schema against its reading stage both ways, so neither can drift."
 publish = false
 edition.workspace = true
 rust-version.workspace = true
 version.workspace = true
 
 [dev-dependencies]
+bunsen-fdl-templates = { path = "../../public/bunsen-fdl-templates" }
+fdl-conformance = { path = "../fdl-conformance" }
 jsonschema = { workspace = true }
 serde_json = { workspace = true }
 serde-saphyr = { workspace = true }

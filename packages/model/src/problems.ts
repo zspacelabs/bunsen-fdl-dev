@@ -67,7 +67,7 @@ export const PROBLEM_CODES = {
   depends_on_itself: "constraint",
   outside_bound: "constraint",
   // Validating a flow.
-  open_flow_row: "malformed",
+  open_flow_row: "constraint",
   output_absent: "absent",
   output_unfit: "constraint",
 } as const satisfies Readonly<Record<string, ProblemCategory>>;
@@ -76,13 +76,40 @@ export const PROBLEM_CODES = {
 export type ProblemCode = keyof typeof PROBLEM_CODES;
 
 /**
+ * The codes of the Doc types' field rules: what `doc_to_ir` checks beyond a
+ * document's form, and `parse_template` doesn't. The model's readers check
+ * form and field rules in one pass; a reading stage that is form alone
+ * (`parse_template`, and `template_to_doc`'s check of the document it gives)
+ * leaves these out of what they report. Each is raised only for a field rule.
+ */
+export const FIELD_RULE_CODES: ReadonlySet<ProblemCode> = new Set<ProblemCode>([
+  "misplaced_key",
+  "field_conflict",
+  "misplaced_mark",
+  "empty_namespace",
+  "not_one_line",
+  "dkind_mismatch",
+  "min_above_max",
+  "nan_limit",
+  "shape_mismatch",
+  "duplicate_path",
+  "mark_conflict",
+  "duplicate_name",
+]);
+
+/** The problems of `errs` a form-only reading reports: those not of a field rule ({@link FIELD_RULE_CODES}). */
+export function formProblems<P extends { readonly code: string }>(errs: readonly P[]): P[] {
+  return errs.filter((e) => !FIELD_RULE_CODES.has(e.code as ProblemCode));
+}
+
+/**
  * The category of each case of a refusal record (`apply`, `append`, assembly
  * and validation). A record doesn't carry it: it is a function of the case,
  * looked up here.
  *
- * A read or an edit of a column that isn't there is `absent`; an op row left
- * open is `malformed`, as an open flow row is; every other case is a rule of
- * assembly broken, a `constraint`.
+ * A read or an edit of a column that isn't there is `absent`; every other
+ * case is a rule of assembly broken, a `constraint`, an op row left open
+ * included, as an open flow row is.
  */
 export const REFUSAL_CASES = {
   new: "absent",
@@ -97,6 +124,6 @@ export const REFUSAL_CASES = {
   parent_open: "constraint",
   op_mismatch: "constraint",
   target_conflict: "constraint",
-  open_row: "malformed",
+  open_row: "constraint",
   unmarked: "constraint",
 } as const satisfies Readonly<Record<RefusalCase, ProblemCategory>>;

@@ -37,7 +37,7 @@ import {
   valueIds,
   valueIdText,
 } from "@fdl/model";
-import { ROOT_DEFINITION } from "@fdl/schema";
+import { ROOT_DEFINITIONS } from "@fdl/schema";
 import { DEFINITION_KINDS, type DefinitionKind, templateToDoc } from "@fdl/templates";
 import { type Parsed, type Problem, parseText, schemaProblems, toYaml } from "./doc";
 import { type StageActions, stageActions } from "./flows";
@@ -355,7 +355,8 @@ export function appendView(s: AppendState): AppendView {
     else if (at.part === "yields") yieldsProblems.push(problem);
     else other.push(problem);
   };
-  for (const p of schemaProblems(ROOT_DEFINITION, doc)) file(p.path === "(root)" ? "" : p.path, p.message);
+  for (const p of schemaProblems("template", ROOT_DEFINITIONS.template, doc))
+    file(p.path === "(root)" ? "" : p.path, p.message);
   for (const e of errs) file(e.path === "(root)" ? "" : e.path, e.message);
   parts.layers.forEach((l, i) => {
     if (!l.ok) layerProblems[i]?.unshift({ path: "(text)", message: l.error });

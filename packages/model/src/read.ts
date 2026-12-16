@@ -198,11 +198,26 @@ function readMarkedPath(x: unknown, path: string, errs: ReadError[], form: PathF
  */
 const NO_RANK_ZERO = "no rank 0, for now: burn, the value library, has no rank-0 tensor; give it at least one axis";
 
-function readRank(x: unknown, path: string, errs: ReadError[]): number | null {
+/**
+ * A non-negative integer of a document's form (a rank, an axis, a length):
+ * an integer, or a float with no fraction, within ±(2⁵³ − 1), as every
+ * integer a document holds. One past the bound is `integer_out_of_range`;
+ * anything else not a non-negative integer, `wrong_kind`.
+ */
+function readNatural(x: unknown, path: string, errs: ReadError[], wanted: string): number | null {
   if (!Number.isInteger(x) || (x as number) < 0) {
-    err(errs, path, "wrong_kind", "rank must be a positive integer");
+    err(errs, path, "wrong_kind", wanted);
     return null;
   }
+  if (!isDocumentInteger(x)) {
+    err(errs, path, "integer_out_of_range", `${x} is outside ±(2⁵³ − 1), the integers a document may hold for now`);
+    return null;
+  }
+  return x as number;
+}
+
+function readRank(x: unknown, path: string, errs: ReadError[]): number | null {
+  if (readNatural(x, path, errs, "rank must be a positive integer") === null) return null;
   if (x === 0) {
     err(errs, path, "rank_zero", NO_RANK_ZERO);
     return null;
@@ -223,8 +238,12 @@ function readShape(x: unknown, path: string, errs: ReadError[]): AxisSize[] | nu
   const out: AxisSize[] = [];
   let ok = true;
   x.forEach((a, i) => {
-    if (a === "_" || (Number.isInteger(a) && (a as number) >= 0)) out.push(a as AxisSize);
-    else {
+    if (a === "_") out.push(a);
+    else if (typeof a === "number") {
+      const n = readNatural(a, `${path}[${i}]`, errs, "an axis is a non-negative integer or _");
+      if (n === null) ok = false;
+      else out.push(n);
+    } else {
       if (typeof a === "string") {
         err(
           errs,
@@ -324,6 +343,11 @@ export function readSig(x: unknown, path: string, errs: ReadError[]): Sig | null
   if ((body.rank === undefined) === (body.shape === undefined)) {
     const code = body.rank === undefined ? "missing_field" : "field_conflict";
     err(errs, p, code, "a tensor sig takes exactly one of rank and shape");
+    // A field rule: both are still read, so their form problems are found.
+    if (code === "field_conflict") {
+      readShape(body.shape, joinPath(p, "shape"), errs);
+      readRank(body.rank, joinPath(p, "rank"), errs);
+    }
   } else if (body.shape !== undefined) {
     shape = readShape(body.shape, joinPath(p, "shape"), errs);
   } else {
@@ -359,7 +383,7 @@ function readLimits(kind: ScalarKind, body: unknown, p: string, errs: ReadError[
     if (!good) {
       err(errs, joinPath(p, k), "wrong_kind", `${k} has the wrong type for ${kind}`);
       ok = false;
-    } else if ((kind === "i64" || kind === "u64") && !isDocumentInteger(x)) {
+    } else if (k !== "finite" && kind !== "f64" && !isDocumentInteger(x)) {
       err(
         errs,
         joinPath(p, k),
@@ -459,7 +483,12 @@ export function readValueType(x: unknown, path: string, errs: ReadError[]): Valu
   const hasRow = "row" in x;
   const hasList = "list" in x;
   if (Number(hasSig) + Number(hasRow) + Number(hasList) > 1) {
+    // A field rule: each part is still read, so its form problems are found.
     err(errs, path, "field_conflict", "a type is one of a leaf (sig), a row or a list");
+    if (hasSig) readSig(x.sig, joinPath(path, "sig"), errs);
+    if (hasSig || "checks" in x) readChecks(x.checks, joinPath(path, "checks"), errs);
+    if (hasRow) readRowContract(x.row, joinPath(path, "row"), errs);
+    if (hasList) readList(x.list, joinPath(path, "list"), errs);
     return null;
   }
   if (!hasSig && !hasRow && !hasList) {
@@ -499,10 +528,9 @@ function readList(x: unknown, path: string, errs: ReadError[]): ValueType | null
   for (const k of ["min_len", "max_len"] as const) {
     const n = x[k];
     if (n === undefined || n === null) continue;
-    if (!Number.isInteger(n) || (n as number) < 0) {
-      err(errs, joinPath(path, k), "wrong_kind", `${k} is a non-negative integer`);
-      ok = false;
-    } else len[k] = n as number;
+    const m = readNatural(n, joinPath(path, k), errs, `${k} is a non-negative integer`);
+    if (m === null) ok = false;
+    else len[k] = m;
   }
   if (len.min_len !== undefined && len.max_len !== undefined && len.min_len > len.max_len) {
     err(errs, path, "min_above_max", "min_len is above max_len");
@@ -727,6 +755,9 @@ function readOp(input: unknown, path: string, errs: ReadError[]): Op | null {
   return { process, config: readConfig(x.config, joinPath(path, "config"), errs), accepts, yields };
 }
 
+/** The keys of an open transaction, beside its doc fields. */
+const OPEN_KEYS = ["select", "take", "drop", "write", "update", "op"];
+
 /**
  * `RowTransactionContract = {label?, description?, select?, take?, drop?, write?, update?, op?}`  (open)
  *                         `| {label?, description?, project: {OutPath: Path}, carry?}`            (project)
@@ -747,9 +778,10 @@ export function readTransaction(x: unknown, path: string, errs: ReadError[]): Tr
   const doc = readDoc(x, path, errs);
   if ("project" in x) {
     for (const k of Object.keys(x)) {
-      if (k !== "project" && k !== "carry" && !DOC_KEYS.includes(k)) {
-        err(errs, joinPath(path, k), "misplaced_key", `'${k}' can't stand beside project`);
-      }
+      if (k === "project" || k === "carry" || DOC_KEYS.includes(k)) continue;
+      // A key of the open form is misplaced here (a field rule); any other is unknown (the form).
+      if (OPEN_KEYS.includes(k)) err(errs, joinPath(path, k), "misplaced_key", `'${k}' can't stand beside project`);
+      else err(errs, joinPath(path, k), "unknown_key", `unknown key '${k}'`);
     }
     const project = readOutBindings(x.project, joinPath(path, "project"), errs);
     let carry = false;
@@ -759,7 +791,11 @@ export function readTransaction(x: unknown, path: string, errs: ReadError[]): Tr
     }
     return project ? { ...doc, form: "project", project, carry } : null;
   }
-  onlyKeys(x, [...DOC_KEYS, "select", "take", "drop", "write", "update", "op"], path, errs);
+  onlyKeys(x, [...DOC_KEYS, ...OPEN_KEYS, "carry"], path, errs);
+  if (x.carry !== undefined) {
+    if (typeof x.carry !== "boolean") err(errs, joinPath(path, "carry"), "wrong_kind", "carry is true or false");
+    else err(errs, joinPath(path, "carry"), "misplaced_key", "carry stands only beside project");
+  }
   const selected = readOutBindings(x.select, joinPath(path, "select"), errs);
   const take = readOutBindings(x.take, joinPath(path, "take"), errs, {
     bindings: selected ?? new Map(),
